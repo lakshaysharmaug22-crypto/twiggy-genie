@@ -41,9 +41,32 @@ _IMPORTANT = """
 """.split()
 
 
+_NUMBERS = {
+    "a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+    "ek": 1, "do": 2, "teen": 3, "char": 4, "paanch": 5, "panch": 5,
+}  # fmt: skip
+_TENS = {"ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60}
+
+
+def _hundreds(said: re.Match) -> str:
+    number = _NUMBERS.get(said[1].lower()) or int(said[1])
+    return str(number * 100 + (50 if said[2] else 0))
+
+
 _SAME_AS = (
+    (  # "under three hundred", "do sau pachas"
+        re.compile(rf"\b({'|'.join(_NUMBERS)}|\d) (?:hundred|sau)\b(?:(?: and)? (fifty|pachaa?s)\b)?", re.I),
+        _hundreds,
+    ),
+    (re.compile(r"\b(\d{1,2}(?:\.\d)?)k\b", re.I), lambda said: str(int(float(said[1]) * 1000))),  # "1.5k"
+    (re.compile(rf"\b({'|'.join(_TENS)})(?= min)", re.I), lambda said: str(_TENS[said[1].lower()])),
+    (re.compile(r"\bx ?(\d{1,2})\b|\b(\d{1,2}) ?(?:x|pcs|pieces?|nos)\b", re.I), r"\1\2 plates"),
+    (re.compile(r"\bqty\b", re.I), "quantity"),
     (re.compile(r"\b(\w+) (banda|bande|log|dost) aur\b", re.I), r"\1 more \2"),  # "ek banda aur aa raha hai"
     (re.compile(r"\bpyaa?z\b", re.I), "onion"),
+    (re.compile(r"\bpotato(?:es)?\b", re.I), "aloo"),
+    (re.compile(r"\blentils?\b", re.I), "dal"),
+    (re.compile(r"\bchick ?peas?\b", re.I), "chole"),
     (re.compile(r"\bl[ea]h?sun\b", re.I), "garlic"),
     (re.compile(r"\b(?:from (?:the )?south|south (?:style|food))\b", re.I), "south indian"),
     (re.compile(r"\b(idl[iy]) ([vw]ada)\b", re.I), r"\1 and \2"),  # two dishes that are named in one breath

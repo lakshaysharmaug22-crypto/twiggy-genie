@@ -55,7 +55,7 @@ _NEXT_ONE = re.compile(
 
 def as_food(word: str) -> str | None:
     """The word as menus write it: 'dosas' -> 'dosa', 'biriyani' -> 'biryani'. None when it does not name food."""
-    [plain] = split_words(word) or [word]
+    plain = (split_words(word) or [word])[0]  # "non-veg" is two words
     known = ON_MENUS | NOT_HERE | CUISINE_WORDS.keys()
     if plain in known or word in _NOT_A_TYPO:
         return plain if plain in known else None
@@ -75,8 +75,8 @@ def _one_by_one(text: str) -> Iterator[str]:
 
 
 _NOT_WANTED = re.compile(
-    r"\b(?:not (?:in the mood|hungry|up) for|not (?:feeling|craving|into)|(?:anything|everything|nothing) (?:but|except)|"
-    r"other than|instead of|except|forget|skip|(?:had|ate)(?=.*\b(?:different|else|new|other)\b)|"
+    r"\b(?:not (?:in the mood|hungry|up) for|not (?:feeling|craving|into)|(?:anything|everything) (?:but|except)|"
+    r"nothing(?! (?:but|except|like|else|more|too|better)\b)|other than|instead of|(?<!nothing )except|forget|skip|(?:had|ate)(?=.*\b(?:different|else|new|other)\b)|"
     r"(?:bored|tired|sick) of|(?:don't|do not) (?:want|like)|no more|(?<!why )not|no|isn't|aren't|without)\s+"
     r"(?:(?:the|a|an|any|my|this|that|another|more|from|at|to eat|eating|having) )*(.+?)(?=\s*(?:[,.;!?]|$|\b(?:but|so|get|give|"
     r"show|find|make|i|something|anything|today|tonight|again|this time|please)\b))"
@@ -93,10 +93,9 @@ def not_wanted(message: str) -> str:
 
 def dishes_named(message: str) -> list[tuple[str, int | None]]:
     """The dishes in a message, each with its own amount: 'two dosas and a brownie' -> dosa 2, brownie None."""
-    text = without_rules(message)
+    text = re.sub(r"\bice[ -]cream\b", "icecream", without_rules(message))
     if unwanted := not_wanted(text):
         text = text.replace(unwanted, " ; ")
-    text = re.sub(r"\bice[ -]cream\b", "icecream", text)
     if not party(message):  # there it says who eats what, and here it is a wish
         text = re.sub(r"\bnon[ -]?veg\b", "chicken", text)
     dishes = []

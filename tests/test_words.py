@@ -46,6 +46,7 @@ from app.genie.words import (
     Heard,
     clauses,
     cuisine_named,
+    diet_for_now,
     in_hinglish,
     is_no,
     is_vague,
@@ -108,7 +109,11 @@ INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_t
         ("teekha nahi chahiye", Heard(max_spice=1)),
         ("I have 200 rupees. feed me", Heard(max_total=200)),
         ("not more than 250 bucks", Heard(max_total=250)),
-        ("nothing above ₹500 rating", Heard()),
+        ("nothing above ₹500", Heard(max_total=500)),
+        ("500 for two", Heard(max_total=500)),
+        ("200 per person", Heard(max_price=200)),
+        ("no chillies please", Heard(max_spice=1)),
+        ("no chilli paneer", Heard()),
         ("no onion no garlic food please", Heard(diet="jain")),
         ("I am allergic to onion and garlic", Heard(avoid=["onion", "garlic"])),
         ("bina pyaz lehsun", Heard(diet="jain")),
@@ -313,6 +318,10 @@ def test_quantities(message, amount):
         ("forget the dosa, get me noodles", ["noodle"]),
         ("not in the mood for biryani, something else", []),
         ("isn't there any dosa?", ["dosa"]),
+        ("surprise me but nothing south indian", []),
+        ("nothing but biryani", ["biryani"]),
+        ("no non-veg please", []),  # it crashed
+        ("no ice-cream today", []),
         ("curd rice", ["curd rice"]),  # it once found lemon rice, and did not say that there is no curd rice
         ("palak paneer or a spring roll", ["palak paneer", "spring roll"]),
     ],
@@ -343,10 +352,57 @@ def test_each_dish_has_its_own_amount(message, dishes):
         ("ek veg aur", 1),
         ("another one", 1),
         ("another restaurant", None),
+        ("add one", 1),
+        ("one extra", 1),
+        ("cancel one", -1),  # it once took both plates out
+        ("take one off", -1),
+        ("ek hata do", -1),
     ],
 )
 def test_adding_more(message, amount):
     assert more(message) == amount
+
+
+@pytest.mark.parametrize(
+    "message",
+    """
+    no peanuts | nothing with peanuts | nothing containing peanuts | it shouldn't have peanuts | must not contain peanuts |
+    I'm sensitive to peanuts | peanuts make me sick | peanuts could kill me | never eat peanuts | I don't do peanuts |
+    stay away from peanuts | hold the peanuts | zero peanut | free of peanuts | leave out peanuts | peanut wala mat dena |
+    peanuts are off limits | peanut nahi | allergic to peanuts | peanut allergy
+    """.replace("\n", " ").split("|"),
+)
+def test_all_these_mean_no_peanuts(message):
+    """Half of them were not understood until fifty ways to say it were tried. The model often noticed, code did not."""
+    assert "peanut" in listen(message.strip()).avoid
+
+
+@pytest.mark.parametrize(
+    ("messages", "diet", "for_now"),
+    [
+        (
+            "I'm vegetarian | I don't eat meat | we don't eat non-veg | pure veg | nonveg nahi khata",
+            "veg",
+            False,
+        ),
+        (
+            "something veg | veg please | veg | no meat today | no non-veg please | I don't want non veg | sirf veg dikhao | "
+            "make it veg | show me veg options | not in the mood for non-veg | aaj non veg nahi | my wife doesn't eat meat",
+            "veg",
+            True,
+        ),
+        (
+            "veg biryani | add something veg | and something veg | one veg please | the veg one | I'm not vegetarian | "
+            "do you have non-veg? | non veg please | 2 veg 1 non veg | just veg noodles",
+            None,
+            None,
+        ),
+    ],
+)
+def test_a_diet_is_a_rule_or_a_wish_for_now(messages, diet, for_now):
+    for message in messages.split(" | "):
+        assert listen(message).diet == diet, message
+        assert diet is None or diet_for_now(message) is for_now, message
 
 
 @pytest.mark.parametrize(
@@ -408,6 +464,12 @@ def test_devanagari_is_read_like_hinglish(typed, read, heard):
         ("🍕?", "pizza ?"),
         ("yummy 😋", "yummy 😋"),
         ("kuch halka phulka", "kuch light"),
+        ("anything with potatoes?", "anything with aloo?"),
+        ("under two hundred fifty", "under 250"),
+        ("do sau ke andar", "200 ke andar"),
+        ("under 1.5k in twenty minutes", "under 1500 in 20 minutes"),
+        ("wait, one minute", "wait, one minute"),
+        ("qty 4, no 4x", "quantity 4, no 4 plates"),
     ],
 )
 def test_pictures_are_read_too(typed, read):
@@ -583,6 +645,9 @@ def test_every_word_on_a_menu_is_known():
     [
         ("i'm diabetic, suggest a masala dosa", HEALTH, "suggest a masala dosa"),
         ("something with high protein", NUTRITION, "something with healthy"),
+        ("that sounds heavy, anything lighter?", NUTRITION, "that sounds heavy, anything healthy"),
+        ("the one with the most protein", NUTRITION, ""),
+        ("my food was cold yesterday", REAL, ""),
         ("get them from different restaurants if needed", KITCHENS, ""),
         ("which one is more filling?", PORTION, ""),
         ("are you chatgpt?", ME, ""),

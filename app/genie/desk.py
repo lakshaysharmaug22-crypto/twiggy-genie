@@ -29,6 +29,7 @@ class Memory:
     asked: bool = False  # the one clarifying question for this request has been used
     place: str | None = None  # the restaurant that was talked about last, for "what's good there?"
     refused: bool = False  # the last reply left out what they asked for, for safety: "order it anyway!"
+    diet_for_now: bool = False  # the diet in `heard` was a wish ("something veg"), and naming meat ends it
     many: int | None = None
     table: dict | None = None  # the people of a group meal and their diets, for "one more is coming"
     hinglish: bool = False

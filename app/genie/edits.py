@@ -23,7 +23,7 @@ from app.services.catalog import CUISINE_WORDS, FILLER, SPICY_WORDS, closest_spe
 
 REMOVE = re.compile(  # also "cancel the vada pav", but not "cancel the order"
     r"\b(?:remove|delete|drop|skip|leave out|take out|hata ?o|hata do|nikal do|chh?odo|rehne do|"
-    r"cancel (?!(?:the |my |this |that |last )*(?:order|it|that|this)\b)(?=\w))"
+    r"cancel (?!(?:the |my |this |that |last )*(?:order|it|that|this|kar\w*)\b)(?=\w))"
 )
 EVERYTHING = re.compile(
     r"\b(?:remove|delete|clear|empty|take out|hata do|hatao)\b.*\b(?:everything|all|sab|cart)\b|"
@@ -43,6 +43,7 @@ _KNOWN = set(
         everything all cart clear empty start over again afresh sab one too much many enough ll d ve re m s gimme lemme with wahi
         nahi nahin hi aur chhodo chodo rehne keep except
         arrive arriving deliver delivery fast quick soon time cancel lot bit
+        said increase reduce decrease bump up down extra get rid away plus minus triple
         """
     )
 ) | {
@@ -95,6 +96,8 @@ def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
 
 
 def _new_amount(text: str, now: int) -> int | None:
+    if times := re.search(r"\b(double|triple)\b", text):
+        return now * (2 if times[1] == "double" else 3)
     if extra := more(text):
         return max(now + extra, 0)
     if REMOVE.search(text):

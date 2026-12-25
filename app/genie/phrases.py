@@ -265,7 +265,10 @@ def labels(dishes: list[dict]) -> str:
         kind = {"veg": "vegetarian", "egg": "with egg", "nonveg": "non-veg"}[dish["veg_type"]]
         kind = "Jain friendly" if dish["jain_friendly"] else kind
         allergens = f"contains {contains}" if contains else "no labelled allergens"
-        said.append(f"{dish['name']}: {kind}, spice {dish['spice_level']} of 5, {allergens}.")
+        card = (
+            f"{rupees(dish['price'])}, rated {dish['rating']}, " if "price" in dish else ""
+        )  # not on a bill
+        said.append(f"{dish['name']}: {card}{kind}, spice {dish['spice_level']} of 5, {allergens}.")
     return " ".join(said)
 
 

@@ -122,13 +122,13 @@ def _by_name(foods: set[str], offered: list[dict]) -> int | None:
 
 def _one_that_fits(text: str, offered: list[dict]) -> int | None:
     """'one without nuts please', 'the veg one' -> the first that is."""
-    heard = listen(text)
-    if heard == Heard() or says_more(without_rules(text), offered):
+    heard, kind = listen(text), re.search(r"\b(?:veg|jain) one\b", text)
+    if (heard == Heard() and not kind) or says_more(without_rules(text), offered):
         return None
     fits = (
         n
         for n, dish in enumerate(offered)
-        if not problems(dish, heard.diet or "nonveg", heard.avoid)
+        if not problems(dish, heard.diet or (kind and kind[0].split()[0]) or "nonveg", heard.avoid)
         and dish["price"] <= (heard.max_price or heard.max_total or math.inf)
         and (heard.min_spice or 0) <= dish["spice_level"]
         and dish["spice_level"] <= (5 if heard.max_spice is None else heard.max_spice)

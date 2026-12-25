@@ -107,7 +107,8 @@ _TRACK = re.compile(
     r"\b(?:order|khana|food) (?:kab|nahi|abhi tak)\b.*\b(?:aa\w*|pahunch\w*)\b"
 )
 _WHERE = re.compile(  # about the order, when there is nothing else on screen
-    r"\bwhere(?:'s| is) (?:it|my|the)\b|\b(?:late(?! (?:night|lunch|dinner|breakfast|snack|evening))|delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
+    r"\bwhere(?:'s| is) (?:it|my|the)\b|(?<!i'm )(?<!am )(?<!running )\blate\b(?! (?:for|night|lunch|dinner|breakfast|snack|evening)\b)|"
+    r"\b(?:delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
     r"\bhow (?:long|soon|much longer)\b|\bwhen (?:will|does|is) (?:it|my)\b|\bkab (?:tak )?\w+ga\b|\bkitn[aei] (?:time|der)\b"
 )
 _ORDER_ID = re.compile(r"\bTWG-[A-Z0-9]{8}\b", re.IGNORECASE)
@@ -205,7 +206,7 @@ _AROUND_ELSE = (
         """
         no nah nope nahi hmm ok okay actually yaar lol ugh sorry but i don't dont do not like want this that it these those them
         any of one show give find get me something anything some choice choices option options dish dishes what are there have
-        without skip forget except than i've had tried already before
+        without skip forget except than i've had tried already before yesterday last week recently
         you got is please plz then can see kuch dikhao batao chahiye they the a
         """.split()
     )
@@ -294,7 +295,9 @@ async def something_else(desk: Desk, scene: Scene) -> str:
 
 # ---- about what is in the cart. `check` prints the bill again under the answer.
 
-_CART = re.compile(r"\b(?:show|view|see|open|check|what(?:'?s| is) in)\b.*\b(?:cart|order)\b")
+_CART = re.compile(
+    r"\b(?:show|view|see|open|check|what(?:'?s| is) in)\b.*\b(?:cart|order)\b|\bwhat did you (?:pick|choose|add|get)\b"
+)
 _TOTAL = re.compile(r"^(?:(?:so|and|ok|what(?:'?s| is))\W+)*(?:the |my )?(?:total|bill)\b(?! of)")
 _BILL = re.compile(  # the total and the time are on it
     r"\btotal\b|^(?:the |my )?bill\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
@@ -321,7 +324,7 @@ _FACT = re.compile(
     r"\b(?:(?:ok|okay|fine|good|alright|safe) for|spic\w+|teekha|tikha|veg|vegetarian|vegan|jain|meat|in it|inside|ingredients?)\b"
 )
 _ELSEWHERE = re.compile(
-    r"\b(?:different|another|other) (?:restaurants?|places?|kitchens?)\b"
+    r"\b(?:different|another|other|not (?:from )?(?:this|that)) (?:restaurants?|places?|kitchens?)\b"
     r"|\b(?:kisi aur|dusre|doosre|dusri|doosri) (?:restaurant|jagah)\b"
 )
 
@@ -369,12 +372,16 @@ async def nobody_labels_that(desk: Desk, scene: Scene) -> str:
     return phrases.not_labelled(scene.not_labelled, desk.memory.hinglish)
 
 
-_AND_THAT = re.compile(r"^\W*(?:and|aur|what about|how about)\b.*\?")
+_ON_THE_CARD = re.compile(
+    r"^\W*(?:and|aur|what about|how about)\b.*\?|\b(?:how much|price|cost|rat(?:ed|ings?))\b"
+)
 
 
 @_when(
     lambda s: (
-        s.cards and ASKS.search(s.text) and (s.allergens or _FACT.search(s.text) or _AND_THAT.search(s.text))
+        s.cards
+        and ASKS.search(s.text)
+        and (s.allergens or _FACT.search(s.text) or _ON_THE_CARD.search(s.text))
     )
 )
 async def about_the_cards(desk: Desk, scene: Scene) -> str:

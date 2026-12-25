@@ -97,7 +97,7 @@ NUTRITION = Topic(
         r"(?:calories|kcal|protein|carbs|nutrition(?:al)?(?: (?:info|information|values?|facts))?)\b"
         rf"(?:(?: (?:are|is))?(?: there)? in {_REST})?",
         r"\bsugar[- ]?free\b|\b(?:no|less|low|without)(?: in)? sugar\b|\b(?:which (?:one |of (?:these|them) )?(?:is|are)|the) (?:the )?"
-        r"(?:health|light)(?:iest|ier)\b(?: (?:one|dish|option))?",
+        r"(?:healthiest|healthier|lightest|lighter)\b(?: (?:one|dish|option))?",
     ),
     "Restaurants don't tell me about sugar, calories or protein, so I can't say.",
     "Restaurant sugar, calories ya protein nahi batate, isliye main bhi nahi bata sakta.",
@@ -287,6 +287,7 @@ REAL = Topic(
     _any(
         r"\bis (?:this|the|it|your)(?: \w+)? (?:for )?real\b|\breal (?:food|money|restaurants?|orders?)\b"
         r"|\bwill i (?:really |actually )?(?:be charged|get (?:it|the food))\b",
+        r"\b(?:food|order|delivery|it|they) (?:was|were|came|arrived) (?:[a-z]+ )?(?:cold|stale|raw|burnt|spoil\w*|spil\w*|missing|awful|terrible|bad|late)\b[^.!?]*",
     ),
     "This is a demo: the food isn't real and nothing is charged.",
     "Yeh ek demo hai: khana asli nahi hai aur paise nahi lagte.",
@@ -360,13 +361,13 @@ TOPICS = (
 # "Low calorie" is a wish that a kind of kitchen can meet, unlike "how many calories?".
 _LIGHTER = re.compile(
     r"\b(?:(?:low|less|zero)[- ]?(?:calories?|cal|carbs?|fat)|(?:high|more|rich in|full of)[- ]?protein|protein[- ]?rich|keto|"
-    r"(?<=something )(?:health|light)ier)\b",
+    r"(?:(?<=something )|(?<=anything ))(?:healthier|lighter))\b",
     re.IGNORECASE,
 )
 # What may be left around such a phrase without asking for anything else: "yes, but ...", "does it have ...?"
 _GLUE = set(
     split_words(
-        "yes yeah yep ok okay no sure haan does how much many if possible then also but it its them they there wait"
+        "yes yeah yep ok okay no sure haan does how much many most least if possible then also but it its them they there wait"
     )
 )
 

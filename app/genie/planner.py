@@ -13,7 +13,7 @@ from dataclasses import asdict
 
 from app.genie import phrases
 from app.genie.amounts import Party, is_number, joined, party, people, quantity, some_of_them
-from app.genie.choices import ASKS
+from app.genie.choices import ASKS, best_by
 from app.genie.claims import without_questions
 from app.genie.desk import Desk
 from app.genie.edits import REMOVE, amounts, change_amounts, line_meant
@@ -303,7 +303,12 @@ async def _show_choices(desk: Desk, foods: str) -> str:
 
 
 async def _order(desk: Desk, text: str, many: int | None) -> str:
-    if named := dishes_named(text)[:4]:
+    named = dishes_named(text)[:4]
+    if (
+        not named and "veg" in split_words(text) and (adds(text) or many)
+    ):  # "add something veg", "one veg please"
+        named = [("veg", many)]
+    if named:
         if eat_differently(text):  # "he's vegetarian, I want chicken": one of each
             theirs = "jain" if "jain" in split_words(text) else "veg"
             named, many = [*((food, amount or 1) for food, amount in named), (theirs, 1)], None
@@ -324,7 +329,7 @@ async def _get(desk: Desk, text: str, named: list[tuple[str, int | None]], many:
     if len(named) == 1 or all(amount is None for _, amount in named):
         named = [(food, many or amount) for food, amount in named]  # "for four people" is about every dish
     if len(named) > 1 and _EITHER.search(text):
-        return await _show_each(desk, [food for food, _ in named])
+        return await _show_each(desk, [food for food, _ in named], text)
     if len(named) > 1 and not desk.hands.cart["lines"]:
         return await _order_together(desk, named)
     return await _one_by_one(desk, text, named)
@@ -350,17 +355,23 @@ async def _one_by_one(desk: Desk, text: str, named: list[tuple[str, int | None]]
     return " ".join(said) or phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 
 
-async def _show_each(desk: Desk, foods: list[str]) -> str:
-    """ "Masala dosa or idli, which is better?": the best of each, the better one first."""
-    best = []
+async def _show_each(desk: Desk, foods: list[str], text: str) -> str:
+    """ "Masala dosa or idli, which is cheaper?": the best of each, and first the one that they ask for."""
+    best, said = [], []
     for food in foods:
         found = (await desk.hands.use("search_restaurants", {"query": food}, desk.heard)).data
-        best += different_dishes(found["restaurants"], 1) if found["exact_match"] else []
+        if found["exact_match"]:
+            best += different_dishes(found["restaurants"], 1)
+        else:
+            said.append(phrases.reason(found["message"]))
     best.sort(key=lambda dish: -dish["rating"])
-    desk.offer(best)
-    if len(best) < 2:
-        return phrases.choices(len(best), desk.memory.hinglish) if best else phrases.reason(found["message"])
-    return phrases.the_best(best[0], "rating", True, desk.memory.hinglish)
+    place, field, which = best_by(text, best) or (0, "rating", max)
+    desk.offer([*best[place : place + 1], *best[:place], *best[place + 1 :]])
+    if len(best) > 1:
+        said.append(phrases.the_best(best[place], field, which is max, desk.memory.hinglish))
+    elif best:
+        said.append(phrases.choices(1, desk.memory.hinglish))
+    return " ".join(said)
 
 
 async def _refine(desk: Desk, text: str) -> str:

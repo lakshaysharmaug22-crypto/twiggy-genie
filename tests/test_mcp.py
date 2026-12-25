@@ -129,6 +129,15 @@ async def test_an_allergen_never_gets_into_the_cart(signed_in, make_user):
         assert (await ok(client, "view_cart"))["lines"] == []
 
 
+async def test_a_diet_named_in_the_chat_holds_for_the_menu_and_the_cart_too(signed_in, make_user):
+    async with signed_in(make_user("nonveg")) as client:
+        menu = await ok(client, "get_menu", restaurant_id="R001", diet="veg")
+        assert all(dish["veg_type"] == "veg" for dish in menu["dishes"] if dish["can_order"])
+        chicken = next(dish["dish_id"] for dish in menu["dishes"] if dish["veg_type"] == "nonveg")
+        assert (await refused(client, "add_to_cart", dish_id=chicken, diet="veg"))["error"] == "DIET"
+        await ok(client, "add_to_cart", dish_id=chicken)
+
+
 async def test_loosening_the_diet_in_a_tool_call_does_nothing(signed_in, make_user):
     async with signed_in(make_user("veg")) as client:
         found = await ok(client, "search_restaurants", query="chicken", diet="nonveg")

@@ -12,6 +12,7 @@ import functools
 import json
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Annotated, Any, Literal
 
 import anyio
@@ -29,7 +30,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app import db
 from app.config import get_settings
 from app.errors import Refused
-from app.rules.food import Diet, as_list, read_diet
+from app.rules.food import Diet, as_list, read_diet, stricter
 from app.schemas import Cart, Menu, Order, Preview, SearchResult
 from app.services import accounts, carts, catalog, orders
 from app.services.orders import AskAgain
@@ -185,6 +186,11 @@ Avoid = Annotated[
 ]
 
 
+def _on_a_diet(user: accounts.User, diet: Diet | None) -> accounts.User:
+    """The same user, for one call, with the stricter diet that they named in the chat."""
+    return replace(user, diet=stricter(user.diet, diet))
+
+
 # ------------------------------------------------------------ the eight tools
 
 
@@ -258,10 +264,11 @@ def get_menu(
     user,
     restaurant_id: Annotated[str, Field(description="Like 'R001', from search_restaurants")],
     avoid_allergens: Avoid = None,
+    diet: StricterDiet = None,
 ) -> Menu:
     """The full menu of one restaurant. Dishes with can_order false break the user's diet or allergies,
     or the restaurant is closed; `why_not` gives the reason."""
-    return catalog.menu(conn, user, restaurant_id, avoid_allergens or ())
+    return catalog.menu(conn, _on_a_diet(user, diet), restaurant_id, avoid_allergens or ())
 
 
 @twiggy_tool("Add to cart")
@@ -283,6 +290,7 @@ def add_to_cart(
         bool, Field(description="Empty the cart first if it is from another restaurant")
     ] = False,
     avoid_allergens: Avoid = None,
+    diet: StricterDiet = None,
 ) -> Cart:
     """Add a dish, change its quantity, remove it or swap it. Returns the cart.
 
@@ -291,7 +299,7 @@ def add_to_cart(
     """
     return carts.add(
         conn,
-        user,
+        _on_a_diet(user, diet),
         dish_id,
         quantity,
         mode=mode,

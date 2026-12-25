@@ -365,6 +365,28 @@ def test_asking_how_to_cancel_cancels_nothing(talk, question):
     assert still_there.order["status"] != "CANCELLED"
 
 
+def test_no_meat_today_holds_until_they_ask_for_meat(talk):
+    """The search kept to it and the menu did not: "something else" once offered a chicken roll."""
+    anything = {"diet": "nonveg", "allergens": [], "city": "Mumbai", "budget": 600}
+    veg, others, chicken = talk(anything, "no meat today", "something else", "ok, a chicken roll then")
+    assert veg.cart["lines"][0]["veg_type"] == "veg"
+    assert all(dish["veg_type"] == "veg" for dish in others.options)
+    assert "Chicken" in chicken.cart["lines"][0]["name"]
+
+
+def test_i_do_not_eat_meat_is_a_rule_for_the_whole_chat(talk):
+    anything = {"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 600}
+    *_, mutton = talk(anything, "I don't eat meat", "something veg please", "mutton biryani")
+    assert "left out for your safety" in mutton.text
+    assert all(line["veg_type"] == "veg" for line in mutton.cart["lines"])
+
+
+def test_something_veg_next_to_the_chicken_biryani(talk):
+    anything = {"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 900}
+    *_, both = talk(anything, "chicken biryani", "add something veg")
+    assert sorted(line["veg_type"] for line in both.cart["lines"]) == ["nonveg", "veg"]
+
+
 def test_nuts_added_to_my_allergies_are_avoided(talk):
     noted, sweets = talk(VEG, "add nuts to my allergies", "show me desserts")
     assert noted.text.startswith("Noted for this chat: no peanut, no tree nut.")

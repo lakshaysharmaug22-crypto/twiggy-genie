@@ -459,7 +459,8 @@ def _come_close(
         )
     else:
         names = {r["restaurant_name"] for r in rows}
-        a_name = len(want.text.split()) > 1  # "chaat" is no mistake for Chaat Hub 1
+        # "chaat" is no mistake for Chaat Hub 1, and "sweet and light" none for Sweet Point 80
+        a_name = len(want.text.split()) > 1 and want.words
         similar = difflib.get_close_matches(want.text.title(), names, n=2, cutoff=0.6) if a_name else []
         near = [r for r in rows if r["restaurant_name"] in similar]
         why = f"There is no {want.text!r} in {user.city}. The closest name is {' or '.join(similar)}."
@@ -570,7 +571,7 @@ def _nothing_like_that(user: User, want: Want, rows: list[dict]) -> str:
     cuisines = ", ".join(sorted({r["cuisine"] for r in rows if r["is_open"]}))
     nothing = f"Nothing in {user.city} matches {want.text!r}."
     if want.cuisine and not want.words:  # "something light", in a city without a kitchen for it
-        nothing = f"There is no {want.cuisine} restaurant in {user.city}."
+        nothing = f"There is no {want.cuisine.removesuffix('s')} restaurant in {user.city}."
     return f"{nothing} Cuisines open in {user.city}: {cuisines}."
 
 

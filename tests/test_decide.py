@@ -25,13 +25,14 @@ CARDS = [
 WITH_A_BILL = {
     # Only a plain yes orders
     "place": "yes | ok | yesss | haan bhej do | order kar do bhai | chalo thik hai | chalo yahi de do | go | thank you, order it | alright then | "
-    "order | nice, do it | checkout | yesss plsss order",
-    "drop": "nah | no thanks | cancel this | leave it | wait",
+    "order | nice, do it | checkout | yesss plsss order | awesome | good to go | sure thing | haan ye theek hai",
+    "drop": "nah | no thanks | cancel this | leave it | wait | don't order it | cancel kar do | changed my mind | nahi chahiye",
     # Changes of an amount, done at once
     "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | add another for my sister | one for me and one for my wife | remove dosa | start over | "
     "make the dosa 2 | 2 masala dosas | ek aur | nahi ek hi | ok get two | 3 is too much, 2 | skip the dosa | "
     "cancel the dosa | one for me one for mom | hmm that's a lot, one less | "
-    "and 2 for my parents | remove everything except dosa",
+    "and 2 for my parents | remove everything except dosa | ok let's do one | double it | I want 3 | reduce it to 1 | go with 2 | "
+    "cancel one | take one off",
     # Questions that code can answer
     "the_bill": "how long will it take | when will it reach | how much is it | will it reach before that? | is that the fastest you can do?",
     "contains": "isme nuts to nahi hai? | is there any dairy in this? | are you sure it has no peanuts? | without egg right?",
@@ -41,13 +42,13 @@ WITH_A_BILL = {
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
     "facts": "what's in it | is it jain? | sounds nice, but is it spicy? | how spicy | is the dosa spicy? | isme kitna spice hai",
     "not_in_it": "ok without coffee then | skip the naan",
-    "the_cart": "show cart | what's in my cart?",
+    "the_cart": "show cart | what's in my cart? | what did you pick for me?",
     "why": "why this one | whats the rating of this place | why is it the best | is that the one you'd recommend?",
     "my_profile": "where will you deliver",
     "something_else": "i don't want dosa | not dosa, something else | any other options? | what else do they have",
-    "elsewhere": "other restaurants? | same thing from another restaurant",
+    "elsewhere": "other restaurants? | not this restaurant | same thing from another restaurant",
     # The bill stays, with a fixed answer above it
-    "again": "fine, I'll take the dosa | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | fine whatever | ok let's do one | "
+    "again": "fine, I'll take the dosa | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | fine whatever | "
     "how big is it? | is this enough for two people?",
     # Somebody has to choose, or to understand more
     "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | still too much | nope, too spicy | "
@@ -55,19 +56,19 @@ WITH_A_BILL = {
     "order both | make me 2 idlis | not fried though | and she's vegan | not that one, another dosa",
 }
 WITH_CARDS = {
-    "accept 1": "the vada | 2 vadas | first | yes | you decide | any one | ok whatever | hmm ok give me the first | the one from sweet corner | the one with highest rating",
+    "accept 1": "the vada | 2 vadas | first | yes | you decide | ok go with your pick | any one | ok whatever | hmm ok give me the first | the one from sweet corner | the one with highest rating",
     "accept 2": "pani puri x 3 | number 2 | the cheapest | sabse sasta wala | i'll take the pani puri | can i get two of the second one",
     "accept 3": "ok rasmalai | rasmalai sounds good | option 3 | teesra wala do plate",
     "which_is_best": "which one is best? | which one do you recommend? | which would you pick?",
-    "something_else": "none of these | neither | next | i've had that | show me more | others? | nah something else | i don't like any of them",
-    "about_the_cards": "does the vada have nuts? | is the second one spicy? | and the third? | does the last one contain gluten? | is it really jain | are these spicy?",
+    "something_else": "none of these | neither | next | i've had that | I had that last week | show me more | others? | nah something else | i don't like any of them",
+    "about_the_cards": "does the vada have nuts? | is the second one spicy? | and the third? | does the last one contain gluten? | is it really jain | are these spicy? | how much is the second one?",
     "work": "whats rasmalai | is the first one from a good place? | vada and rasmalai | the first two | "
     "the sweet one | something under 100 | tell me about the first one | not hungry for vada | "
     "which biryani has the best rating? | why not",
 }
 WITH_NOTHING = {
-    "clarify": "hi | something nice | make it two | what's popular here",
-    "work": "surprise me | something light | dinner for 4 | i just worked out, need something filling | who delivers fastest? | "
+    "clarify": "hi | hey genie | something nice | make it two | what's popular here",
+    "work": "surprise me | late for work, need breakfast asap | something light | dinner for 4 | i just worked out, need something filling | who delivers fastest? | "
     "chicken biryani, but last time it was too oily | order masala dosa. actually make it crispy | "
     "something for a late dinner | cheapest thing on the menu | lunch for 5 colleagues, keep it under 1500 total",
     "nothing_there": "empty the cart | what's in my cart? | total?",

@@ -53,10 +53,13 @@ def tighten(tool: str, arguments: dict, heard: Heard, quantity: int = 1) -> dict
         ):
             if value is not None:
                 args[name] = pick(args[name], value) if name in args else value
+    if tool in ("search_restaurants", "get_menu", "add_to_cart"):
         if heard.diet:
             args["diet"] = max(heard.diet, args.get("diet") or "nonveg", key=STRICTNESS.index)
-    if tool in ("search_restaurants", "get_menu", "add_to_cart") and heard.avoid:
-        args["avoid_allergens"] = list(dict.fromkeys([*(args.get("avoid_allergens") or []), *heard.avoid]))
+        if heard.avoid:
+            args["avoid_allergens"] = list(
+                dict.fromkeys([*(args.get("avoid_allergens") or []), *heard.avoid])
+            )
     if tool == "preview_order" and heard.max_total:
         args["max_total"] = min(args.get("max_total") or heard.max_total, heard.max_total)
     return args

@@ -51,6 +51,7 @@ from app.genie.spelling import tidy
 from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
 from app.genie.words import (
     Heard,
+    diet_for_now,
     in_hinglish,
     is_greeting,
     is_no,
@@ -63,6 +64,7 @@ from app.genie.words import (
     only_names_rules,
     past_order,
     points_back,
+    wants_meat,
 )
 from app.rules.food import problems, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
@@ -167,11 +169,13 @@ def _the_nearest_dish(desk: Desk, message: str) -> str:
 def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     """Limits, allergies and amounts for the rest of the chat. Returns what is new."""
     memory, hands = desk.memory, desk.hands
-    if lifts_diet(as_typed):
+    if lifts_diet(as_typed) or (memory.diet_for_now and wants_meat(message)):
         memory.heard["diet"] = None
     new = listen(message, first=not hands.cart["lines"] and not memory.offered)
     if meal_for(desk, message):  # "one of them is jain" is about one plate
         new = replace(new, diet=None)
+    if new.diet:  # "something veg" after "I'm vegetarian" does not end that rule
+        memory.diet_for_now = diet_for_now(message) and (memory.diet_for_now or not memory.heard["diet"])
     memory.add(new)
     memory.many = quantity(message) or memory.many
     memory.hinglish = in_hinglish(as_typed) or (memory.hinglish and len(as_typed.split()) <= 3)
