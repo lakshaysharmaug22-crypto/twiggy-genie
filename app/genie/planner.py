@@ -141,7 +141,7 @@ class Planner:
 
     def _line(self, text: str) -> dict | None:
         """The line a message means: the one it names, or the last one when it names no food at all."""
-        words = set(closest_spelling(split_words(text), self.lines))
+        words = set(closest_spelling(split_words(text), _words_in(self.lines)))
         score, line = max(
             ((len(words & set(split_words(x["name"]))), x) for x in self.lines), key=lambda s: s[0]
         )
@@ -169,7 +169,7 @@ class Planner:
         ]
         if _LESS_SPICY.search(text):
             choices = [d for d in choices if d["spice_level"] < line["spice_level"]]
-        if wanted := set(closest_spelling(split_words(" ".join(food_words(new))), choices)):
+        if wanted := set(closest_spelling(split_words(" ".join(food_words(new))), _words_in(choices))):
             choices = [d for d in choices if wanted <= set(split_words(d["name"]))]
         if not choices:
             place = menu.data["restaurant"]["name"]
@@ -305,6 +305,10 @@ class Planner:
 def _reason(found: dict) -> str:
     """Why nothing was found, without the list of cuisines a model would use to search again."""
     return phrases.for_people(found["message"]).split(" Cuisines open")[0]
+
+
+def _words_in(dishes: list[dict]) -> set[str]:
+    return {word for dish in dishes for word in split_words(dish["name"])}
 
 
 def _different_dishes(restaurants: list[dict], count: int = 3) -> list[dict]:

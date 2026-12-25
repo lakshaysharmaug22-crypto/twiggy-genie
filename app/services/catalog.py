@@ -170,16 +170,13 @@ def split_words(text: str) -> list[str]:
 _SPELLINGS = {"idly": "idli", "wada": "vada", "panir": "paneer", "poori": "puri", "chowmein": "noodle"}
 
 
-def closest_spelling(words: Iterable[str], dishes: list[dict]) -> list[str]:
-    """'biriyani' -> 'biryani', when some dish has that word. 'pizza' is close to nothing, so it stays."""
-    known = {w for dish in dishes for w in split_words(dish["name"])}
+def closest_spelling(words: Iterable[str], known: set[str]) -> list[str]:
+    """'biriyani' -> 'biryani', when that is a known word. 'pizza' is close to nothing, so it stays."""
     found = []
     for word in words:
         word = word if word in known else _SPELLINGS.get(word, word)
-        close = (
-            [] if word in known or len(word) < 4 else difflib.get_close_matches(word, known, n=1, cutoff=0.83)
-        )
-        found.append(close[0] if close else word)
+        close = difflib.get_close_matches(word, known, n=1, cutoff=0.83) if len(word) > 3 else []
+        found.append(close[0] if close and word not in known else word)
     return found
 
 
@@ -212,8 +209,7 @@ def _match_words(rows: list[dict], want: Want) -> tuple[list[dict], bool]:
     """
     if want.cuisine:
         rows = [r for r in rows if r["cuisine"].lower() == want.cuisine.lower()]
-    corrected = set(closest_spelling(want.words, rows))
-    for words in (set(want.words), set(want.words) - {"veg"}, corrected, corrected - {"veg"}):
+    for words in (set(want.words), set(want.words) - {"veg"}):
         if not words:
             return rows, True
         for is_match in (
@@ -224,7 +220,7 @@ def _match_words(rows: list[dict], want: Want) -> tuple[list[dict], bool]:
             if hits := [r for r in rows if is_match(r)]:
                 return hits, True
     # Nothing has every word: offer dishes that have some of them, most words first.
-    overlap = {r["dish_id"]: len(corrected & set(split_words(r["name"]))) for r in rows}
+    overlap = {r["dish_id"]: len(set(want.words) & set(split_words(r["name"]))) for r in rows}
     best = max(overlap.values(), default=0)
     return [r for r in rows if best and overlap[r["dish_id"]] == best], False
 
@@ -274,6 +270,8 @@ def search(
         include_closed=include_closed,
     )
     rows = _city_rows(conn, user.city)
+    here = {w for r in rows for w in split_words(f"{r['name']} {r['cuisine']} {r['restaurant_name']}")}
+    want.words = closest_spelling(want.words, here)
     asked, exact = _match_words(rows, want)
     elsewhere = bool(city) and (city_name(city) or city).lower() != user.city.lower()
     if elsewhere:
@@ -306,8 +304,11 @@ def search(
     words = set(want.words)
 
     def order(row: dict) -> tuple:
-        """Closest names first when nothing matched exactly, then the chosen order."""
-        return (0 if exact else -len(words & set(split_words(row["name"]))), *by(row))
+        """The dish with exactly this name, then the closest names, then the chosen order.
+
+        So "masala dosa" finds Masala Dosa before a Mysore Masala Dosa with a better rating."""
+        name = set(split_words(base_name(row["name"])))
+        return (name != words, -len(words & name), *by(row))
 
     groups: dict[str, list[dict]] = {}
     for row in sorted(left, key=order):

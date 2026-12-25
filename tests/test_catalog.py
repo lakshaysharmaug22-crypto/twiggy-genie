@@ -120,6 +120,12 @@ def test_everyday_spellings_are_understood(run, make_user, typed, dish):
     assert all(dish in d.name for d in every_dish(found))
 
 
+def test_the_dish_with_exactly_this_name_comes_first(run, make_user):
+    """In Mumbai a Mysore Masala Dosa has the best rating, but it is not what was asked for."""
+    found = run(catalog.search, make_user(city="Mumbai"), query="masala dosa")
+    assert catalog.base_name(found.restaurants[0].dishes[0].name) == "Masala Dosa"
+
+
 @pytest.mark.parametrize("typed", ["pizza", "burger", "sushi", "naan", "coffee", "corn"])
 def test_a_dish_nobody_sells_is_not_mistaken_for_another(run, make_user, typed):
     assert not run(catalog.search, make_user(), query=typed).exact_match

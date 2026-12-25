@@ -133,6 +133,13 @@ def test_hinglish_in_hinglish_out(talk):
     assert done.order["status"] == "PLACED"
 
 
+def test_an_order_in_devanagari(talk):
+    ask, done = talk(VEG | {"city": "Mumbai"}, "दो मसाला डोसा भेजो", "हाँ")
+    [line] = ask.preview["cart"]["lines"]
+    assert (line["name"].split(" (")[0], line["quantity"]) == ("Masala Dosa", 2)
+    assert done.order["status"] == "PLACED"
+
+
 def test_several_dishes_come_from_one_restaurant(talk):
     [both] = talk(VEG, "two masala dosas and a medu vada")
     amounts = {line["name"].split(" (")[0]: line["quantity"] for line in both.preview["cart"]["lines"]}

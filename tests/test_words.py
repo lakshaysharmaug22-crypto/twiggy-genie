@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from app.genie.hindi import to_latin
 from app.genie.planner import food_words
 from app.genie.words import (
     Heard,
@@ -248,6 +249,29 @@ def test_asking_for_an_earlier_order(message, expected):
 )
 def test_edits_are_split_where_a_new_one_starts(message, parts):
     assert clauses(message) == parts
+
+
+@pytest.mark.parametrize(
+    ("typed", "read", "heard"),
+    [
+        (
+            "मुझे ३०० के अंदर कुछ तीखा चाहिए",
+            "mujhe 300 ke andar kuch teekha chahiye",
+            Heard(max_total=300, min_spice=4),
+        ),
+        ("मुझे मूँगफली से एलर्जी है", "mujhe peanut se allergy hai", Heard(avoid=["peanut"])),
+        ("बिना प्याज़ लहसुन", "bina onion garlic", Heard(diet="jain", avoid=["onion"])),
+        ("two dosas please", "two dosas please", Heard()),
+    ],
+)
+def test_devanagari_is_read_like_hinglish(typed, read, heard):
+    assert to_latin(typed) == read
+    assert listen(to_latin(typed)) == heard
+
+
+def test_yes_and_no_in_devanagari():
+    assert is_yes(to_latin("हाँ, कर दो"))
+    assert is_no(to_latin("नहीं"))
 
 
 def test_a_diet_said_in_the_chat_can_be_lifted():

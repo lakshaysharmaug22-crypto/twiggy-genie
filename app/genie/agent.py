@@ -26,6 +26,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from app.genie import phrases
+from app.genie.hindi import to_latin
 from app.genie.llm import GeminiTurn, NoModel, Usage
 from app.genie.planner import Planner
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
@@ -462,6 +463,7 @@ def is_supported(text: str, facts: set[int], order_seen: bool) -> bool:
 
 async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     """Run the graph and return the full reply. Events go out through `desk.emit` as they happen."""
+    message = to_latin(message)
     turn: Turn = {"message": message, "pick": pick}
     result = await GRAPH.ainvoke(turn, context=desk, config={"recursion_limit": 20})
     say = (result.get("say") or "").strip()
