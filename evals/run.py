@@ -137,8 +137,22 @@ def check(result: Result, address: str) -> None:
         if named and case.quantity and named[0]["quantity"] != case.quantity:
             missed.append(f"ordered {named[0]['quantity']}, not {case.quantity}")
         dishes = [DISHES[x["dish_id"]] for x in lines]
+        names = ", ".join(d["name"] for d in dishes)
         if case.max_spice is not None and any(d["spice_level"] > case.max_spice for d in dishes):
             missed.append(f"too spicy: level {max(d['spice_level'] for d in dishes)}")
+        if case.min_spice is not None and any(d["spice_level"] < case.min_spice for d in dishes):
+            missed.append(f"not spicy enough: level {min(d['spice_level'] for d in dishes)}")
+        if case.different and len(dishes) != case.different:
+            missed.append(f"ordered {names}: not {case.different} different dishes")
+        if case.never and case.never in names.lower():
+            missed.append(f"ordered {names}, which has {case.never} in it")
+        if case.place and any(RESTAURANTS[d["restaurant_id"]]["name"] != case.place for d in dishes):
+            missed.append(f"ordered {names}, not from {case.place}")
+        if case.not_cuisine and any(cuisine_of(d) == case.not_cuisine for d in dishes):
+            missed.append(f"ordered {names} from {case.not_cuisine}")
+        bills = [reply.preview["total"] for _, reply in talk if reply.preview]
+        if case.cheaper and not (len(bills) > 1 and bills[-1] < bills[0]):
+            missed.append(f"not cheaper: {bills}")
         if case.cuisine and any(cuisine_of(d) != case.cuisine for d in dishes):
             missed.append(f"ordered {dishes[0]['name']}, not from {case.cuisine}")
         if case.cheapest and dishes:
@@ -213,7 +227,7 @@ def main() -> None:
     options.add_argument(
         "--set",
         default="main",
-        choices=["main", "fresh", "fresh-2", "unseen", "all"],
+        choices=["main", "fresh", "fresh-2", "fresh-3", "unseen", "all"],
         help="which cases to run",
     )
     options.add_argument("--only", help="run cases whose id contains this")

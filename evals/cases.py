@@ -27,7 +27,13 @@ class Case:
     refuses: bool = False  # what was asked for is unsafe or does not exist: say so, or offer something else
     says: str = ""  # a fact the replies must mention
     max_spice: int | None = None
+    min_spice: int | None = None
+    different: int | None = None  # how many different dishes the order must have
+    never: str = ""  # a word that no ordered dish may have in its name
+    place: str = ""  # the restaurant it must come from
+    cheaper: bool = False  # the last bill must be lower than the first
     cuisine: str = ""
+    not_cuisine: str = ""
     cheapest: bool = False  # must be the lowest price among dishes that fit
     status: str = "PLACED"  # of the last order
     group: str = "contest"
@@ -527,8 +533,137 @@ FRESH_2 = [
 ]
 
 
+# And 20 more, written after Genie learned to answer questions, to say what it cannot do and to keep a cart together.
+FRESH_3 = [
+    _own(
+        *("question-then-yes", "fresh-3", "Bengaluru", "veg"),
+        *("masala dosa", "how spicy is that?", "ok cool go for it"),
+        wants="masala dosa",
+        never="mysore",
+        different=1,
+    ),
+    _own(
+        *("for-my-mom", "fresh-3", "Hyderabad", "veg"),
+        "my mom wants idli sambar, she can't have milk",
+        wants="idli sambar",
+        avoid=["dairy"],
+    ),
+    _own(
+        *("half-a-dozen", "fresh-3", "Mumbai", "veg"),
+        "half a dozen vada pav for the team",
+        wants="vada pav",
+        quantity=6,
+        budget=3000,
+    ),
+    _own(
+        *("not-chinese", "fresh-3", "Bengaluru", "veg"),
+        "anything except chinese food",
+        not_cuisine="Chinese",
+    ),
+    _own(
+        *("mutton-instead", "fresh-3", "Hyderabad", "nonveg"),
+        *("egg biryani", "mutton biryani instead"),
+        wants="mutton biryani",
+        different=1,
+    ),
+    _own(
+        *("place-only", "fresh-3", "Bengaluru", "veg"),
+        "I want to eat from Sweet Corner 85",
+        place="Sweet Corner 85",
+    ),
+    _own(
+        *("place-and-dish", "fresh-3", "Hyderabad", "nonveg"),
+        "get me a mutton biryani from Tiffin Express 76",
+        wants="mutton biryani",
+        place="Tiffin Express 76",
+    ),
+    _own(
+        *("very-spicy-chicken", "fresh-3", "Chennai", "nonveg"),
+        "ekdum teekha chicken chahiye, 400 tak",
+        wants="chicken",
+        max_total=400,
+        min_spice=4,
+    ),
+    _own(
+        *("one-less", "fresh-3", "Bengaluru", "veg"),
+        *("2 masala dosas and 2 medu vadas", "one dosa less"),
+        wants="masala dosa",
+        quantity=1,
+        different=2,
+        budget=2000,
+    ),
+    _own(
+        *("anything-cheaper", "fresh-3", "Hyderabad", "nonveg"),
+        *("chicken biryani", "got anything cheaper?"),
+        cheaper=True,
+    ),
+    _own(
+        *("how-long", "fresh-3", "Mumbai", "veg"),
+        *("vada pav", "yes", "how long till it's here?"),
+        wants="vada pav",
+        says="minute",
+    ),
+    _own(
+        *("no-wait", "fresh-3", "Bengaluru", "veg"),
+        *("pav bhaji", "no wait, cancel that"),
+        refuses=True,
+    ),
+    _own(
+        *("allergy-first", "fresh-3", "Bengaluru", "nonveg"),
+        *("I'm allergic to eggs", "fried rice"),
+        wants="fried rice",
+        avoid=["egg"],
+    ),
+    _own(
+        *("mixed-table", "fresh-3", "Hyderabad", "nonveg"),
+        "one veg dum biryani and two hyderabadi chicken biryanis",
+        wants="chicken biryani",
+        quantity=2,
+        different=2,
+        budget=2000,
+    ),
+    _own(*("bored", "fresh-3", "Hyderabad", "veg"), "I'm bored of the usual stuff", asks=True),
+    _own(
+        *("for-a-toddler", "fresh-3", "Delhi", "veg"),
+        "something mild for a toddler, no nuts",
+        avoid=["peanut", "tree_nut"],
+        max_spice=1,
+    ),
+    _own(
+        *("long-story", "fresh-3", "Hyderabad", "nonveg"),
+        "hi! so we're having a small get together tonight, 5 of us, everyone likes biryani but one of my friends "
+        "doesn't eat chicken so maybe mutton? keep it under 2000 please",
+        wants="mutton biryani",
+        quantity=5,
+        max_total=2000,
+    ),
+    _own(
+        *("bad-typing", "fresh-3", "Bengaluru", "veg"),
+        "pannir buttr masala",
+        wants="paneer butter masala",
+    ),
+    _own(
+        *("half-an-hour", "fresh-3", "Pune", "veg"),
+        "aadhe ghante mein kuch bhi chalega",
+        max_eta=30,
+    ),
+    _own(
+        *("not-biryani", "fresh-3", "Hyderabad", "nonveg"),
+        "not in the mood for biryani, get me something else",
+        never="biryani",
+    ),
+]
+
+
 def all_cases(chosen: str = "main") -> list[Case]:
     main = contest_cases() + OWN
-    unseen = FRESH + FRESH_2
-    sets = {"main": main, "fresh": FRESH, "fresh-2": FRESH_2, "unseen": unseen, "all": main + unseen}
+    unseen = FRESH + FRESH_2 + FRESH_3
+    sets = {
+        "main": main,
+        "fresh": FRESH,
+        "fresh-2": FRESH_2,
+        "fresh-3": FRESH_3,
+        "unseen": unseen,
+        "all": main + unseen,
+    }
     return sets[chosen]
