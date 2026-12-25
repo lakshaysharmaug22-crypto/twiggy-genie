@@ -48,6 +48,7 @@ class Usage:
     output_tokens: int = 0
     cost_usd: float = 0.0
     models: list[str] = field(default_factory=list)
+    failed: list[str] = field(default_factory=list)  # models that did not answer, and why
 
     def add(self, model: str, input_tokens: int, output_tokens: int) -> None:
         price_in, price_out = PRICES.get(model, (0.0, 0.0))
@@ -122,7 +123,9 @@ class GeminiTurn:
                 async with asyncio.timeout(CALL_SECONDS):
                     return await self._ask(model, on_text)
             except (APIError, TimeoutError, OSError) as error:
-                log.warning("%s did not answer (%s), trying the next model", model, str(error)[:200])
+                why = f"{model}: {str(error)[:200] or type(error).__name__}"
+                log.warning("No answer, trying the next model. %s", why)
+                self.usage.failed.append(why)
                 _rest(self._models.pop(0), error)
                 self._forget_signatures()
         raise NoModel("every model in the chain failed")

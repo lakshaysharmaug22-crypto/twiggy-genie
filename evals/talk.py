@@ -35,6 +35,8 @@ def main() -> None:
             print(f"    [ {dish['name']}, Rs {dish['price']}, {dish['restaurant_name']} ]")
         print(reply.text or reply.error)
         used = reply.usage
+        for why in used.get("failed", []):
+            print(f"  ! {why}")
         print(f"  ({used.get('ms', 0) / 1000:.1f} s, {', '.join(used.get('models', [])) or 'rules only'})")
 
 
