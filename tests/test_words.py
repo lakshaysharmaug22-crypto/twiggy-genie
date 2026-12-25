@@ -124,7 +124,19 @@ def test_anything_more_than_yes_is_not_a_yes(message):
 
 
 def test_no_means_no():
-    assert all(is_no(m) for m in ("no", "Nope", "nahi", "cancel it", "no thanks", "rehne do", "actually nothing", "hmm, forget it"))
+    assert all(
+        is_no(m)
+        for m in (
+            "no",
+            "Nope",
+            "nahi",
+            "cancel it",
+            "no thanks",
+            "rehne do",
+            "actually nothing",
+            "hmm, forget it",
+        )
+    )
     assert not any(is_no(m) for m in ("no peanuts", "no, make it two", "cancel my order TWG-123"))
 
 

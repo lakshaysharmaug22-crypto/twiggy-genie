@@ -26,6 +26,10 @@ from app.genie.words import (
 from app.services.catalog import CUISINE_WORDS, FILLER, base_name, closest_spelling, split_words
 
 _REMOVE = re.compile(r"\b(?:remove|delete|drop|take out|hata ?o|hata do|nikal do)\b")
+_EVERYTHING = re.compile(
+    r"\b(?:remove|delete|clear|empty|take out|hata do|hatao)\b.*\b(?:everything|all|sab|cart)\b|"
+    r"\b(?:sab|cart) (?:kuch )?(?:hata do|hatao|khaali)\b|\bstart (?:over|again|afresh)\b"
+)
 _SWAP = re.compile(
     r"\b(?:swap|replace|change|badal do|badlo)\b(?:\s+(?:the|my))?\s*(.*?)\s*\b(?:for|with|to|se)\b\s*(.*)"
 )
@@ -58,6 +62,7 @@ _NOT_FOOD = (SMALL_TALK - {"special", "specials"}) | set(
     cheap sasta sabse fastest quickest asap last time previous again repeat yesterday kal wahi
     mil sakta sakte milega milta koi jo mere paas sirf batao dikhao within s re ve ll m same
     how much many long when will does did cost costs total bill cheaper expensive there other option
+    start over afresh clear empty everything all sab
     """.split()
 )
 
@@ -132,6 +137,10 @@ class Planner:
     async def _edit(self, text: str) -> str | None:
         """Swap, remove, or set an amount. None when the message is about something else."""
         foods, many = food_words(text), quantity(text)
+        if _EVERYTHING.search(text):
+            for line in self.lines:
+                await self._set_amount(line, 0)
+            return None if foods else phrases.cart_now(self.hands.cart, self.hinglish)
         swap = _SWAP.search(text)
         if swap and not is_number(swap[2]):
             return await self._swap(swap[1], swap[2], text)
@@ -208,8 +217,8 @@ class Planner:
         named = dishes_named(text)[:4] or [("", None)]
         if len(named) == 1 or all(amount is None for _, amount in named):
             named = [(food, many) for food, _ in named]  # "for four people" is about every dish
-        if len(named) > 1 and not self.lines and (said := await self._order_together(named)):
-            return said
+        if len(named) > 1 and not self.lines:
+            return await self._order_together(named)
         keep_cart = bool(self.lines) and bool(_ADDING.search(text))
         order_by = next((name for name, words in _ORDER_BY.items() if words.search(text)), None)
         said = []
@@ -232,21 +241,22 @@ class Planner:
             return _reason(found)
         return await self._offer(found, _reason(found), many)
 
-    async def _order_together(self, named: list[tuple[str, int | None]]) -> str | None:
+    async def _order_together(self, named: list[tuple[str, int | None]]) -> str:
         """Several dishes in one message: order from the one restaurant that has the most of them."""
         places: dict[str, dict] = {}
-        notes = []
+        notes, close = [], {}
         for food, amount in named:
             query = {"query": food, "limit": 20}
             found = (await self.hands.use("search_restaurants", query, self.heard, amount or 1)).data
             if not found.get("exact_match"):
                 notes.append(_reason(found))
+                close = close or (found if found.get("restaurants") else {})
                 continue
             for r in found["restaurants"]:
                 place = places.setdefault(r["restaurant_id"], {"name": r["name"], "has": {}})
                 place["has"][food] = (r["dishes"][0], amount or 1)
         if not places:
-            return None
+            return await self._offer(close, " ".join(notes), 1)
 
         def how_good(place: dict) -> tuple:
             return len(place["has"]), sum(dish["rating"] for dish, _ in place["has"].values())

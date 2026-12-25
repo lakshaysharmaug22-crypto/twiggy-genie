@@ -97,6 +97,21 @@ def test_a_question_about_the_dish_keeps_the_bill_open(talk):
     assert yes.order, "one yes is enough"
 
 
+def test_the_cart_can_be_emptied_and_started_again(talk):
+    *_, empty, fresh = talk(VEG, "two masala dosas and a medu vada", "remove everything", "medu vada")
+    assert empty.cart["lines"] == []
+    assert empty.preview is None
+    assert len(fresh.preview["cart"]["lines"]) == 1
+    *_, again = talk(VEG, "masala dosa", "start over, get me a medu vada")
+    assert [line["name"].split(" (")[0] for line in again.preview["cart"]["lines"]] == ["Medu Vada"]
+
+
+def test_two_dishes_nobody_has_get_one_answer(talk):
+    [reply] = talk(VEG, "a pepperoni pizza and a mango lassi")
+    assert reply.text.count("Would one of these work instead?") == 1
+    assert reply.options
+
+
 def test_something_cheaper_from_the_same_menu(talk):
     ask, cheaper = talk(VEG, "medu vada", "is there something cheaper on this menu?")
     assert cheaper.preview["total"] < ask.preview["total"]
