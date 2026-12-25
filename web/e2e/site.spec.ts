@@ -131,6 +131,8 @@ test("sign up, log out, log in, and get a token that works over MCP", async ({ p
   await page.getByLabel("Password").fill("a long password");
   await page.getByLabel("Flat, building and street").fill("12, Lake View");
   await page.getByRole("dialog").getByRole("button", { name: "Sign up" }).click();
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  await page.waitForLoadState("networkidle"); // a request that is still open when they log out gets a 401
   await page.getByRole("button", { name: "Log out" }).click();
   await page.getByRole("button", { name: "Log in" }).click();
   await page.getByLabel("Email").fill(email);
