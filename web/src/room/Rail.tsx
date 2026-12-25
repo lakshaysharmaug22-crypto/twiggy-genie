@@ -46,7 +46,10 @@ export default function Rail({ steps, usage, open }: { steps: Step[]; usage?: Us
 }
 
 /** Many answers need no AI at all. That is different from an AI that was asked and did not answer. */
-function whoAnswered({ models, failed }: Usage): string {
+function whoAnswered({ models, failed, share_used_up }: Usage): string {
   if (models.length) return models.join(" and ");
-  return failed?.length ? "by plain rules, because the AI was busy" : "no AI needed";
+  if (!failed?.length) return "no AI needed";
+  return share_used_up
+    ? "by plain rules: your share of the free AI is used up for today"
+    : "by plain rules, because the AI was busy";
 }

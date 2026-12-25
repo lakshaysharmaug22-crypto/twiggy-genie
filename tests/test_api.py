@@ -5,7 +5,10 @@ import uuid
 import httpx
 import pytest
 
+from app.api import chat
+from app.genie.llm import NoModel, Step, Usage
 from app.services import accounts
+from evals.client import Twiggy
 
 APP = {"X-Twiggy": "1"}  # what the web app sends with every change
 
@@ -153,3 +156,24 @@ def test_the_logins_in_the_readme_work(site):
     for email in ("asha@twiggy.demo", "jinesh@twiggy.demo", "ravi@twiggy.demo"):
         login = httpx.post(f"{site}/api/auth/login", json={"email": email, "password": "twiggy-demo-2026"})
         assert login.is_success, email
+
+
+def test_one_visitor_cannot_use_up_the_free_ai_for_everybody(site, monkeypatch):
+    class Talks:
+        def __init__(self, *_, only=None):
+            self.only, self.usage = only, Usage()
+
+        async def next(self, on_text):
+            if self.only == "rules":
+                raise NoModel("not asked")
+            self.usage.add("a free model", 100, 10)
+            return Step("Here is a joke.", [])
+
+    monkeypatch.setattr("app.genie.llm.GeminiTurn", Talks)
+    monkeypatch.setitem(chat.AI_ANSWERS_A_DAY, "eval", 2)
+    address = f"visitor {uuid.uuid4()}"
+    monkeypatch.setattr(chat, "client_ip", lambda _: address)
+    client = Twiggy(site)
+    answers = [client.say(client.new_user({"diet": "veg"}), "tell me a joke").usage for _ in range(3)]
+    assert [usage["models"] for usage in answers] == [["a free model"], ["a free model"], []]
+    assert [usage["share_used_up"] for usage in answers] == [False, False, True]

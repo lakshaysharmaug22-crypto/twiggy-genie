@@ -23,12 +23,17 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import db
-from app.api.deps import Conn, SignedIn, session_token
+from app.api.deps import Conn, SignedIn, client_ip, session_token
 from app.services import accounts, chats, memory, suggestions
 from app.services.accounts import User
 
 router = APIRouter(prefix="/api", tags=["genie"])
 log = logging.getLogger(__name__)
+
+# The free models give about 1,000 answers a day for everybody. One visitor gets this many of them, and then the rules
+# answer. Without it, one person with a loop could leave nothing for the next. Eval runs need more.
+AI_ANSWERS_A_DAY = {"visitor": 150, "eval": 400}
+A_DAY = 24 * 60
 
 
 class ChatMessage(BaseModel):
@@ -48,16 +53,23 @@ def last_chat(user: SignedIn, conn: Conn) -> dict | None:
 
 @router.post("/chat")
 async def chat(body: ChatMessage, request: Request, user: SignedIn) -> StreamingResponse:
+    token = session_token(request)
+    kind = "eval" if token.startswith("twg_eval_") else "visitor"
+    share = f"ai:{kind}:{client_ip(request)}"
+
     def prepare() -> dict:
         with db.tx() as conn:
             bucket = f"chat:{user.id}"
             accounts.limit(conn, bucket, times=60, minutes=10)
             accounts.note_attempt(conn, bucket)
             conversation = chats.open_chat(conn, user, body.conversation_id)
-            return conversation | {"history": chats.history(conn, conversation["id"])}
+            return conversation | {
+                "history": chats.history(conn, conversation["id"]),
+                "share_used_up": accounts.used(conn, share, A_DAY) >= AI_ANSWERS_A_DAY[kind],
+            }
 
     conversation = await anyio.to_thread.run_sync(prepare)
-    stream = _reply(user, session_token(request), conversation, body)
+    stream = _reply(user, token, conversation, body, share)
     return StreamingResponse(
         stream,
         media_type="text/event-stream",
@@ -65,14 +77,16 @@ async def chat(body: ChatMessage, request: Request, user: SignedIn) -> Streaming
     )
 
 
-async def _reply(user: User, token: str, conversation: dict, body: ChatMessage) -> AsyncIterator[str]:
+async def _reply(
+    user: User, token: str, conversation: dict, body: ChatMessage, share: str
+) -> AsyncIterator[str]:
     # Imported here so that /mcp and the REST API start fast: LangGraph and Gemini load on the first chat.
     from app.genie.agent import answer
     from app.genie.desk import Desk, Memory
     from app.genie.llm import GeminiTurn
     from app.genie.tools import Hands
 
-    message = body.message.strip()
+    message, no_ai_left = body.message.strip(), conversation["share_used_up"]
     events: asyncio.Queue[tuple[str, dict] | None] = asyncio.Queue()
     shown: dict = {"steps": {}}
 
@@ -100,18 +114,18 @@ async def _reply(user: User, token: str, conversation: dict, body: ChatMessage) 
                     past=past,
                     moment=suggestions.moment().meal + (str(weather) if weather else ""),
                     ideas=ideas,
-                    make_model=partial(GeminiTurn, only=body.model),
+                    make_model=partial(GeminiTurn, only="rules" if no_ai_left else body.model),
                 )
                 reply = await answer(desk, message, body.pick)
             usage = asdict(desk.usage) | {
                 "tool_calls": hands.calls,
                 "ms": round((time.perf_counter() - started) * 1000),
                 "waiting_for": desk.memory.waiting_for,
+                "share_used_up": no_ai_left,
             }
             extra = shown | {"steps": list(shown["steps"].values()), "usage": usage, "said": desk.said}
-            await anyio.to_thread.run_sync(
-                _save, conversation["id"], message, reply, extra, asdict(desk.memory)
-            )
+            save = partial(_save, conversation["id"], message, reply, extra, asdict(desk.memory))
+            await anyio.to_thread.run_sync(save, share, desk.usage.calls)
             events.put_nowait(("done", {"reply": reply, **usage}))
         except Exception:
             log.exception("A turn failed")
@@ -138,9 +152,13 @@ def _background(user: User, weather: suggestions.Weather | None) -> tuple:
         return memory.past(conn, user), suggestions.ideas(conn, user, weather)
 
 
-def _save(conversation_id: str, message: str, reply: str, extra: dict, state: dict) -> None:
+def _save(
+    conversation_id: str, message: str, reply: str, extra: dict, state: dict, share: str, ai_answers: int
+) -> None:
     with db.tx() as conn:
         chats.save_turn(conn, conversation_id, message, reply, extra, state)
+        if ai_answers:
+            accounts.note_attempt(conn, share, ai_answers)
 
 
 def _event(name: str, data: dict) -> str:

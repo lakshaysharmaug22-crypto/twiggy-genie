@@ -30,6 +30,7 @@ export interface Usage {
   ms: number;
   models: string[]; // the ones that answered
   failed?: string[]; // the ones that did not
+  share_used_up?: boolean; // one visitor may use only a part of the free answers of a day
   waiting_for: WaitingFor;
 }
 

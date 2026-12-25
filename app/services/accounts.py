@@ -50,18 +50,22 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def limit(conn: Connection, bucket: str, times: int, minutes: int) -> None:
-    """Refuse when `bucket` was used more than `times` in the last `minutes`."""
-    used = conn.execute(
+def used(conn: Connection, bucket: str, minutes: int) -> int:
+    """How often `bucket` was used in the last `minutes`."""
+    return conn.execute(
         "select count(*) as n from attempts where bucket = %s and at > now() - make_interval(mins => %s)",
         (bucket, minutes),
     ).fetchone()["n"]
-    if used >= times:
+
+
+def limit(conn: Connection, bucket: str, times: int, minutes: int) -> None:
+    if used(conn, bucket, minutes) >= times:
         raise Refused("TOO_MANY_TRIES", "Too many tries. Wait a few minutes and try again.")
 
 
-def note_attempt(conn: Connection, bucket: str) -> None:
-    conn.execute("insert into attempts (bucket) values (%s)", (bucket,))
+def note_attempt(conn: Connection, bucket: str, times: int = 1) -> None:
+    conn.execute("delete from attempts where bucket = %s and at < now() - interval '1 day'", (bucket,))
+    conn.execute("insert into attempts (bucket) select %s::text from generate_series(1, %s)", (bucket, times))
 
 
 def issue_token(conn: Connection, user_id: str, kind: str, client_id: str | None = None) -> str:
