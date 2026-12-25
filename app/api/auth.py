@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Request, Response
 from pydantic import BaseModel, BeforeValidator, EmailStr, Field
 
-from app import db
+from app import db, oauth
 from app.api.deps import COOKIE, Conn, SignedIn, client_ip, session_token
 from app.config import get_settings
 from app.places import AREAS, city_name
@@ -143,6 +143,32 @@ def change_profile(body: ProfileChange, user: SignedIn, conn: Conn) -> Me:
 def create_mcp_token(user: SignedIn, conn: Conn) -> Token:
     """A token for Claude, Cursor or any other MCP client. Shown once, valid for 90 days."""
     return Token(token=accounts.issue_token(conn, user.id, "mcp"))
+
+
+@router.get("/oauth/logins/{login}")
+def who_asks(login: str, conn: Conn) -> dict:
+    """For the page /allow/{login}: which app wants to log in."""
+    return oauth.who_asks(conn, login)
+
+
+@router.post("/oauth/logins/{login}/allow")
+def allow_app(login: str, user: SignedIn, conn: Conn) -> dict:
+    return {"go_to": oauth.allow(conn, login, user)}
+
+
+@router.post("/oauth/logins/{login}/deny")
+def deny_app(login: str, conn: Conn) -> dict:
+    return {"go_to": oauth.deny(conn, login)}
+
+
+@router.get("/me/apps")
+def connected_apps(user: SignedIn, conn: Conn) -> list[dict]:
+    return oauth.connected_apps(conn, user)
+
+
+@router.delete("/me/apps/{name}", status_code=204)
+def disconnect_app(name: str, user: SignedIn, conn: Conn) -> None:
+    oauth.disconnect(conn, user, name)
 
 
 @router.post("/eval/token", tags=["contest"])

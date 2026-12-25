@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, type CartLine, type Diet, type GroupOrder, type Menu, message, Refused, rupees } from "../api";
 import FoodRules from "../parts/FoodRules";
+import Frame from "../parts/Frame";
 import { Leaf, Spice, VegMark, Wordmark } from "../parts/marks";
 import { useEvery } from "../parts/useEvery";
 import { BillLines } from "../room/Bill";
@@ -160,14 +161,5 @@ function Hello({ host, onReady }: { host: string; onReady: (friend: Friend) => v
       <FoodRules diet={diet} allergens={allergens} onDiet={setDiet} onAllergens={setAllergens} />
       <button className="primary">Show the menu</button>
     </form>
-  );
-}
-
-function Frame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="frame">
-      <Leaf />
-      <div className="bill">{children}</div>
-    </div>
   );
 }

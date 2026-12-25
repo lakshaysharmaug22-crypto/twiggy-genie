@@ -24,17 +24,39 @@ create table if not exists profiles (
 alter table profiles add column if not exists area text;               -- one of the city's areas, null for its centre
 alter table profiles add column if not exists street text not null default '';  -- flat, building and street
 
--- One table for web sessions, MCP tokens and eval tokens. Only the SHA-256 is stored,
--- so a leaked database cannot be used to log in as anyone.
+-- One table for every kind of token. Only the SHA-256 is stored, so a leaked database cannot be used to
+-- log in as anyone.
 create table if not exists access_tokens (
     token_hash text primary key,
     user_id    uuid not null references users(id) on delete cascade,
-    kind       text not null check (kind in ('web', 'mcp', 'eval')),
+    kind       text not null,
     created_at timestamptz not null default now(),
     expires_at timestamptz not null,
     revoked_at timestamptz
 );
 create index if not exists access_tokens_user on access_tokens (user_id);
+alter table access_tokens add column if not exists client_id text;  -- the app that a login was for
+alter table access_tokens drop constraint if exists access_tokens_kind_check;
+alter table access_tokens add constraint access_tokens_kind_check
+    check (kind in ('web', 'mcp', 'eval', 'app', 'refresh'));
+
+-- Apps that send their users here to log in, such as Claude. They register themselves.
+create table if not exists oauth_clients (
+    id         text primary key,
+    info       jsonb not null,                             -- its name, its addresses, its secret if it has one
+    created_at timestamptz not null default now()
+);
+
+-- One login: from the moment an app sends the user here until it swaps its code for tokens.
+create table if not exists oauth_logins (
+    id         text primary key,                           -- in the address of the page that asks the user
+    client_id  text not null references oauth_clients(id) on delete cascade,
+    params     jsonb not null,                             -- where to go back to, and the PKCE challenge
+    user_id    uuid references users(id) on delete cascade, -- who pressed Allow
+    code_hash  text unique,                                -- the code that the app got after that
+    expires_at timestamptz not null,
+    used_at    timestamptz
+);
 
 -- Failed logins and token requests, used only for rate limiting.
 create table if not exists attempts (

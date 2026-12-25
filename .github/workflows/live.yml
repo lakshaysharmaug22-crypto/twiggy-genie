@@ -21,6 +21,20 @@ jobs:
         env:
           URL: ${{ inputs.url }}
 
+  # A client that knows only the address logs in like the Claude app, orders, and cancels.
+  login:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: pipx install uv
+      - run: uv sync --frozen
+      - run: curl -sI "$URL/allow/x" | grep -iE "^HTTP|x-frame-options|nosniff|referrer-policy"
+        env:
+          URL: ${{ inputs.url }}
+      - run: uv run python -m evals.login --url "$URL"
+        env:
+          URL: ${{ inputs.url }}
+
   # The setups for Claude Code and Claude Desktop, in the real programs.
   clients:
     runs-on: ubuntu-latest

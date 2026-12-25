@@ -1,6 +1,7 @@
 """Tests run against a real Postgres, because row locks and constraints are part of what is being tested."""
 
 import os
+import socket
 import threading
 import time
 import uuid
@@ -9,6 +10,12 @@ os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql://postgres@localhost:5433/twiggy_test"
 )
 os.environ["GEMINI_API_KEY"] = ""
+with (
+    socket.socket() as free
+):  # apps that log in are told this address, so it is needed before the site starts
+    free.bind(("127.0.0.1", 0))
+    PORT = free.getsockname()[1]
+os.environ["PUBLIC_URL"] = f"http://127.0.0.1:{PORT}"
 
 import pytest
 import uvicorn
@@ -30,12 +37,12 @@ def database():
 @pytest.fixture(scope="session")
 def site(database) -> str:
     """The whole app on a real port, so these tests go through HTTP like any outside client."""
-    server = uvicorn.Server(uvicorn.Config("app.main:app", port=0, log_level="error"))
+    server = uvicorn.Server(uvicorn.Config("app.main:app", port=PORT, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     while not server.started:
         time.sleep(0.02)
-    yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+    yield os.environ["PUBLIC_URL"]
     server.should_exit = True
     thread.join(timeout=10)
 

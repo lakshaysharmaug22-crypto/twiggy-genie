@@ -15,7 +15,13 @@ from app.places import CITY_CENTRES, locate
 from app.rules.food import Diet, read_allergens, unrecorded
 from app.schemas import Me, Profile
 
-TOKEN_LIFE = {"web": timedelta(days=14), "mcp": timedelta(days=90), "eval": timedelta(days=7)}
+TOKEN_LIFE = {
+    "web": timedelta(days=14),
+    "mcp": timedelta(days=90),  # copied by hand from the Connect panel
+    "eval": timedelta(days=7),
+    "app": timedelta(days=1),  # Claude and others, after a login; see app/oauth.py
+    "refresh": timedelta(days=90),  # gets such an app a new one, and is no good for anything else
+}
 
 _hasher = PasswordHasher()  # argon2id with the library's current recommended cost
 _DUMMY_HASH = _hasher.hash("nobody has this password")
@@ -40,7 +46,7 @@ class User:
     extra_avoid: tuple[str, ...] = field(default=())
 
 
-def _hash_token(token: str) -> str:
+def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -58,32 +64,53 @@ def note_attempt(conn: Connection, bucket: str) -> None:
     conn.execute("insert into attempts (bucket) values (%s)", (bucket,))
 
 
-def issue_token(conn: Connection, user_id: str, kind: str) -> str:
-    """A random 256-bit token. It is shown once; only its hash is stored."""
+def issue_token(conn: Connection, user_id: str, kind: str, client_id: str | None = None) -> str:
+    """A random 256-bit token. It is shown once; only its hash is stored. `client_id` is the app it is for."""
     token = f"twg_{kind}_{secrets.token_urlsafe(32)}"
     conn.execute(
-        "insert into access_tokens (token_hash, user_id, kind, expires_at) values (%s, %s, %s, now() + %s)",
-        (_hash_token(token), user_id, kind, TOKEN_LIFE[kind]),
+        """insert into access_tokens (token_hash, user_id, kind, client_id, expires_at)
+           values (%s, %s, %s, %s, now() + %s)""",
+        (hash_token(token), user_id, kind, client_id, TOKEN_LIFE[kind]),
     )
     return token
 
 
-def revoke_token(conn: Connection, token: str) -> None:
-    conn.execute("update access_tokens set revoked_at = now() where token_hash = %s", (_hash_token(token),))
+def revoke_token(conn: Connection, token: str) -> bool:
+    """False if someone else was faster. In one statement, so a refresh token cannot be used twice at once."""
+    done = conn.execute(
+        "update access_tokens set revoked_at = now() where token_hash = %s and revoked_at is null",
+        (hash_token(token),),
+    )
+    return done.rowcount == 1
 
 
 _USER_COLUMNS = """u.id::text, u.name, u.email, p.diet, p.allergens, p.default_budget,
                    p.city, p.area, p.street, p.address_line, p.lat, p.lng"""
 
 
-def user_for_token(conn: Connection, token: str) -> User | None:
+# Where a token works. An app that the user let in gets the eight tools, and nothing else of the account.
+AT_THE_API = ["web", "mcp", "eval"]
+AT_MCP = [*AT_THE_API, "app"]
+
+
+def user_for_token(conn: Connection, token: str, kinds: list[str] = AT_THE_API) -> User | None:
     row = conn.execute(
         f"""select {_USER_COLUMNS}
             from access_tokens t join users u on u.id = t.user_id join profiles p on p.user_id = u.id
-            where t.token_hash = %s and t.revoked_at is null and t.expires_at > now()""",
-        (_hash_token(token),),
+            where t.token_hash = %s and t.kind = any(%s) and t.revoked_at is null and t.expires_at > now()""",
+        (hash_token(token), kinds),
     ).fetchone()
     return _to_user(row)
+
+
+def refresh_token_owner(conn: Connection, token: str, client_id: str) -> str | None:
+    """The user id, if this refresh token still works and belongs to this app."""
+    row = conn.execute(
+        """select user_id::text from access_tokens
+           where token_hash = %s and kind = 'refresh' and client_id = %s and revoked_at is null and expires_at > now()""",
+        (hash_token(token), client_id),
+    ).fetchone()
+    return row and row["user_id"]
 
 
 def user_by_id(conn: Connection, user_id: str) -> User:

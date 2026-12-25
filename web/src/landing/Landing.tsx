@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { api, type Me, message } from "../api";
 import { Leaf, Wordmark } from "../parts/marks";
+import { CopyBox } from "../room/Connect";
 import Account from "./Account";
 import Flow from "./Flow";
 import PrintedBill from "./PrintedBill";
@@ -80,15 +81,13 @@ export default function Landing({ onEnter }: { onEnter: (me: Me, message?: strin
 
       <section className="band bring">
         <div>
-          <h2>Order from Claude or Cursor too</h2>
+          <h2>Order from Claude or ChatGPT too</h2>
           <p className="band-lead">
-            Twiggy is an MCP server, so other AI assistants can use the same eight tools as Genie, under the same rules.
-            Sign up, open Connect and copy your token.
+            Twiggy is an MCP server, so other AI assistants can use the same eight tools as Genie, under the same rules. Add
+            this address as a connector and log in. There is nothing to install and no key to copy.
           </p>
         </div>
-        <pre className="snippet">
-          <code>{`claude mcp add --transport http twiggy \\\n  ${location.origin}/mcp \\\n  --header "Authorization: Bearer YOUR_TOKEN"`}</code>
-        </pre>
+        <CopyBox text={`${location.origin}/mcp`} />
       </section>
 
       <footer className="foot">

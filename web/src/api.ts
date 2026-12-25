@@ -109,6 +109,11 @@ export interface GroupOrder {
   expires_at: string;
 }
 
+export interface ConnectedApp {
+  name: string;
+  since: string;
+}
+
 export interface SignUp {
   name: string;
   email: string;
@@ -159,6 +164,11 @@ export const api = {
   logOut: () => ask<void>("POST", "/api/auth/logout"),
   saveProfile: (changes: Partial<Profile>) => ask<Me>("PATCH", "/api/me/profile", changes),
   mcpToken: () => ask<{ token: string }>("POST", "/api/me/mcp-token"),
+  connectedApps: () => ask<ConnectedApp[]>("GET", "/api/me/apps"),
+  disconnect: (name: string) => ask<void>("DELETE", `/api/me/apps/${encodeURIComponent(name)}`),
+  whoAsks: (login: string) => ask<{ app: string; goes_to: string }>("GET", `/api/oauth/logins/${login}`),
+  allowApp: (login: string) => ask<{ go_to: string }>("POST", `/api/oauth/logins/${login}/allow`),
+  denyApp: (login: string) => ask<{ go_to: string }>("POST", `/api/oauth/logins/${login}/deny`),
   places: () => ask<Record<string, string[]>>("GET", "/api/places"),
   suggestions: () => ask<Suggestions>("GET", "/api/suggestions"),
   cart: () => ask<Cart>("GET", "/api/cart"),

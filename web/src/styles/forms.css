@@ -141,6 +141,42 @@
   }
 }
 
+.steps {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.3rem;
+  list-style: decimal;
+}
+
+.connected {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--steel-line);
+}
+
+.form details {
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--steel-line);
+
+  summary {
+    cursor: pointer;
+    font-weight: 580;
+  }
+
+  > :not(summary) {
+    margin-top: 0.8rem;
+  }
+}
+
+.can-do {
+  display: grid;
+  gap: 0.45rem;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
 /* ---------------------------------------------------------------- a friend's page */
 
 .group {
@@ -219,6 +255,15 @@
 
   h1 {
     font-size: 2.2rem;
+  }
+
+  .sprig {
+    fill: var(--leaf);
+  }
+
+  .primary,
+  .outline {
+    width: 100%;
   }
 }
 

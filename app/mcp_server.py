@@ -56,7 +56,7 @@ class TokenCheck:
     async def verify_token(self, token: str) -> AccessToken | None:
         def look_up():
             with db.tx() as conn:
-                return accounts.user_for_token(conn, token)
+                return accounts.user_for_token(conn, token, accounts.AT_MCP)
 
         user = await anyio.to_thread.run_sync(look_up)
         return AccessToken(token=token, client_id=user.id, subject=user.id, scopes=[]) if user else None
@@ -105,7 +105,12 @@ mcp = TwiggyServer(
     instructions=INSTRUCTIONS,
     version="1.0.0",
     token_verifier=TokenCheck(),
-    auth=AuthSettings(issuer_url=get_settings().address, resource_server_url=None),
+    # Without a token the answer is a 401 that says where to log in: app/oauth.py is the other half of this.
+    auth=AuthSettings(
+        issuer_url=get_settings().address,
+        resource_server_url=f"{get_settings().address}/mcp",
+        validate_token_resource=False,  # tokens are looked up in our own table, so there are no others
+    ),
 )
 
 

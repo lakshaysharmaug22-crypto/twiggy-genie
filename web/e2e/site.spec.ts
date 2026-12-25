@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 
 // What a visitor does, in a real browser. Only sentences written by code are checked, so these tests hold
@@ -144,13 +145,51 @@ test("sign up, log out, log in, and get a token that works over MCP", async ({ p
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
 
   await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByText("For scripts: a token instead of a login").click();
   await page.getByRole("button", { name: "Create a token" }).click();
-  const token = await page.locator(".copy-box code").first().innerText();
+  const token = await page.locator("details .copy-box code").innerText();
   const answer = await request.post("/mcp", {
     headers: { Authorization: `Bearer ${token}` },
     data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
   });
   expect((await answer.json()).result.tools).toHaveLength(8);
+});
+
+test("let an assistant in with a normal login, and send it away again", async ({ page, request }) => {
+  const back = "https://assistant.example/callback";
+  const app = { client_name: "Some assistant", redirect_uris: [back], token_endpoint_auth_method: "none" };
+  const { client_id } = await (await request.post("/register", { data: app })).json();
+  const verifier = "a-secret-that-only-the-assistant-knows-0123456789";
+  const ask = new URLSearchParams({
+    client_id,
+    redirect_uri: back,
+    response_type: "code",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge_method: "S256",
+  });
+  await page.route(`${back}**`, (route) => route.fulfill({ body: "back at the assistant" }));
+
+  await page.goto(`/authorize?${ask}`);
+  await expect(page.getByText("Your answer goes to assistant.example.")).toBeVisible();
+  await page.getByRole("button", { name: "Just try it with a demo account" }).click();
+  await page.getByRole("button", { name: "Allow as Asha" }).click();
+  await expect(page.getByText("back at the assistant")).toBeVisible();
+
+  const code = new URL(page.url()).searchParams.get("code")!;
+  const form = { grant_type: "authorization_code", code, client_id, redirect_uri: back, code_verifier: verifier };
+  const { access_token } = await (await request.post("/token", { form })).json();
+  const listTools = () =>
+    request.post("/mcp", {
+      headers: { Authorization: `Bearer ${access_token}` },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+    });
+  expect((await (await listTools()).json()).result.tools).toHaveLength(8);
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByText("Some assistant")).toBeHidden();
+  expect((await listTools()).status()).toBe(401);
 });
 
 for (const width of [320, 390]) {

@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.routing import Route
 
-from app import db, mcp_server
+from app import db, mcp_server, oauth
 from app.api import auth, chat, commerce, groups
 from app.config import get_settings
 from app.errors import Refused
@@ -70,6 +70,7 @@ def health() -> dict:
 
 # Plain routes, not a mount: a mount would redirect /mcp to /mcp/, and MCP clients do not follow that well.
 app.router.routes += [Route(path, endpoint=mcp_server.asgi_app) for path in ("/mcp", "/mcp/")]
+app.router.routes += oauth.routes()
 
 WEB = Path(__file__).resolve().parent.parent / "web" / "dist"
 if WEB.is_dir():

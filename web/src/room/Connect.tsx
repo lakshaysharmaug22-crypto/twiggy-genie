@@ -1,79 +1,97 @@
 import { Check, Copy } from "@phosphor-icons/react";
-import { useState } from "react";
-import { api, message } from "../api";
+import { useEffect, useState } from "react";
+import { api, type ConnectedApp, message } from "../api";
 import Drawer from "../parts/Drawer";
 
 const URL_ = `${location.origin}/mcp`;
 
-const CLIENTS: Record<string, { where: string; text: (token: string) => string }> = {
+const APPS: Record<string, { steps: string[]; copy: string }> = {
+  Claude: {
+    steps: [
+      "On claude.ai open Plugins, press Add, then Add custom connector. In the Android app: Settings, Connectors, +.",
+      "Paste this address as the URL. Leave the other settings as they are.",
+      "Press Connect, log in here and press Allow. Then tell Claude what you want to eat.",
+    ],
+    copy: URL_,
+  },
+  ChatGPT: {
+    steps: [
+      "Open chatgpt.com/plugins, press +, then Add custom MCP server. Not every plan has it.",
+      "Paste this address as the server URL and choose OAuth.",
+      "Install it, log in here and press Allow.",
+    ],
+    copy: URL_,
+  },
   "Claude Code": {
-    where: "Run this in a terminal.",
-    text: (token) => `claude mcp add --transport http twiggy ${URL_} --header "Authorization: Bearer ${token}"`,
+    steps: ["Run this in a terminal.", "Then type /mcp in Claude Code, choose twiggy and log in."],
+    copy: `claude mcp add --transport http twiggy ${URL_}`,
   },
   Cursor: {
-    where: "Put this in ~/.cursor/mcp.json and restart Cursor.",
-    text: (token) =>
-      JSON.stringify({ mcpServers: { twiggy: { url: URL_, headers: { Authorization: `Bearer ${token}` } } } }, null, 2),
-  },
-  "Claude Desktop": {
-    where: "Settings, Developer, Edit config. Needs Node.js on your computer.",
-    text: (token) =>
-      JSON.stringify(
-        {
-          mcpServers: {
-            twiggy: {
-              command: "npx",
-              args: ["-y", "mcp-remote", URL_, "--header", "Authorization:${TWIGGY}"],
-              env: { TWIGGY: `Bearer ${token}` },
-            },
-          },
-        },
-        null,
-        2,
-      ),
-  },
-  "MCP Inspector": {
-    where: "Lists the eight tools in your terminal.",
-    text: (token) =>
-      `npx @modelcontextprotocol/inspector --cli ${URL_} --transport http --method tools/list --header "Authorization: Bearer ${token}"`,
+    steps: ["Put this in ~/.cursor/mcp.json.", "Cursor then shows a Connect button for twiggy."],
+    copy: JSON.stringify({ mcpServers: { twiggy: { url: URL_ } } }, null, 2),
   },
 };
 
 export default function Connect({ onClose }: { onClose: () => void }) {
+  const [app, setApp] = useState("Claude");
+  const [connected, setConnected] = useState<ConnectedApp[]>([]);
   const [token, setToken] = useState("");
-  const [client, setClient] = useState("Claude Code");
   const [problem, setProblem] = useState("");
-  const { where, text } = CLIENTS[client];
+  const { steps, copy } = APPS[app];
+
+  const look = () => api.connectedApps().then(setConnected, () => undefined);
+  useEffect(() => void look(), []);
 
   return (
     <Drawer title="Order from another assistant" onClose={onClose}>
       <div className="form">
         <p className="form-lead">
-          Any MCP app can use Twiggy with your token. It gets your diet, allergies and budget rules, and it still needs
-          your yes to order.
+          Twiggy works inside other AI assistants too. Your diet, allergies and budget apply there, and every order starts
+          with a bill for you to check.
         </p>
-        {!token ? (
-          <button
-            className="primary"
-            onClick={() => api.mcpToken().then((made) => setToken(made.token), (error) => setProblem(message(error)))}
-          >
-            Create a token
-          </button>
-        ) : (
-          <>
-            <p className="form-lead">This token is shown once and works for 90 days. Keep it private.</p>
-            <CopyBox text={token} />
-            <div className="flow-stories" role="group" aria-label="Assistant">
-              {Object.keys(CLIENTS).map((name) => (
-                <button key={name} aria-pressed={name === client} onClick={() => setClient(name)}>
-                  {name}
-                </button>
-              ))}
-            </div>
-            <p className="form-lead">{where}</p>
-            <CopyBox text={text(token)} />
-          </>
-        )}
+        <div className="flow-stories" role="group" aria-label="Assistant">
+          {Object.keys(APPS).map((name) => (
+            <button key={name} aria-pressed={name === app} onClick={() => setApp(name)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <ol className="steps">
+          {steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <CopyBox text={copy} />
+
+        {connected.map(({ name, since }) => (
+          <p className="connected" key={name}>
+            <span>
+              <strong>{name}</strong> since {new Date(since).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}
+            </span>
+            <button className="link" onClick={() => api.disconnect(name).then(look, (e) => setProblem(message(e)))}>
+              Disconnect
+            </button>
+          </p>
+        ))}
+
+        <details>
+          <summary>For scripts: a token instead of a login</summary>
+          {token ? (
+            <>
+              <p className="form-lead">
+                Send it as <code>Authorization: Bearer</code>. It is shown once and works for 90 days. Keep it private.
+              </p>
+              <CopyBox text={token} />
+            </>
+          ) : (
+            <button
+              className="outline"
+              onClick={() => api.mcpToken().then((made) => setToken(made.token), (e) => setProblem(message(e)))}
+            >
+              Create a token
+            </button>
+          )}
+        </details>
         <p className="form-problem" role="alert">
           {problem}
         </p>
