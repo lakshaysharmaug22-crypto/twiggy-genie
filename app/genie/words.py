@@ -251,6 +251,33 @@ def is_yes(message: str) -> bool:
     return agrees and all(w in _YES or w in _AROUND_YES for w in words)
 
 
+_THANKS = re.compile(
+    r"^(?:(?:ok(?:ay)?|great|perfect|cool|nice|yes|haan|theek hai|acch?a)\W+)?"
+    r"(?:thanks?(?: a lot| you)?|thank you(?: so much| very much)?|thx|ty|shukriya|dhanyavaa?d)\b"
+    r"(?:\W+(?:genie|bhai|yaar|bye|a lot|so much))?\W*$"
+)
+
+
+def is_thanks(message: str) -> bool:
+    return bool(_THANKS.match(message.strip().lower()))
+
+
+def is_cancel(message: str) -> bool:
+    """ "Cancel", "cancel it": a no while a bill is waiting for an answer, and an order to cancel otherwise."""
+    return bool(re.search(r"\bcancel\b", message.lower()))
+
+
+# "Is it spicy?", "how much is that?", "kitna hua?": a question about what is in the cart, not a wish for it.
+_ABOUT_CART = re.compile(
+    r"^(?:so |and |but |wait,? |aur )*(?:is|are|does|how|when|what's|whats|what is|kitn[aei]|kab|kya)\b"
+    r".*\b(?:it|this|that|they|these|cart|bill|total|order|yeh?|isme|hua|hai|aayega)\b"
+)
+
+
+def asks_about_cart(message: str) -> bool:
+    return bool(_ABOUT_CART.search(message.strip().lower()))
+
+
 def is_greeting(message: str) -> bool:
     return bool(
         re.match(

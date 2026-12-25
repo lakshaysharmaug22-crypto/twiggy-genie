@@ -5,6 +5,7 @@
          ├► drop       the user said no to it
          ├► accept     the user said yes to a dish Genie offered
          ├► repeat     "my usual", or the last order: put it in the cart, then `work` on the rest, if any
+         ├► welcome    thanks, after an order
          ├► clarify    nothing to act on: ask one question
          └► work ◄──┐  the model (or the planner) picks tools
               ▼     │
@@ -36,8 +37,10 @@ from app.genie.tools import KEPT_FROM_MODEL, Emit, Hands
 from app.genie.words import (
     Heard,
     in_hinglish,
+    is_cancel,
     is_greeting,
     is_no,
+    is_thanks,
     is_vague,
     is_yes,
     lifts_diet,
@@ -125,6 +128,7 @@ class Desk:
     make_model: Callable = GeminiTurn
     usage: Usage = field(default_factory=Usage)
     model: object | None = None
+    bill_was_waiting: bool = False  # the last reply asked "shall I place this order?"
     changes: Counter = field(default_factory=Counter)  # how often the model changed each dish this turn
     searched: set[str] = field(default_factory=set)  # the searches it has tried this turn
     said: str = ""  # the reply without the parts that code writes, for the model to read next time
@@ -163,6 +167,10 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
         return "accept"
     if is_yes(message) and cart_lines:  # a yes with no preview waiting, so show one
         return "again"
+    if is_thanks(message):  # with a bill still open, "enjoy your meal" would sound like it was ordered
+        return "again" if cart_lines else "welcome"
+    if is_cancel(message):  # no bill is waiting, so it is about an order
+        return "work"
     if asked_for := past_order(message):
         if past.dishes(asked_for[0]):
             return "repeat"
@@ -180,6 +188,7 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
 async def hear(state: Turn, runtime: Node) -> dict:
     desk, message = runtime.context, state["message"]
     memory = desk.memory
+    desk.bill_was_waiting = memory.waiting_for in ("yes", "second_yes")
     if lifts_diet(message):
         memory.heard["diet"] = None
     memory.add(listen(message))
@@ -302,6 +311,10 @@ async def repeat(state: Turn, runtime: Node) -> dict:
     if not rest:
         return {"say": say}
     return {"message": rest, "say": say, "aside": "What I had before is in the cart already."}
+
+
+async def welcome(state: Turn, runtime: Node) -> dict:
+    return {"say": phrases.welcome(runtime.context.memory.hinglish)}
 
 
 async def clarify(state: Turn, runtime: Node) -> dict:
@@ -432,7 +445,10 @@ async def check(state: Turn, runtime: Node) -> dict:
     """If the cart changed, preview it. The user always sees the cart and gets the question from code."""
     desk, memory = runtime.context, runtime.context.memory
     if not desk.hands.cart_changed:
-        return {}
+        # "Is it spicy?" has been answered, and the bill is still the same: ask about it once more.
+        nothing_else = memory.waiting_for == "nothing" and not desk.hands.order_seen
+        if not (desk.bill_was_waiting and nothing_else and desk.hands.cart["lines"]):
+            return {}
     if not desk.hands.cart["lines"]:
         return {"say": state.get("say") or phrases.cart_now(desk.hands.cart, memory.hinglish)}
     many = quantity(state["message"])
@@ -482,15 +498,16 @@ def after_check(state: Turn) -> str:
 
 def _build():
     graph = StateGraph(Turn, context_schema=Desk)
-    for node in (hear, place, again, drop, accept, repeat, clarify, work, check):
+    for node in (hear, place, again, drop, accept, repeat, welcome, clarify, work, check):
         graph.add_node(node.__name__, node)
     graph.add_edge(START, "hear")
     graph.add_conditional_edges(
-        "hear", route, ["place", "again", "drop", "accept", "repeat", "clarify", "work"]
+        "hear", route, ["place", "again", "drop", "accept", "repeat", "welcome", "clarify", "work"]
     )
     graph.add_conditional_edges("repeat", after_repeat, ["work", "check"])
     graph.add_edge("drop", END)
     graph.add_edge("clarify", END)
+    graph.add_edge("welcome", END)
     for node in ("place", "again", "accept", "work"):
         graph.add_edge(node, "check")
     graph.add_conditional_edges("check", after_check, ["work", END])

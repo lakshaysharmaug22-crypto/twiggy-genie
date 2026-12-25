@@ -87,6 +87,33 @@ def test_anything_but_a_plain_yes_orders_nothing(talk, answer):
     assert talk(VEG, "masala dosa", answer)[-1].order is None
 
 
+def test_a_question_about_the_dish_keeps_the_bill_open(talk):
+    ask, answer, yes = talk(VEG, "masala dosa", "is it spicy?", "yes")
+    assert "spice 2 of 5" in answer.text
+    assert answer.text.endswith("Shall I place this order with Sweet Corner 85?")
+    assert answer.preview["total"] == ask.preview["total"]
+    assert yes.order, "one yes is enough"
+
+
+def test_something_cheaper_from_the_same_menu(talk):
+    ask, cheaper = talk(VEG, "medu vada", "is there something cheaper?")
+    assert cheaper.preview["total"] < ask.preview["total"]
+    assert cheaper.preview["cart"]["restaurant_id"] == ask.preview["cart"]["restaurant_id"]
+
+
+def test_thanks_with_an_open_bill_does_not_sound_like_an_order(talk):
+    *_, thanks = talk(VEG, "masala dosa", "thank you!")
+    assert "Enjoy" not in thanks.text
+    assert thanks.preview
+
+
+def test_after_an_order_thanks_is_not_a_yes_and_cancel_means_the_order(talk):
+    *_, order, thanks, cancelled = talk(VEG, "masala dosa", "yes", "ok thanks", "cancel it")
+    assert thanks.text == "You're welcome. Enjoy your meal!"
+    assert cancelled.order["order_id"] == order.order["order_id"]
+    assert cancelled.order["status"] == "CANCELLED"
+
+
 def test_an_allergy_mentioned_late_clears_the_cart(talk):
     anyone = {"diet": "nonveg", "allergens": [], "city": "Bengaluru"}
     chicken, sorry, yes = talk(anyone, "kung pao chicken", "oh wait, I'm allergic to peanuts", "yes")

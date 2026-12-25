@@ -13,7 +13,9 @@ from app.genie.tools import Hands, Outcome
 from app.genie.words import (
     SMALL_TALK,
     Heard,
+    asks_about_cart,
     clauses,
+    is_cancel,
     is_number,
     listen,
     more,
@@ -28,6 +30,7 @@ _SWAP = re.compile(
     r"\b(?:swap|replace|change|badal do|badlo)\b(?:\s+(?:the|my))?\s*(.*?)\s*\b(?:for|with|to|se)\b\s*(.*)"
 )
 _LESS_SPICY = re.compile(r"\b(?:less spicy|milder|kam teekha|kam tikha|not (?:so |too )?spicy)\b")
+_CHEAPER = re.compile(r"\b(?:cheaper|less expensive|sasta)\b")
 _TRACK = re.compile(r"\b(?:track|where is|where's|status|kahan|kaha)\b.*\b(?:order|food|khana)\b|\btrack\b")
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
 _AMOUNT_OF = re.compile(r"\b(?:make|change|set) the\b")  # "make the biryani two"
@@ -53,7 +56,8 @@ _NOT_FOOD = (SMALL_TALK - {"special", "specials"}) | set(
     kid kids child mom dad wife husband friend friends boss office family guests people party team
     colleague wants wanted needs needed best top rated highest lowest price bucks money pay cheapest
     cheap sasta sabse fastest quickest asap last time previous again repeat yesterday kal wahi
-    mil sakta sakte milega milta koi jo mere paas sirf batao dikhao within s re ve ll m
+    mil sakta sakte milega milta koi jo mere paas sirf batao dikhao within s re ve ll m same
+    how much many long when will does did cost costs total bill cheaper expensive there other option
     """.split()
 )
 
@@ -105,13 +109,16 @@ class Planner:
 
     async def _do(self, message: str) -> str:
         text = message.lower()
-        if _CANCEL.search(text) or _TRACK.search(text):
+        cancel = _CANCEL.search(text) or (is_cancel(text) and not self.lines)
+        if cancel or _TRACK.search(text):
             order_id = _ORDER_ID.search(message)
             outcome = await self.hands.use(
-                "cancel_order" if _CANCEL.search(text) else "track_order",
+                "cancel_order" if cancel else "track_order",
                 {"order_id": order_id[0].upper()} if order_id else {},
             )
             return phrases.for_people(outcome.data["message"])
+        if self.lines and asks_about_cart(text) and not food_words(text):
+            return phrases.about_cart(self.hands.cart, self.hinglish)
         if self.lines and (said := await self._edit(text)):
             return said
         many = quantity(text)
@@ -127,7 +134,7 @@ class Planner:
         swap = _SWAP.search(text)
         if swap and not is_number(swap[2]):
             return await self._swap(swap[1], swap[2], text)
-        if _LESS_SPICY.search(text) and not foods:
+        if (_LESS_SPICY.search(text) or _CHEAPER.search(text)) and not foods:
             return await self._swap("", text, text)
         if (extra := more(text)) and (line := self._line(text)):
             return await self._set_amount(line, line["quantity"] + extra)
@@ -169,6 +176,8 @@ class Planner:
         ]
         if _LESS_SPICY.search(text):
             choices = [d for d in choices if d["spice_level"] < line["spice_level"]]
+        if _CHEAPER.search(text):
+            choices = [d for d in choices if d["price"] < line["unit_price"]]
         if wanted := set(closest_spelling(split_words(" ".join(food_words(new))), _words_in(choices))):
             choices = [d for d in choices if wanted <= set(split_words(d["name"]))]
         if not choices:

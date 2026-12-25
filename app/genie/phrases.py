@@ -168,6 +168,23 @@ def cart_now(cart: dict, hinglish: bool) -> str:
     return f"Cart mein ab: {_dishes(cart)}." if hinglish else f"Your cart now has {_dishes(cart)}."
 
 
+def about_cart(cart: dict, hinglish: bool) -> str:
+    """The facts of what is in the cart, for a question that no model is there to answer."""
+    dishes = []
+    for line in cart["lines"]:
+        contains = ", ".join(a.replace("_", " ") for a in line["allergens"])
+        kind = {"veg": "vegetarian", "egg": "with egg", "nonveg": "non-veg"}[line["veg_type"]]
+        labels = f"contains {contains}" if contains else "no labelled allergens"
+        dishes.append(
+            f"{line['quantity']} x {line['name']}: {kind}, spice {line['spice_level']} of 5, {labels}"
+        )
+    return ("Cart mein: " if hinglish else "In your cart: ") + "; ".join(dishes) + "."
+
+
+def welcome(hinglish: bool) -> str:
+    return "Khushi hui! Kuch aur chahiye toh bataiye." if hinglish else "You're welcome. Enjoy your meal!"
+
+
 def swapped(old: dict, new: dict, hinglish: bool) -> str:
     if hinglish:
         return f"{old['name']} hata kar {new['name']} daal diya, spice level {new['spice_level']}."
@@ -184,7 +201,10 @@ def nothing_to_swap(line: dict, place: str, wanted: str, hinglish: bool) -> str:
         return f"{place} mein aisa kuch nahi mila. Cart waisa hi hai."
     if wanted:
         return f"{place} has no {wanted} I can swap in. Your cart is unchanged."
-    return f"{place} has nothing better: {line['name']} has spice level {line['spice_level']}. Your cart is unchanged."
+    return (
+        f"{place} has nothing that fits better than {line['name']}: {rupees(line['unit_price'])}, "
+        f"spice level {line['spice_level']}. Your cart is unchanged."
+    )
 
 
 def not_in_cart(food: str, cart: dict, hinglish: bool) -> str:
