@@ -120,9 +120,12 @@ async def hear(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
     topics, message = fixed_answers(state["message"])
     desk.bill_was_waiting = memory.waiting_for in ("yes", "second_yes")
+    await desk.hands.look_at_cart()
     if lifts_diet(message):
         memory.heard["diet"] = None
     new = listen(message)
+    if meal_for(desk, message):  # "one of them is jain" is about one plate
+        new = replace(new, diet=None)
     memory.add(new)
     # "Nothing is under ₹150. The cheapest is Idli Sambar at ₹184", Genie said last, and they want it: the limit is gone.
     nearest = phrases.nearest_told(desk.history[-1][1]) if desk.history else ""
@@ -139,7 +142,9 @@ async def hear(state: Turn, runtime: Node) -> dict:
     desk.hands.seen |= {dish["dish_id"]: dish for dish in memory.offered}
     desk.hands.names |= {dish.dish_id: dish.name for dish in desk.past.last_order}
     desk.emit("heard", {k: v for k, v in memory.heard.items() if v})
-    await desk.hands.look_at_cart()
+    if memory.others and quick.THE_OTHER.search(message.lower()):
+        memory.offered, memory.waiting_for = memory.others, "choice"
+        memory.instead_of = next((line["dish_id"] for line in desk.hands.cart["lines"]), None)
     chosen = quick.choice(message, memory.on_screen)
     turn = await _take_out_unsafe(desk) | {"message": message}
     if turn.get("lost") and chosen is not None:  # "the one without nuts" has said already what comes instead
@@ -278,7 +283,7 @@ async def _put_in_cart(desk: Desk, dish_id: str) -> str:
             if place == desk.hands.cart_restaurant:  # another restaurant means a new cart anyway
                 choice["replace_dish_id"] = line["dish_id"]
     outcome = await desk.hands.use("add_to_cart", choice, desk.heard)
-    memory.offered, memory.instead_of, memory.waiting_for = [], None, "nothing"
+    memory.instead_of, memory.waiting_for = None, "nothing"
     if outcome.ok:
         return phrases.cart_now(outcome.data, memory.hinglish)
     return phrases.for_people(outcome.data["message"])
@@ -316,6 +321,8 @@ async def repeat(state: Turn, runtime: Node) -> dict:
             "aside": " ".join([*why_not.values(), "Find me something similar."]),
         }
     say = " ".join([phrases.once_more(added, memory.hinglish), *why_not.values()])
+    if changes := quick.amounts(rest, desk.hands.cart["lines"]):  # "... but two plates this time"
+        say, rest = await quick.change_amounts(desk, changes), ""
     if not rest:
         return {"say": say}
     return {"message": rest, "say": say, "aside": "What I had before is in the cart already."}
@@ -428,7 +435,7 @@ def _bill(desk: Desk, seen: dict, over_limit: int | None) -> dict:
     memory.waiting_for, memory.confirmation_id = "yes", seen["confirmation_id"]
     memory.over_budget = seen["over_budget"]
     limit = desk.heard.max_total
-    memory.dish_is_found(over_limit is not None)
+    memory.dish_is_found(over_limit is not None, {line["dish_id"] for line in desk.hands.cart["lines"]})
     desk.emit("preview", seen)
     not_labelled = unrecorded([*desk.user.allergens, *desk.heard.avoid])
     question = phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled, limit)

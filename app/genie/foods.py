@@ -61,13 +61,11 @@ def as_food(word: str) -> str | None:
 
 
 def _one_by_one(text: str) -> Iterator[str]:
-    """'1 dosa 2 idli' -> '1 dosa', '2 idli'. But 'dosa 2 plates' is one dish."""
+    """'wnt 1 dosa 2 idli' -> 'wnt', '1 dosa', '2 idli'. But 'dosa 2 plates' is one dish."""
     for part in _AND.split(text):
         start = 0
         for gap in _NEXT_ONE.finditer(part):
-            if as_food(gap[1]) and any(
-                as_food(word) for word in re.findall(r"[a-z]+", part[start : gap.start()])
-            ):
+            if as_food(gap[1]):
                 yield part[start : gap.start()]
                 start = gap.start()
         yield part[start:]

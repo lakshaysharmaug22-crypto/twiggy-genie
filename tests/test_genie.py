@@ -323,6 +323,26 @@ def test_amounts_of_dishes_on_the_bill_are_set_and_not_added(talk):
     assert [line["quantity"] for line in both.cart["lines"]] == [1, 2]
 
 
+def test_the_other_one_is_the_card_that_was_not_taken(talk):
+    delhi = {"diet": "veg", "allergens": [], "city": "Delhi", "budget": 500}
+    cards, taken, other = talk(
+        delhi, "dal makhani or paneer butter masala?", "ok go with that", "actually the other one"
+    )
+    first, second = (card["dish_id"] for card in cards.options)
+    assert [line["dish_id"] for line in taken.cart["lines"]] == [first]
+    assert [line["dish_id"] for line in other.cart["lines"]] == [second]
+
+
+def test_a_meal_is_planned_again_when_the_group_changes(talk):
+    """The first version put the new plates on top of the old ones."""
+    hyderabad = {"diet": "veg", "allergens": [], "city": "Hyderabad", "budget": 3000}
+    five, one_jain, six = talk(
+        hyderabad, "lunch for 5 under 1500", "one of them is jain", "and one more is coming"
+    )
+    for reply, people in ((five, 5), (one_jain, 5), (six, 6)):
+        assert sum(line["quantity"] for line in reply.cart["lines"]) == people
+
+
 def test_one_clarifying_question_then_it_acts(talk):
     vague, still_vague = talk(VEG, "something nice", "anything")
     assert vague.text.endswith("?")

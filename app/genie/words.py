@@ -172,7 +172,7 @@ def _allergic_to(text: str) -> tuple[list[str], str]:
     return foods, text
 
 
-_PERSON = r"(?:i am|i'm|im|we are|we're|main|mai|hum|i eat|i only eat|only|pure|strictly)"
+_PERSON = r"(?:i am|i'm|im|we are|we're|main|mai|hum|i eat|i only eat|only|pure|strictly|prefers?)"
 _ONION_OR_GARLIC = r"(?:onions?|pyaa?z|garlic|lehsun|lahsun)"
 _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
     (re.compile(r"\bvegan\b"), "veg", ["dairy"]),
@@ -203,7 +203,8 @@ _FOR_SOMEONE_ELSE = re.compile(
     r"\b(?:she|he|they|wife|husband|mom|mum|mother|dad|father|friends?|kids?|son|daughter|brother|sister|girlfriend|"
     r"boyfriend|roommate|colleague|(?:one|two|some) of (?:us|them))"
     r"(?:(?:'s| is| are| eats?)? (?:a |an |pure |only )*(?:veg|vegetarian|vegan|jain|eggetarian)\b|"
-    rf" (?:doesn't|does not|don't|do not|can't|won't) (?:eat|like|have|want) (?:any )?{_MEAT.pattern})"
+    rf" (?:doesn't|does not|don't|do not|can't|won't) (?:eat|like|have|want) (?:any )?{_MEAT.pattern})|"
+    r"\b(?:veg|vegetarian|vegan|jain)(?: [a-z]+){0,2} for (?:her|him|them|my [a-z]+)\b"
 )
 
 
@@ -399,7 +400,7 @@ SMALL_TALK = set(
     feel feeling craving mood am are be recommend suggest suggestion choose pick decide help what
     which here there menu options available popular famous specials feed bored tired usual stuff
     sa si na batao bolo zara thoda venum beku kavali
-    one everyone everybody all both them together share each enough team office family group party table people log aa
+    one everyone everybody all both them together share each enough team office family group party table people log aa keep total
     rahe feeding re
     """.split()
 )

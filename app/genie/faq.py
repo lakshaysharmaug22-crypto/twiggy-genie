@@ -91,6 +91,15 @@ NUTRITION = Topic(
     "Restaurants don't tell me about sugar, calories or protein, so I can't say.",
     "Restaurant sugar, calories ya protein nahi batate, isliye main bhi nahi bata sakta.",
 )
+PORTION = Topic(
+    _any(
+        r"\bhow (?:big|large) (?:is|are) (?:it|they|(?:the |a |one )?[a-z]+)\b|\bportion sizes?\b|\bhow many pieces\b[^.!?]*",
+        r"\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) enough for\b[^.!?]*",
+        r"\bkitn[ei] log(?:on)? ke liye\b[^.!?]*",
+    ),
+    "Restaurants don't tell me how big a portion is, so I count one plate for each person.",
+    "Restaurant nahi batate ki plate kitni badi hai, isliye main har insaan ke liye ek plate ginta hoon.",
+)
 HEALTH = Topic(
     _any(
         r"\b(?:(?:i am|i'm|im|i have|i've got|my \w+ (?:is|has)|for (?:a|my)|good for|safe for|okay for|with) )*(?:a |an )?"
@@ -222,6 +231,7 @@ TOPICS = (
     COUPON,
     PAYMENT,
     NUTRITION,
+    PORTION,
     HEALTH,
     NOTES,
     PICKUP,

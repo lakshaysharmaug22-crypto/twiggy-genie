@@ -6,6 +6,7 @@ each person inside one budget is arithmetic, and a small model gets that wrong.
 """
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict
 
@@ -135,10 +136,10 @@ def group(message: str) -> Party | None:
 
 def meal_for(desk: Desk, message: str) -> Party | None:
     """The people to plan a meal for. With one on the bill, "two more joined" counts from there."""
-    lines, table = desk.hands.cart["lines"], desk.memory.table
-    if table and sum(line["quantity"] for line in lines) == table["people"]:
+    table, plates = desk.memory.table, sum(line["quantity"] for line in desk.hands.cart["lines"])
+    if table and plates == table["people"]:
         return joined(message, Party(**table))
-    return party(message) if lines else group(message)
+    return party(message, plates) if plates else group(message)
 
 
 async def plan(desk: Desk, message: str, lost: list[str]) -> str:
@@ -289,7 +290,7 @@ async def _get(desk: Desk, text: str, named: list[tuple[str, int | None]], many:
     """The dishes that a message names, or the best one that fits when it names none."""
     lines = desk.hands.cart["lines"]
     if len(named) == 1 or all(amount is None for _, amount in named):
-        named = [(food, many) for food, _ in named]  # "for four people" is about every dish
+        named = [(food, many or amount) for food, amount in named]  # "for four people" is about every dish
     if len(named) > 1 and _EITHER.search(text):
         return await _show_each(desk, [food for food, _ in named])
     if len(named) > 1 and not lines:
@@ -483,12 +484,18 @@ def _how_good(plates: list[Plate]) -> tuple:
 
 
 async def _fill_cart(desk: Desk, dishes: list[tuple[dict, int]]) -> str | None:
-    """Put these in a new cart. Returns the reason when a tool refuses one."""
-    for n, (dish, many) in enumerate(dishes):
-        change = {"dish_id": dish["dish_id"], "quantity": many, "start_new_cart": n == 0}
-        outcome = await desk.hands.use("add_to_cart", change, desk.heard)
-        if not outcome.ok:
-            return phrases.for_people(outcome.data["message"])
+    """Put these in the cart, and take out what was there. Returns the reason when a tool refuses one."""
+    many: Counter[str] = Counter()  # one dish can be for vegetarians and for the others
+    for dish, amount in dishes:
+        many[dish["dish_id"]] += amount
+    for line in desk.hands.cart["lines"]:
+        many.setdefault(line["dish_id"], 0)
+    for dish_id, amount in sorted(many.items(), key=lambda dish: dish[1] == 0):  # what goes comes last
+        change = {"dish_id": dish_id, "quantity": amount, "mode": "set", "start_new_cart": True}
+        if amount or any(line["dish_id"] == dish_id for line in desk.hands.cart["lines"]):
+            outcome = await desk.hands.use("add_to_cart", change, desk.heard)
+            if not outcome.ok:
+                return phrases.for_people(outcome.data["message"])
     return None
 
 

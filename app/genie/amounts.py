@@ -24,7 +24,8 @@ def _number(word: str) -> int:
 
 _ONE_MORE = (
     r"(?:wife|husband|partner|girlfriend|boyfriend|gf|bf|mom|mum|mummy|mother|dad|papa|father|son|daughter|kid|child|"
-    r"brother|sister|friend|roommate|flatmate|colleague|cousin|grandma|grandpa|grandmother|grandfather)"
+    r"brother|sister|friend|roommate|flatmate|colleague|cousin|grandma|grandpa|grandmother|grandfather|neighbou?r|boss|"
+    r"uncle|aunt|guest)"
 )
 _COMPANY = (
     r"(?:friends|guests|cousins|colleagues|roommates|others|buddies)"  # the one who writes eats with them
@@ -112,7 +113,10 @@ def quantity(message: str) -> int | None:
     return 2 if re.search(r"\bdouble (?:it|that)\b", text) or _DO_IS_TWO.search(text) else None
 
 
-_MORE = re.compile(rf"\b{COUNT} (?:[a-z]+ )?more\b|\banother(?: one| plate|(?= for\b)|\W*$)|\bek aur\b")
+_MORE = re.compile(
+    rf"\b{COUNT} (?:[a-z]+ )?more\b|^(?:and|aur|plus) {COUNT} for (?:my|her|him)\b|"
+    r"\banother(?: one| plate|(?= for\b)|\W*$)|\bek aur\b"
+)
 _FEWER = re.compile(
     rf"\b{COUNT} (?:[a-z]+ )?(?:less|fewer|kam)\b|"
     rf"\b(?:remove|delete|drop|take out) {COUNT}(?: (?:of )?[a-z]+(?: [a-z]+)?)?\W*$"  # "remove one vada" of three
@@ -155,13 +159,19 @@ _SOME_EAT = re.compile(
 )
 
 
-def party(message: str) -> Party | None:
-    """'dinner for 4, one of us is jain' -> 4 people, 1 of them Jain. None when everybody can eat the same."""
+def _some_eat(message: str) -> dict[Diet, int]:
     diets: dict[Diet, int] = {}
     for match in _SOME_EAT.finditer(message.lower().replace("’", "'")):
         kind = (match[2] or match[3]).replace("vegetarian", "veg")
         diets[kind] = diets.get(kind, 0) + _number(match[1])
-    people = quantity(message) or 0
+    return diets
+
+
+def party(message: str, plates: int = 0) -> Party | None:
+    """'dinner for 4, one of us is jain' -> 4 people, 1 of them Jain. None when everybody can eat the same.
+
+    With five plates on the bill, "one of them is jain" is about five people."""
+    diets, people = _some_eat(message), quantity(message) or plates
     return Party(people, diets) if diets and people > sum(diets.values()) else None
 
 
@@ -185,7 +195,10 @@ def joined(message: str, before: Party) -> Party | None:
         if who[2]:
             kind = who[2].replace("vegetarian", "veg")
             diets[kind] = diets.get(kind, 0) + _number(who[1])
+    diets |= _some_eat(_THEY_COME.sub(" ", text))  # "one of them is jain"
     people -= sum(_number(who[1]) for who in _THEY_GO.finditer(text))
-    people = quantity(_THEY_COME.sub(" ", _THEY_GO.sub(" ", text))) or people
+    for part in (_THEY_COME, _THEY_GO, _SOME_EAT):
+        text = part.sub(" ", text)
+    people = quantity(text) or people
     after = Party(people, diets)
     return after if after != before and people >= max(2, sum(diets.values())) else None

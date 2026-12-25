@@ -60,7 +60,7 @@ _KNOWN = set(
         add more less fewer kam another plate portion serving then but instead actually oh wait sorry no not quantity x double
         everything all cart clear empty start over again afresh sab one too much many enough ll d ve re m s gimme lemme with wahi
         nahi nahin hi aur chhodo chodo rehne keep
-        arrive arriving deliver delivery fast quick soon
+        arrive arriving deliver delivery fast quick soon time
         """
     )
 ) | {
@@ -158,7 +158,8 @@ _THE_ONE = re.compile(
     r"\b(?:the|that)\b.*\bone\b|\b(?:the|that) \w+est\b|\b(?:wala|wali)\b|^\W*\w+est(?: one)?\W*$"
 )
 _TAKE_IT = re.compile(  # "ok add it" with dishes on screen. With a bill on screen it is not a yes.
-    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order)?(?: me)? ?(?:it|that|this)(?: one)?"
+    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order|go (?:with|for))?"
+    r"(?: me)? ?(?:it|that|this)(?: one)?(?: for (?:him|her|them|me|us))?"
     r"\W*(?:then|please)?\W*$|^(?!.*(?:n't|not)\b).*\bkeep (?:it|that|this)\W*$"
 )
 _ASKS = re.compile(
@@ -168,6 +169,9 @@ _ASKS = re.compile(
 _ASKS_FOR = re.compile(r"^(?:can|could|may) (?:i|we|you) (?:please )?(?:get|have|try|order|add|take|give)\b")
 
 
+THE_OTHER = re.compile(r"\bthe other(?: one| dish)?\W*(?:please|then|instead)?\W*$")
+
+
 def takes_it(message: str) -> bool:
     return bool(_TAKE_IT.search(message.lower()))
 
@@ -175,7 +179,8 @@ def takes_it(message: str) -> bool:
 def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     """'fine, I'll take the paneer', with that paneer on the bill already. The model once added a second one."""
     text = message.lower()
-    asks_for_more = adds(text) or quantity(text) or more(text) or _ASKS.search(text)
+    another = _ELSE & set(re.findall(r"[a-z]+", text))  # "not that one, something else with paneer"
+    asks_for_more = adds(text) or quantity(text) or more(text) or _ASKS.search(text) or another
     names_it = food_words(text) and all(line_meant(food, lines) for food in food_words(text))
     return takes_it(text) or bool(names_it and not asks_for_more and not _says_more(text, lines))
 
@@ -195,7 +200,7 @@ def choice(message: str, offered: list[dict]) -> int | None:
     text = message.lower().replace("’", "'").strip()
     if not offered:
         return None
-    if takes_it(text) or leaves_it_to_you(text):
+    if takes_it(text) or leaves_it_to_you(text) or (len(offered) == 1 and THE_OTHER.search(text)):
         return 0
     if _ASKS.search(text) and not _ASKS_FOR.search(text):
         return None
@@ -445,6 +450,11 @@ async def which_is_best(desk: Desk, scene: Scene) -> str:
     others = [d for d in scene.offered if d is not dish]
     desk.offer([dish, *others], desk.memory.instead_of)  # first now, because a "yes" takes the first one
     return phrases.the_best(dish, field, best is max, desk.memory.hinglish)
+
+
+@_when(lambda s: s.offered and THE_OTHER.search(s.text))
+async def the_others(desk: Desk, scene: Scene) -> str:
+    return _show(desk, scene.offered, desk.memory.instead_of)
 
 
 @_when(lambda s: (s.lines or s.offered) and _wants_another(s))

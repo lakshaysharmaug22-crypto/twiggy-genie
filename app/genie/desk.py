@@ -25,6 +25,7 @@ class Memory:
     over_budget: bool = False
     offered: list[dict] = field(default_factory=list)  # dishes on screen as options
     instead_of: str | None = None  # the dish in the cart that a choice would replace
+    others: list[dict] = field(default_factory=list)  # what was on screen beside the one that was chosen
     asked: bool = False  # the one clarifying question for this request has been used
     place: str | None = None  # the restaurant that was talked about last, for "what's good there?"
     many: int | None = None
@@ -53,12 +54,14 @@ class Memory:
             merged["max_spice"] = None
         self.heard = merged
 
-    def dish_is_found(self, over_limit: bool) -> None:
+    def dish_is_found(self, over_limit: bool, in_cart: set[str]) -> None:
         """A preview is on screen, so what was said about finding this dish does not bind the next one.
 
         "Something spicy", then "add a lemon rice": the rice need not be spicy. And whoever makes it two and is
         told that this is above their ₹300 has moved on from the ₹300.
         """
+        if self.offered:  # "actually the other one"
+            self.others = [dish for dish in self.offered if dish["dish_id"] not in in_cart]
         self.offered, self.many = [], None
         self.heard["min_spice"] = None
         if over_limit:
@@ -68,7 +71,7 @@ class Memory:
         """After an order: forget this request's limits, keep what is about the person."""
         self.heard = asdict(Heard(diet=self.heard["diet"], avoid=self.heard["avoid"]))
         self.waiting_for, self.confirmation_id, self.over_budget = "nothing", None, False
-        self.offered, self.asked, self.many, self.table = [], False, None, None
+        self.offered, self.others, self.asked, self.many, self.table = [], [], False, None, None
 
 
 @dataclass

@@ -43,11 +43,12 @@ WITH_A_BILL = {
     "something_else": "i don't want dosa | not dosa, something else | any other options? | what else do they have",
     "elsewhere": "other restaurants? | same thing from another restaurant",
     # The bill stays, with a fixed answer above it
-    "again": "fine, I'll take the dosa | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash",
+    "again": "fine, I'll take the dosa | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | "
+    "how big is it? | is this enough for two people?",
     # Somebody has to choose, or to understand more
     "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | still too much | nope, too spicy | "
-    "my wife wants something else | is this enough for two people? | yes but no onion | how big is it? | i guess so | "
-    "order both | make me 2 idlis | not fried though | and she's vegan",
+    "my wife wants something else | yes but no onion | i guess so | "
+    "order both | make me 2 idlis | not fried though | and she's vegan | not that one, another dosa",
 }
 WITH_CARDS = {
     "accept 1": "the vada | 2 vadas | first | yes | you decide | any one | ok whatever | hmm ok give me the first | the one from sweet corner | the one with highest rating",

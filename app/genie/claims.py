@@ -31,7 +31,7 @@ def says_why_not(text: str) -> bool:
 _WHEN = re.compile(  # ", and it'll be with you in about 20 minutes"
     r",?\s*(?:\b(?:and|which|that)\s+)?(?:\b(?:it|they)\b\s*)?(?:(?:is|are|will|should|'s|'ll|'re)\s+)*(?:\barriv\w+|"
     r"\bbe (?:there|here|with you|ready|deliver\w+|at your)|\bready|\bdeliver\w+|\bget(?:s|ting)? (?:here|to you))\b"
-    r"[^.,!?]*?\d+[- ]?min\w*",
+    r"[^.,!?]*?(?:\d+[- ]?min\w*|\b(?:quickly|soon|shortly|fast)\b)",
     re.IGNORECASE,
 )
 
