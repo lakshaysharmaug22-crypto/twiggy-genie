@@ -33,6 +33,13 @@ RESTAURANTS = json.loads((Path(__file__).parent.parent / "data/restaurants.json"
         (["eggs", "anda"], ["egg"]),
         (["fish"], ["fish"]),  # not recorded in the data, kept so names are still checked
         (["", "  "], []),
+        (["severe peanut allergy", "no dairy products please"], ["peanut", "dairy"]),
+        (["peanuts now"], ["peanut"]),  # once read as an unknown food called "peanut now"
+        (["gluten-free"], ["gluten"]),
+        (["peanut butter"], ["peanut"]),
+        (["peanut and mustard"], ["peanut", "mustard"]),
+        (["mustard oil"], ["mustard oil"]),
+        (["none"], []),
     ],
 )
 def test_allergens_are_read_the_way_people_write_them(written, meant):

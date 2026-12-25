@@ -154,7 +154,7 @@ class Hands:
             self._emit("cart", data)
             if outcome.tool == "add_to_cart":
                 self.cart_changed = True
-                self.user_edit = outcome.arguments["dish_id"] in self.had
+                self.user_edit = self.user_edit or outcome.arguments["dish_id"] in self.had
 
     async def look_at_cart(self) -> None:
         """Start of a turn: the cart may have changed in another tab or through a group link."""
@@ -172,7 +172,7 @@ class Hands:
             await self.use(
                 "add_to_cart", {"dish_id": dish_id, "quantity": amount, "mode": "set", "start_new_cart": True}
             )
-        self.cart_changed = False
+        self.cart_changed = self.user_edit = False
 
 
 MONEY = ("price", "unit_price", "line_total", "total", "default_budget")

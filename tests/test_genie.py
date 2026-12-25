@@ -10,11 +10,13 @@ from dataclasses import dataclass, field
 import pytest
 
 from app import db
-from app.genie import agent, planner
+from app.genie import agent
 from app.genie.agent import Desk, Memory, answer
 from app.genie.llm import NoModel, Step, ToolCall, Usage
+from app.genie.planner import Planner
 from app.genie.tools import Hands
 from app.services import accounts, carts, orders
+from app.services.memory import Past
 from evals.client import Twiggy
 
 VEG = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
@@ -143,6 +145,40 @@ def test_a_usual_is_offered_after_two_orders(talk):
     assert replies[5].preview["cart"]["lines"][0]["name"].startswith("Masala Dosa")
 
 
+def test_the_last_order_can_be_repeated(talk):
+    *_, first, again = talk(VEG, "two medu vadas and a masala dosa", "yes", "same as last time please")
+    amounts = {line["name"].split(" (")[0]: line["quantity"] for line in again.preview["cart"]["lines"]}
+    assert amounts == {"Medu Vada": 2, "Masala Dosa": 1}
+    assert again.preview["total"] == first.order["total"]
+    assert again.order is None, "a repeat needs its own yes"
+
+
+def test_a_repeat_meets_the_rules_of_today(talk):
+    """A new allergy also applies to what was ordered yesterday."""
+    anyone = {"diet": "nonveg", "allergens": [], "city": "Bengaluru"}
+    *_, again = talk(anyone, "kung pao chicken", "yes", "same again, but I'm allergic to peanuts now")
+    assert again.preview is None
+    assert all("peanut" not in dish["allergens"] for dish in again.options)
+
+
+def test_a_repeat_can_be_changed_in_the_same_message(talk):
+    *_, two = talk(VEG, "masala dosa", "yes", "same as last time but make it two")
+    [line] = two.preview["cart"]["lines"]
+    assert (line["name"].split(" (")[0], line["quantity"]) == ("Masala Dosa", 2)
+
+
+def test_nothing_to_repeat_is_said_plainly(talk):
+    [ask] = talk(VEG, "kal wala hi bhej do")
+    assert "purana order nahi mila" in ask.text
+    assert ask.text.endswith("?")
+
+
+def test_two_edits_in_one_message(talk):
+    *_, both = talk(VEG, "masala dosa", "change it to 4 and add a medu vada")
+    amounts = {line["name"].split(" (")[0]: line["quantity"] for line in both.preview["cart"]["lines"]}
+    assert amounts == {"Masala Dosa": 4, "Medu Vada": 1}
+
+
 def test_a_crash_leaves_no_yes_waiting(talk, monkeypatch, site):
     """A swap once crashed halfway. The old preview was still waiting, and the next "yes" ordered the old dish."""
     client = Twiggy(site)
@@ -152,7 +188,7 @@ def test_a_crash_leaves_no_yes_waiting(talk, monkeypatch, site):
     async def crash(*_):
         raise RuntimeError("half way through a swap")
 
-    monkeypatch.setattr(planner, "work", crash)
+    monkeypatch.setattr(Planner, "work", crash)
     assert client.say(token, "swap it for something milder", chat).error
     monkeypatch.undo()
     after = client.say(token, "yes", chat)
@@ -195,7 +231,15 @@ def turn(site, user, message, *steps, memory=None) -> tuple[str, Script, Memory]
     async def run():
         async with Hands(token, lambda *_: None) as hands:
             desk = Desk(
-                user, memory, [], hands, lambda *_: None, None, "lunch", [], make_model=lambda *_: script
+                user,
+                memory,
+                [],
+                hands,
+                lambda *_: None,
+                Past(None, []),
+                "lunch",
+                [],
+                make_model=lambda *_: script,
             )
             return await answer(desk, message)
 

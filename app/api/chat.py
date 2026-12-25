@@ -81,7 +81,7 @@ async def _reply(
         started = time.perf_counter()
         try:
             weather = await suggestions.weather_in(user.city)
-            usual, ideas = await anyio.to_thread.run_sync(_background, user, weather)
+            past, ideas = await anyio.to_thread.run_sync(_background, user, weather)
             async with Hands(token, emit) as hands:
                 desk = Desk(
                     user=user,
@@ -89,7 +89,7 @@ async def _reply(
                     history=[(m["role"], m["content"]) for m in conversation["history"]],
                     hands=hands,
                     emit=emit,
-                    usual=usual,
+                    past=past,
                     meal=suggestions.moment().meal,
                     ideas=ideas,
                 )
@@ -126,7 +126,7 @@ async def _reply(
 
 def _background(user: User, weather: suggestions.Weather | None) -> tuple:
     with db.tx() as conn:
-        return memory.usual(conn, user), suggestions.ideas(conn, user, weather)
+        return memory.past(conn, user), suggestions.ideas(conn, user, weather)
 
 
 def _save(conversation_id: str, message: str, reply: str, extra: dict, state: dict) -> None:
@@ -142,11 +142,11 @@ def _event(name: str, data: dict) -> str:
 async def ideas_for_now(user: SignedIn) -> dict:
     """Dishes that suit the hour and the weather, already checked against this user's rules."""
     weather = await suggestions.weather_in(user.city)
-    usual, ideas = await anyio.to_thread.run_sync(_background, user, weather)
+    past, ideas = await anyio.to_thread.run_sync(_background, user, weather)
     return {
         "meal": suggestions.moment().meal,
         "weather": weather._asdict() if weather else None,
-        "usual": usual._asdict() if usual else None,
+        "usual": past.usual._asdict() if past.usual else None,
         "ideas": [
             {"because": i.because, "dish": i.dish, "restaurant_name": i.restaurant_name} for i in ideas
         ],

@@ -4,6 +4,7 @@
          ├► again      a yes with nothing to confirm: preview the cart that is there
          ├► drop       the user said no to it
          ├► accept     the user said yes to a dish Genie offered
+         ├► repeat     "my usual", or the last order: put it in the cart, then `work` on the rest, if any
          ├► clarify    nothing to act on: ask one question
          └► work ◄──┐  the model (or the planner) picks tools
               ▼     │
@@ -24,8 +25,9 @@ from typing import Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
-from app.genie import phrases, planner
+from app.genie import phrases
 from app.genie.llm import GeminiTurn, NoModel, Usage
+from app.genie.planner import Planner
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
 from app.genie.tools import KEPT_FROM_MODEL, Emit, Hands
 from app.genie.words import (
@@ -37,13 +39,14 @@ from app.genie.words import (
     is_yes,
     lifts_diet,
     listen,
+    past_order,
     points_back,
     quantity,
 )
 from app.rules.food import problems, read_allergens, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
 from app.services.accounts import User
-from app.services.memory import Usual
+from app.services.memory import Past
 from app.services.suggestions import Idea
 
 MAX_STEPS = 6  # model calls in one turn
@@ -95,7 +98,7 @@ class Desk:
     history: list[tuple[str, str]]
     hands: Hands
     emit: Emit
-    usual: Usual | None
+    past: Past
     meal: str
     ideas: list[Idea]
     make_model: Callable = GeminiTurn
@@ -112,6 +115,7 @@ class Turn(TypedDict, total=False):
     pick: str | None  # the dish card the user tapped, if that is how they answered
     note: str  # something that happened to the cart before anything else
     lost: list[str]  # dishes that had to leave the cart, so something similar can be offered
+    aside: str  # what code has done already, told to the model
     say: str  # what Genie found or did
     question: str  # what Genie needs from the user, always written by code
     fix: str | None  # why the preview was refused, sent back to `work`
@@ -124,7 +128,7 @@ Node = Runtime[Desk]
 # ------------------------------------------------------------ deciding
 
 
-def decide(message: str, memory: Memory, cart_lines: list) -> str:
+def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
     """Ask, act or place. Plain rules, so the answer to "why did it do that?" is always in this function."""
     if memory.waiting_for in ("yes", "second_yes"):
         if is_yes(message):
@@ -135,6 +139,10 @@ def decide(message: str, memory: Memory, cart_lines: list) -> str:
         return "accept"
     if is_yes(message) and cart_lines:  # a yes with no preview waiting, so show one
         return "again"
+    if asked_for := past_order(message):
+        if past.dishes(asked_for[0]):
+            return "repeat"
+        return "work" if memory.asked else "clarify"
     if memory.asked:  # one question per request; after that, act on the best guess
         return "work"
     nothing_to_point_at = not cart_lines and not memory.offered
@@ -170,7 +178,11 @@ async def _take_out_unsafe(desk: Desk) -> dict:
         return {}
     desk.memory.waiting_for, desk.memory.confirmation_id = "nothing", None
     desk.hands.cart_changed = False
-    return {"note": phrases.taken_out(removed, desk.memory.hinglish), "lost": [name for name, _ in removed]}
+    return {
+        "note": phrases.taken_out(removed, desk.memory.hinglish),
+        "lost": [name for name, _ in removed],
+        "aside": "I took what is unsafe out of the cart. Find me something similar that is safe.",
+    }
 
 
 def route(state: Turn, runtime: Node) -> str:
@@ -178,10 +190,11 @@ def route(state: Turn, runtime: Node) -> str:
         return "accept"
     if state.get("lost"):  # a dish just had to leave the cart: that is what this message is about
         return "work"
-    return decide(state["message"], runtime.context.memory, runtime.context.hands.cart["lines"])
+    desk = runtime.context
+    return decide(state["message"], desk.memory, desk.hands.cart["lines"], desk.past)
 
 
-# ------------------------------------------------------------ the five ways to answer
+# ------------------------------------------------------------ the ways to answer
 
 
 async def place(state: Turn, runtime: Node) -> dict:
@@ -238,15 +251,45 @@ async def accept(state: Turn, runtime: Node) -> dict:
     return {"say": phrases.for_people(outcome.data["message"])}
 
 
+async def repeat(state: Turn, runtime: Node) -> dict:
+    """Same dishes, today's rules: one of them may be unsafe, closed or too dear by now."""
+    desk, memory = runtime.context, runtime.context.memory
+    kind, rest = past_order(state["message"])
+    dishes, why_not = desk.past.dishes(kind), {}
+    for dish in dishes:
+        outcome = await desk.hands.use(
+            "add_to_cart",
+            {"dish_id": dish.dish_id, "quantity": dish.quantity, "start_new_cart": dish is dishes[0]},
+            desk.heard,
+        )
+        if not outcome.ok:
+            why_not[dish] = phrases.for_people(outcome.data["message"])
+    added = [dish for dish in dishes if dish not in why_not]
+    if not added:  # nothing of it can be ordered now, so look for something like it
+        return {
+            "message": rest,
+            "note": " ".join(why_not.values()),
+            "lost": [dish.name for dish in dishes],
+            "aside": " ".join([*why_not.values(), "Find me something similar."]),
+        }
+    say = " ".join([phrases.once_more(added, memory.hinglish), *why_not.values()])
+    if not rest:
+        return {"say": say}
+    return {"message": rest, "say": say, "aside": "What I had before is in the cart already."}
+
+
 async def clarify(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
     memory.asked, memory.waiting_for = True, "answer"
+    if past_order(state["message"]):
+        question = phrases.what_food(desk.ideas, desk.past.usual, memory.hinglish)
+        return {"say": phrases.no_past_order(memory.hinglish), "question": question}
     if is_no(state["message"]):
         memory.offered = []  # none of those, so "yes" must not mean one of them later
     if points_back(state["message"]):
         return {"question": phrases.which_one(quantity(state["message"]), memory.hinglish)}
     greeting = phrases.hello(desk.user.name, memory.hinglish) if is_greeting(state["message"]) else ""
-    return {"say": greeting, "question": phrases.what_food(desk.ideas, desk.usual, memory.hinglish)}
+    return {"say": greeting, "question": phrases.what_food(desk.ideas, desk.past.usual, memory.hinglish)}
 
 
 async def work(state: Turn, runtime: Node) -> dict:
@@ -268,17 +311,14 @@ async def work(state: Turn, runtime: Node) -> dict:
 async def _with_rules(desk: Desk, state: Turn) -> str:
     """No model: the planner reads the message with patterns and uses the same tools."""
     desk.model = None
-    return await planner.work(
+    planner = Planner(
         desk.hands,
-        state["message"],
         desk.heard,
-        desk.hands.cart,
-        desk.usual.dish_id if desk.usual else None,
         desk.memory.hinglish,
         desk.memory.offered,
-        lambda dishes: _show(desk, dishes),
-        state.get("lost", []),
+        show=lambda dishes: _show(desk, dishes),
     )
+    return await planner.work(state["message"], state.get("lost", []))
 
 
 async def _with_model(desk: Desk, state: Turn) -> str:
@@ -286,8 +326,8 @@ async def _with_model(desk: Desk, state: Turn) -> str:
     if desk.model is None:
         tools = [*await desk.hands.for_model(), SHOW_OPTIONS]
         history = [*desk.history, ("user", state["message"])]
-        if state.get("note"):
-            history.append(("user", f"[Twiggy] {state['note']} Help me find something similar that is safe."))
+        if state.get("aside"):
+            history.append(("user", f"[Twiggy] {state['aside']}"))
         desk.model = desk.make_model(system_prompt(desk), history, tools)
         desk.usage = desk.model.usage
     if state.get("fix"):
@@ -320,10 +360,8 @@ async def _run(desk: Desk, call) -> dict:
             "message": f"There is no tool called {call.name}. The user places the order by saying yes.",
         }
     outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
-    # Rules can be noticed by code or by the model, and either way they stay for the rest of the chat.
-    noticed = call.arguments.get("avoid_allergens") or []
-    diet = call.arguments.get("diet") if outcome.ok else None
-    desk.memory.add(Heard(diet=diet, avoid=read_allergens(noticed)))
+    # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
+    desk.memory.add(Heard(avoid=read_allergens(call.arguments.get("avoid_allergens") or [])))
     return for_model(outcome.data)
 
 
@@ -368,16 +406,23 @@ async def check(state: Turn, runtime: Node) -> dict:
     return {"question": phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled), "fix": None}
 
 
+def after_repeat(state: Turn) -> str:
+    return "work" if state.get("aside") else "check"
+
+
 def after_check(state: Turn) -> str:
     return "work" if state.get("fix") else END
 
 
 def _build():
     graph = StateGraph(Turn, context_schema=Desk)
-    for node in (hear, place, again, drop, accept, clarify, work, check):
+    for node in (hear, place, again, drop, accept, repeat, clarify, work, check):
         graph.add_node(node.__name__, node)
     graph.add_edge(START, "hear")
-    graph.add_conditional_edges("hear", route, ["place", "again", "drop", "accept", "clarify", "work"])
+    graph.add_conditional_edges(
+        "hear", route, ["place", "again", "drop", "accept", "repeat", "clarify", "work"]
+    )
+    graph.add_conditional_edges("repeat", after_repeat, ["work", "check"])
     graph.add_edge("drop", END)
     graph.add_edge("clarify", END)
     for node in ("place", "again", "accept", "work"):

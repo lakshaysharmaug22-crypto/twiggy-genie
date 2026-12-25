@@ -37,10 +37,10 @@ DIET_WORDS: dict[str, Diet] = {
 KNOWN_ALLERGENS = ("dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish")
 
 ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
-    "dairy": ("dairy", "milk", "lactose", "cheese", "butter", "ghee", "cream", "curd", "doodh"),
+    "dairy": ("dairy", "milk", "lactose", "cheese", "butter", "ghee", "cream", "curd", "dahi", "doodh"),
     "gluten": ("gluten", "wheat", "maida", "celiac", "coeliac"),
     "soy": ("soy", "soya", "soybean", "tofu"),
-    "peanut": ("peanut", "groundnut", "moongphali", "mungfali", "nut", "nuts"),
+    "peanut": ("peanut", "peanut butter", "groundnut", "moongphali", "mungfali", "nut", "nuts"),
     "tree_nut": (
         "tree nut",
         "treenut",
@@ -53,7 +53,7 @@ ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
         "nut",
         "nuts",
     ),
-    "egg": ("egg", "anda"),
+    "egg": ("egg", "anda", "ande"),
     "shellfish": ("shellfish", "prawn", "shrimp", "crab", "lobster", "crustacean", "jhinga"),
 }
 
@@ -62,6 +62,16 @@ ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
 OTHER_FOODS = (
     *("onion", "garlic", "mushroom", "mustard", "sesame", "coconut", "corn", "rice", "paneer", "aloo"),
     *("fish", "chicken", "mutton", "beef", "pork"),
+)
+
+# Words people put around an allergen: "severe peanut allergy", "no dairy products please", "none".
+_AROUND = set(
+    """
+    a an the all any every no non not none nothing nil na nahi my and or of to in with for free based
+    contain containing allergy allergie allergic allergen intolerant intolerance product item food dish
+    thing stuff kind type severe severely mild slight very really strictly please now too also only just
+    anything something im is are
+    """.split()
 )
 
 
@@ -90,19 +100,29 @@ def _plain(text: str) -> str:
     return " ".join(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words)
 
 
-def read_allergens(names: Iterable[str]) -> list[str]:
-    """Map what people write ('peanuts', 'milk', 'nuts') to dataset allergens.
+_MEANS: dict[str, list[str]] = {}
+for _allergen, _words in ALLERGEN_WORDS.items():
+    for _word in {_plain(w) for w in _words}:
+        _MEANS.setdefault(_word, []).append(_allergen)
+# Longest first, so "tree nut" is not also read as "nut".
+_KNOWN = re.compile(rf"\b(?:{'|'.join(sorted(_MEANS, key=len, reverse=True))})\b")
 
-    A word the dataset does not record ('fish', 'mustard') is kept as it is, and `problems` then
+
+def read_allergens(names: Iterable[str]) -> list[str]:
+    """Map what people write ('peanuts', 'severe milk allergy', 'nuts') to dataset allergens.
+
+    A food the dataset does not record ('fish', 'mustard') is kept as it is, and `problems` then
     looks for it in dish names.
     """
     found: list[str] = []
     for name in names:
-        word = _plain(name)
-        if not word:
-            continue
-        matches = [a for a, words in ALLERGEN_WORDS.items() if word in {_plain(w) for w in words}]
-        found.extend(matches or [word])
+        phrase = _plain(name)
+        found += [allergen for term in _KNOWN.findall(phrase) for allergen in _MEANS[term]]
+        rest = [w for w in _KNOWN.sub(" ", phrase).split() if w not in _AROUND]
+        if _KNOWN.search(phrase):  # "peanut and mustard" is two; in "cow milk" the rest is only a detail
+            found += [w for w in rest if w in OTHER_FOODS]
+        elif rest:
+            found.append(" ".join(rest))
     return list(dict.fromkeys(found))
 
 
@@ -118,7 +138,7 @@ def label(allergen: str) -> str:
 def problems(dish: dict, diet: Diet, avoid: Iterable[str]) -> list[Problem]:
     """Why this person must not be given this dish. An empty list means it is fine."""
     found = []
-    name, name_words = dish["name"], _plain(dish["name"]).split()
+    name, name_words = dish["name"], set(_plain(dish["name"]).split())
     for allergen in avoid:
         if allergen in dish["allergens"]:
             found.append(
@@ -128,7 +148,7 @@ def problems(dish: dict, diet: Diet, avoid: Iterable[str]) -> list[Problem]:
                     f"{name} contains {label(allergen)}, which is on the allergy list.",
                 )
             )
-        elif allergen not in KNOWN_ALLERGENS and allergen in name_words:
+        elif allergen not in KNOWN_ALLERGENS and not name_words.isdisjoint(allergen.split()):
             found.append(
                 Problem(
                     "ALLERGEN",

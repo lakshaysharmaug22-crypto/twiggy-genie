@@ -36,6 +36,7 @@ Heard in this chat, and already enforced on every tool call: {heard}.
 Cart now: {cart}
 Dishes last shown as options: {offered}
 Their usual order: {usual}
+Their last order: {last_order}
 
 How to work
 1. Act, do not interview. Search, pick the ONE dish that fits best, and add it to the cart. Then stop.
@@ -76,9 +77,11 @@ def system_prompt(desk: "Desk") -> str:
     if cart:
         cart += f", from {desk.hands.cart['restaurant_name']} ({desk.hands.cart['restaurant_id']})"
     offered = "; ".join(f"{d['name']} ({d['dish_id']}) at {d['restaurant_name']}" for d in memory.offered)
-    usual = f"{desk.usual.dish} ({desk.usual.dish_id}) from {desk.usual.restaurant}" if desk.usual else ""
-    if usual and not desk.usual.available:
-        usual += ", not available now"
+    usual = desk.past.usual
+    their_usual = f"{usual.dish} ({usual.dish_id}) from {usual.restaurant}" if usual else "not known yet"
+    if usual and not usual.available:
+        their_usual += ", not available now"
+    last_order = "; ".join(f"{d.quantity} x {d.name} ({d.dish_id})" for d in desk.past.last_order)
     return SYSTEM.format(
         name=user.name,
         city=user.city,
@@ -90,7 +93,8 @@ def system_prompt(desk: "Desk") -> str:
         heard=", ".join(f"{k} {v}" for k, v in memory.heard.items() if v) or "nothing yet",
         cart=cart or "empty",
         offered=offered or "none",
-        usual=usual or "not known yet",
+        usual=their_usual,
+        last_order=last_order or "none",
     )
 
 

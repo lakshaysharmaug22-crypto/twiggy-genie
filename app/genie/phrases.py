@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 from app.rules.limits import SECOND_YES_ABOVE
 from app.services.catalog import base_name
-from app.services.memory import Usual
+from app.services.memory import PastDish, Usual
 from app.services.suggestions import Idea
 
 
@@ -105,6 +105,15 @@ def which_one(quantity: int | None, hinglish: bool) -> str:
 def hello(name: str, hinglish: bool) -> str:
     first = name.split()[0]
     return f"Namaste {first}!" if hinglish else f"Hi {first}!"
+
+
+def no_past_order(hinglish: bool) -> str:
+    return "Aapka koi purana order nahi mila." if hinglish else "I can't find an earlier order of yours."
+
+
+def once_more(dishes: Sequence[PastDish], hinglish: bool) -> str:
+    names = " and ".join(f"{d.quantity} x {d.name}" if d.quantity > 1 else d.name for d in dishes)
+    return f"{names}, pehle jaisa." if hinglish else f"{names}, same as before."
 
 
 def what_food(ideas: list[Idea], usual: Usual | None, hinglish: bool) -> str:

@@ -7,6 +7,7 @@ Everything else in the message is the model's job.
 
 import re
 from dataclasses import dataclass, field
+from typing import Literal
 
 from app.rules.food import ALLERGEN_WORDS, OTHER_FOODS, Diet, read_allergens, stricter
 from app.services.catalog import CUISINE_WORDS, FILLER, SPICY, SPICY_WORDS, split_words
@@ -99,7 +100,7 @@ _SENTENCE_GOES_ON = set(
     """
     . ! ? ; get give order i im me want need please find show make suggest so but can could would today
     tonight kuch bhai for in with because since when instead a my we he she it you what which something
-    anything nothing have has had is are do does
+    anything nothing have has had is are do does now too also though please only just hai hoon
     """.split()
 )
 
@@ -265,7 +266,7 @@ def is_no(message: str) -> bool:
 
 # ------------------------------------------------------------ is there anything to act on?
 
-_SMALL_TALK = set(
+SMALL_TALK = set(
     """
     hungry eat eating nice good great tasty yummy delicious special whatever else different new
     hello hi hey namaste favourite favorite can could would will should like love have having got
@@ -273,7 +274,7 @@ _SMALL_TALK = set(
     raha hai hain mujhe mujhko chahiye do dedo de karo kar kardo mangwa mangao mangwao manga bhej
     bhejo yaar bhai aaj abhi wala wali lao khilao krdo we us you your u pls plz thing things looking
     feel feeling craving mood am are be recommend suggest suggestion choose pick decide help what
-    which here there menu options available popular famous specials feed do you
+    which here there menu options available popular famous specials feed
     """.split()
 )
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.
@@ -281,7 +282,7 @@ _YOUR_CALL = re.compile(
     r"\b(?:surprise me|you (?:choose|decide|pick)|your choice|anything is fine|kuch bhi|dealer's choice)\b"
 )
 _POINTS_BACK = re.compile(
-    r"\b(?:make (?:it|that|them|this)|double (?:it|that)|(?:the )?same (?:thing|one|again)?|swap (?:it|that|this)|"
+    r"\b(?:(?:make|change|set) (?:it|that|them|this)|double (?:it|that)|(?:the )?same (?:thing|one|again)?|swap (?:it|that|this)|"
     r"remove (?:it|that|this)|one more|another one|(?:two|three|2|3) of (?:it|that|those|them)|isko|usko|iska)\b"
 )
 
@@ -303,7 +304,7 @@ def is_vague(message: str) -> bool:
     heard = listen(message)
     if heard != Heard():
         return False
-    words = [w for w in split_words(message) if w not in FILLER and w not in _SMALL_TALK]
+    words = [w for w in split_words(message) if w not in FILLER and w not in SMALL_TALK]
     return not any(w in CUISINE_WORDS or len(w) > 1 for w in words)
 
 
@@ -311,8 +312,9 @@ _COUNT = rf"(\d{{1,2}}|{'|'.join(NUMBER_WORDS)})"
 _HOW_MANY = [
     re.compile(pattern)
     for pattern in (
-        rf"\bmake (?:it|that|them|the [a-z ]+?)\s+{_COUNT}\b",
-        rf"\b(?:quantity|x)\s+{_COUNT}\b",
+        rf"\b(?:make|change|set) (?:it|that|them|the [a-z ]+?)\s+(?:to )?{_COUNT}\b",
+        rf"\b(?:quantity |x ?){_COUNT}\b",
+        rf"\b{_COUNT} ?x\b",
         rf"\bfor {_COUNT}\b(?!\s*(?:min|rupee|rs\b|hour))",
         rf"\b{_COUNT}\s+(?:plates?|portions?|servings?|people|log|of (?:it|them|those|that))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans"
@@ -335,6 +337,22 @@ def quantity(message: str) -> int | None:
     return 2 if re.search(r"\bdouble (?:it|that)\b", text) or _DO_IS_TWO.search(text) else None
 
 
+def is_number(text: str) -> bool:
+    """True for the "4" in "change it to 4", which sets an amount and does not swap a dish."""
+    return bool(re.fullmatch(rf"(?:just |only )?{_COUNT}(?: plates?)?[.!]?", text.strip()))
+
+
+# Where a second edit starts: "change it to 4 | add a medu vada".
+_NEXT_EDIT = re.compile(
+    r"\s*(?:,|\band\b|\baur\b|\bthen\b|\balso\b)+\s*"
+    r"(?=(?:also |then )?(?:add|remove|delete|swap|replace|change|make|hata ?o|badlo)\b)"
+)
+
+
+def clauses(message: str) -> list[str]:
+    return [part for part in _NEXT_EDIT.split(message.lower()) if part and part.strip()]
+
+
 _MORE = re.compile(rf"\b{_COUNT} more\b|\b(?:another (?:one|plate)|ek aur)\b")
 
 
@@ -344,6 +362,33 @@ def more(message: str) -> int | None:
     if not match:
         return None
     return (NUMBER_WORDS.get(match[1]) or int(match[1])) if match[1] else 1
+
+
+_USUAL = re.compile(r"\b(?:my |the )?usual\b|\b(?:hamesha|roz) (?:wala|wali)\b")
+_LAST_ORDER = re.compile(
+    r"\bsame (?:as|like) (?:last time|before|yesterday)\b|\b(?:the )?same (?:order |thing )?again\b|"
+    r"\b(?:my |the )?(?:last|previous) (?:order|time)\b|\byesterday'?s (?:order|one|food|dinner|lunch)\b|"
+    r"\b(?:repeat|re-?order)\b(?: (?:it|that|my|the)\b)?(?: last\b)?(?: order\b)?|\border (?:it|that|this) again\b|"
+    r"\b(?:kal|pichl[ai]) (?:baar )?(?:wala|wali|jaisa)\b|\bpichl[ai] (?:baar|order)\b|\b(?:phir se )?wahi (?:wala|wali|phir)\b"
+)
+_ABOUT_AN_ORDER = re.compile(r"\b(?:cancel|track|where|status|kahan|kaha)\b")  # "cancel my last order"
+
+
+def past_order(message: str) -> tuple[Literal["usual", "last"], str] | None:
+    """Whether the message asks for "my usual" or "the same again", and what else it asks for.
+
+    'same as last time but make it two' -> ('last', 'but make it two')
+    """
+    text = message.lower().replace("’", "'")
+    if _ABOUT_AN_ORDER.search(text):
+        return None
+    for kind, pattern in (("usual", _USUAL), ("last", _LAST_ORDER)):
+        if match := pattern.search(text):
+            rest = f"{text[: match.start()]} {text[match.end() :]}"
+            rest = " ".join(rest.split()).strip(" ,.!")
+            nothing_else = is_vague(without_rules(rest)) and quantity(rest) is None
+            return kind, "" if nothing_else else rest
+    return None
 
 
 # Lifts a diet that was only said in this chat. The profile still applies.

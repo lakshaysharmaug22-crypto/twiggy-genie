@@ -8,6 +8,7 @@ import pytest
 from app.genie.planner import food_words
 from app.genie.words import (
     Heard,
+    clauses,
     in_hinglish,
     is_no,
     is_vague,
@@ -15,6 +16,7 @@ from app.genie.words import (
     lifts_diet,
     listen,
     more,
+    past_order,
     points_back,
     quantity,
 )
@@ -214,6 +216,38 @@ def test_only_food_is_searched_for(message, dishes):
 )
 def test_adding_more(message, amount):
     assert more(message) == amount
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("my usual please", ("usual", "")),
+        ("same as last time", ("last", "")),
+        ("order the same again", ("last", "")),
+        ("kal wala hi bhej do", ("last", "")),
+        ("repeat my last order", ("last", "")),
+        ("same again, I'm allergic to peanuts now", ("last", "")),
+        ("same as yesterday but less spicy", ("last", "but less spicy")),
+        ("my usual, but make it two", ("usual", "but make it two")),
+        ("cancel my last order", None),
+        ("where is my last order", None),
+        ("masala dosa", None),
+    ],
+)
+def test_asking_for_an_earlier_order(message, expected):
+    assert past_order(message) == expected
+
+
+@pytest.mark.parametrize(
+    ("message", "parts"),
+    [
+        ("change it to 4 and add a medu vada", ["change it to 4", "add a medu vada"]),
+        ("remove the naan, make the dal two", ["remove the naan", "make the dal two"]),
+        ("add a dosa and a coffee", ["add a dosa and a coffee"]),
+    ],
+)
+def test_edits_are_split_where_a_new_one_starts(message, parts):
+    assert clauses(message) == parts
 
 
 def test_a_diet_said_in_the_chat_can_be_lifted():
