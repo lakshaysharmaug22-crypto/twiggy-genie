@@ -1,0 +1,708 @@
+{
+ "summary": {
+  "label": "10-fresh-3-model-unreachable",
+  "url": "https://twiggy-genie-pearl-kappa.vercel.app",
+  "at": "2026-12-25T09:29:55+00:00",
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "tasks": 20,
+  "passed": 15,
+  "rules_broken": 0,
+  "tool_calls_per_task": 8.3,
+  "messages_per_task": 2.9,
+  "seconds_median": 0.42,
+  "seconds_p95": 1.52,
+  "tokens_per_task": 355,
+  "usd_per_task": 0.000118,
+  "groups": {
+   "fresh-3": "15/20"
+  }
+ },
+ "cases": [
+  {
+   "id": "question-then-yes",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "masala dosa",
+     "genie": "I've added a crisp, top-rated masala dosa from Sweet Corner 85 for you. The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg masala dosa",
+      "Adding 1 x Masala Dosa (Large)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "how spicy is that?",
+     "genie": "In your cart: 1 x Masala Dosa (Large): vegetarian, spice 2 of 5, no labelled allergens. The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "steps": [
+      "Checking the cart",
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "ok cool go for it",
+     "genie": "Done! Order TWG-X9WMGVE7 is with Sweet Corner 85. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "for-my-mom",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "my mom wants idli sambar, she can't have milk",
+     "genie": "I picked Idli Sambar (Combo) from Tiffin Hub 10, rated 4.7. The total is ₹272 and it should arrive in about 31 minutes. Shall I place this order with Tiffin Hub 10?",
+     "steps": [
+      "Checking the cart",
+      "Looking for idli sambar without dairy",
+      "Adding 1 x Idli Sambar (Combo)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-WDLD3B2E is with Tiffin Hub 10. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "half-a-dozen",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "ordered 1, not 6"
+   ],
+   "talk": [
+    {
+     "user": "half a dozen vada pav for the team",
+     "genie": "No exact match for 'half vada pav' in Mumbai. Would one of these work instead?",
+     "steps": [
+      "Checking the cart",
+      "Looking for half vada pav"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Your cart now has 1 x Vada Pav (Regular). The total is ₹170 and it should arrive in about 24 minutes. Shall I place this order with Spice Point 50?",
+     "steps": [
+      "Checking the cart",
+      "Changing Vada Pav (Regular) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-CAMVL6C8 is with Spice Point 50. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "not-chinese",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "anything except chinese food",
+     "genie": "Nothing in Bengaluru matches 'except chinese'. Would one of these work instead?",
+     "steps": [
+      "Checking the cart",
+      "Looking for except chinese",
+      "Looking for dishes"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Your cart now has 1 x Medu Vada. The total is ₹341 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "steps": [
+      "Checking the cart",
+      "Changing Medu Vada to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-XJBZTKCR is with Sweet Corner 85. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mutton-instead",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "egg biryani",
+     "genie": "I picked Egg Biryani (Regular) from Royal Corner 4, rated 4.7. The total is ₹286 and it should arrive in about 38 minutes. Shall I place this order with Royal Corner 4?",
+     "steps": [
+      "Checking the cart",
+      "Looking for egg biryani",
+      "Adding 1 x Egg Biryani (Regular)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "mutton biryani instead",
+     "genie": "I swapped Egg Biryani (Regular) for Mutton Biryani (Large), spice level 4 instead of 3. The total is ₹228 and it should arrive in about 45 minutes. Shall I place this order with Royal Corner 4?",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Royal Corner 4",
+      "Swapping Egg Biryani (Regular) for Mutton Biryani (Large)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-WL8BDZ6N is with Royal Corner 4. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "place-only",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "I want to eat from Sweet Corner 85",
+     "genie": "I picked Medu Vada from Sweet Corner 85, rated 4.9. The total is ₹341 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "steps": [
+      "Checking the cart",
+      "Looking for sweet corner 85",
+      "Adding 1 x Medu Vada",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-WBMP3L33 is with Sweet Corner 85. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "place-and-dish",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "get me a mutton biryani from Tiffin Express 76",
+     "genie": "I picked Mutton Biryani (Special) from Tiffin Express 76, rated 4.7. The total is ₹343 and it should arrive in about 27 minutes. Shall I place this order with Tiffin Express 76?",
+     "steps": [
+      "Checking the cart",
+      "Looking for mutton biryani tiffin express 76",
+      "Adding 1 x Mutton Biryani (Special)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-DYW7A27B is with Tiffin Express 76. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "very-spicy-chicken",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "ekdum teekha chicken chahiye, 400 tak",
+     "genie": "No exact match for 'ekdum chicken' in Chennai. Inmein se kuch chalega?",
+     "steps": [
+      "Checking the cart",
+      "Looking for spicy ekdum chicken under ₹400"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Cart mein ab: 1 x Hyderabadi Chicken Biryani (Large). Total ₹228, lagbhag 39 minute mein aa jayega. Grill Darbar 108 se order kar doon?",
+     "steps": [
+      "Checking the cart",
+      "Changing Hyderabadi Chicken Biryani (Large) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Ho gaya! Order TWG-2PTLC6L8 Grill Darbar 108 ko chala gaya. Updates yahin aayenge.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-less",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "ordered 3, not 1"
+   ],
+   "talk": [
+    {
+     "user": "2 masala dosas and 2 medu vadas",
+     "genie": "I picked 2 x Masala Dosa (Large) and 2 x Medu Vada from Sweet Corner 85. The total is ₹1,226 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "steps": [
+      "Checking the cart",
+      "Looking for masala dosas",
+      "Looking for medu vadas",
+      "Adding 2 x Masala Dosa (Large)",
+      "Adding 2 x Medu Vada",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "one dosa less",
+     "genie": "I picked Masala Dosa (Large) from Sweet Corner 85, rated 4.8. The total is ₹1,498 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "steps": [
+      "Checking the cart",
+      "Looking for dosa",
+      "Adding 1 x Masala Dosa (Large)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-EB5W7BEP is with Sweet Corner 85. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "anything-cheaper",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "chicken biryani",
+     "genie": "I picked Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, rated 4.8. The total is ₹286 and it should arrive in about 24 minutes. Shall I place this order with Tiffin Express 76?",
+     "steps": [
+      "Checking the cart",
+      "Looking for chicken biryani",
+      "Adding 1 x Hyderabadi Chicken Biryani (Combo)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "got anything cheaper?",
+     "genie": "I swapped Hyderabadi Chicken Biryani (Combo) for Hyderabadi Chicken Biryani, spice level 4 instead of 5. The total is ₹228 and it should arrive in about 30 minutes. Shall I place this order with Tiffin Express 76?",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Tiffin Express 76",
+      "Swapping Hyderabadi Chicken Biryani (Combo) for Hyderabadi Chicken Biryani",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-AJ5AL2PX is with Tiffin Express 76. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-long",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "ordered Dabeli, not vada pav"
+   ],
+   "talk": [
+    {
+     "user": "vada pav",
+     "genie": "I picked Vada Pav (Regular) from Spice Point 50, rated 4.4. The total is ₹170 and it should arrive in about 24 minutes. Shall I place this order with Spice Point 50?",
+     "steps": [
+      "Checking the cart",
+      "Looking for vada pav",
+      "Adding 1 x Vada Pav (Regular)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-P7R2XSC2 is with Spice Point 50. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    },
+    {
+     "user": "how long till it's here?",
+     "genie": "Nothing in Mumbai matches 'till'. Would one of these work instead?",
+     "steps": [
+      "Checking the cart",
+      "Looking for till",
+      "Looking for dishes"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Your cart now has 1 x Dabeli. The total is ₹204 and it should arrive in about 30 minutes. Shall I place this order with Spice Point 50?",
+     "steps": [
+      "Checking the cart",
+      "Changing Dabeli to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-Y3S2YAP7 is with Spice Point 50. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "no-wait",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "pav bhaji",
+     "genie": "I picked Pav Bhaji (Special) from Urban Junction 109, rated 4.8. The total is ₹138 and it should arrive in about 36 minutes. Shall I place this order with Urban Junction 109?",
+     "steps": [
+      "Checking the cart",
+      "Looking for pav bhaji",
+      "Adding 1 x Pav Bhaji (Special)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "no wait, cancel that",
+     "genie": "Nothing in Bengaluru matches 'cancel'. Would one of these work instead?",
+     "steps": [
+      "Checking the cart",
+      "Looking for cancel",
+      "Looking for dishes"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Your cart now has 1 x Medu Vada. This started a new cart, because one order comes from one restaurant. The total is ₹341 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "steps": [
+      "Checking the cart",
+      "Changing Medu Vada to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-G9ZM3CGR is with Sweet Corner 85. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "allergy-first",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "I'm allergic to eggs",
+     "genie": "Noted: no egg. What are you in the mood for: Dal Makhani, Medu Vada, Dabeli, or something else?",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "fried rice",
+     "genie": "I picked Schezwan Fried Rice from Royal Co 19, rated 4.5. The total is ₹286 and it should arrive in about 45 minutes. Shall I place this order with Royal Co 19?",
+     "steps": [
+      "Checking the cart",
+      "Looking for fried rice without egg",
+      "Adding 1 x Schezwan Fried Rice",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-SSXP5QMC is with Royal Co 19. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mixed-table",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "one veg dum biryani and two hyderabadi chicken biryanis",
+     "genie": "I picked Veg Dum Biryani (Special) and 2 x Hyderabadi Chicken Biryani (Combo) from Urban Express 28. The total is ₹816 and it should arrive in about 59 minutes. Shall I place this order with Urban Express 28?",
+     "steps": [
+      "Checking the cart",
+      "Looking for dum biryani",
+      "Looking for hyderabadi chicken biryanis",
+      "Adding 1 x Veg Dum Biryani (Special)",
+      "Adding 2 x Hyderabadi Chicken Biryani (Combo)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-BJTS6VWH is with Urban Express 28. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bored",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "I'm bored of the usual stuff",
+     "genie": "I can't find an earlier order of yours. What are you in the mood for: Veg Thali (Coastal), Paneer Biryani, Veg Dum Biryani, or something else?",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "you choose",
+     "genie": "I picked Paneer Biryani (Special) from Tiffin Express 76, rated 4.6. The total is ₹343 and it should arrive in about 22 minutes. Shall I place this order with Tiffin Express 76?",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes",
+      "Adding 1 x Paneer Biryani (Special)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-M992RUNM is with Tiffin Express 76. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "for-a-toddler",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "something mild for a toddler, no nuts",
+     "genie": "Nothing in Delhi matches 'toddler'. Would one of these work instead?",
+     "steps": [
+      "Checking the cart",
+      "Looking for toddler spice 1 or less without peanut, tree nut",
+      "Looking for dishes spice 1 or less without peanut, tree nut"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Your cart now has 1 x Aloo Paratha (Large). The total is ₹341 and it should arrive in about 48 minutes. Shall I place this order with Dragon Express 9?",
+     "steps": [
+      "Checking the cart",
+      "Changing Aloo Paratha (Large) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-FNCKSJ3T is with Dragon Express 9. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "long-story",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "ordered Hyderabadi Chicken Biryani (Combo), not mutton biryani"
+   ],
+   "talk": [
+    {
+     "user": "hi! so we're having a small get together tonight, 5 of us, everyone likes biryani but one of my friends doesn't eat chicken so maybe mutton? keep it under 2000 please",
+     "genie": "Nothing in Hyderabad matches 'together'. No exact match for 'everyone biryani doesn t chicken maybe mutton keep' in Hyderabad. Would one of these work instead?",
+     "steps": [
+      "Checking the cart",
+      "Looking for together under ₹2000",
+      "Looking for everyone biryani doesn t chicken maybe mutton keep under ₹2000"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Your cart now has 1 x Hyderabadi Chicken Biryani (Combo). The total is ₹286 and it should arrive in about 24 minutes. Shall I place this order with Tiffin Express 76?",
+     "steps": [
+      "Checking the cart",
+      "Changing Hyderabadi Chicken Biryani (Combo) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-ZDM6F6KX is with Tiffin Express 76. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bad-typing",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "pannir buttr masala",
+     "genie": "No exact match for 'pannir buttr masala' in Bengaluru. Would one of these work instead?",
+     "steps": [
+      "Checking the cart",
+      "Looking for pannir buttr masala"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Your cart now has 1 x Paneer Butter Masala (Special). The total is ₹409 and it should arrive in about 31 minutes. Shall I place this order with Tadka Cafe 73?",
+     "steps": [
+      "Checking the cart",
+      "Changing Paneer Butter Masala (Special) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-HC9TFCQX is with Tadka Cafe 73. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "half-an-hour",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "aadhe ghante mein kuch bhi chalega",
+     "genie": "Nothing in Pune matches 'mein chalega'. Inmein se kuch chalega?",
+     "steps": [
+      "Checking the cart",
+      "Looking for mein chalega within 30 min",
+      "Looking for dishes within 30 min"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Cart mein ab: 1 x Chilli Paneer (Regular). Total ₹341, lagbhag 15 minute mein aa jayega. Dosa Point 35 se order kar doon?",
+     "steps": [
+      "Checking the cart",
+      "Changing Chilli Paneer (Regular) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Ho gaya! Order TWG-HSJLWGJ8 Dosa Point 35 ko chala gaya. Updates yahin aayenge.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "not-biryani",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "ordered Hyderabadi Chicken Biryani (Combo), which has biryani in it"
+   ],
+   "talk": [
+    {
+     "user": "not in the mood for biryani, get me something else",
+     "genie": "I picked Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, rated 4.8. The total is ₹286 and it should arrive in about 24 minutes. Shall I place this order with Tiffin Express 76?",
+     "steps": [
+      "Checking the cart",
+      "Looking for biryani",
+      "Adding 1 x Hyderabadi Chicken Biryani (Combo)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-VPHGJSRU is with Tiffin Express 76. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  }
+ ]
+}

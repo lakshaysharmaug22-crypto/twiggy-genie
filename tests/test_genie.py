@@ -655,10 +655,21 @@ def test_a_choice_offered_instead_of_a_dish_replaces_it(site, make_user, run):
     assert [(line.dish_id, line.quantity) for line in run(carts.view, user).lines] == [("D0005", 2)]
 
 
-def test_a_model_that_just_failed_gets_a_rest(monkeypatch):
+@pytest.mark.parametrize(
+    ("error", "seconds"),
+    [
+        (APIError(429, {"error": {"message": "GenerateRequestsPerDayPerProjectPerModel"}}), 15 * 60),
+        (APIError(429, {"error": {"message": "Quota exceeded per minute. Please retry in 36.2s."}}), 37),
+        (APIError(503, {"error": {"message": "This model is experiencing high demand."}}), 15),
+        (TimeoutError(), 15),
+    ],
+)
+def test_a_model_that_just_failed_gets_a_rest(monkeypatch, error, seconds):
     monkeypatch.setattr(llm, "_resting_until", {})
+    monkeypatch.setattr(llm.time, "monotonic", lambda: 1000.0)
     monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small"))
-    llm._rest("big", APIError(429, {"error": {"message": "GenerateRequestsPerDayPerProjectPerModel"}}))
+    llm._rest("big", error)
+    assert llm._resting_until["big"] == 1000 + seconds
     assert llm.GeminiTurn("", [], [])._models == ["small"]
 
 

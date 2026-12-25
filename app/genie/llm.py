@@ -4,6 +4,7 @@ and Genie carries on with the rule-based planner."""
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -19,13 +20,17 @@ CALL_SECONDS = 10
 
 # Models that just failed, and until when they are skipped. Without this, every message would first wait for a
 # model whose daily quota is used up. It is per server instance, which is good enough.
-REST_SECONDS = {"quota": 15 * 60, "trouble": 60}
+QUOTA_REST, SHORT_REST = 15 * 60, 15
+_RETRY_IN = re.compile(r"retry in (\d+)")  # Gemini says so when the limit per minute is reached
 _resting_until: dict[str, float] = {}
 
 
 def _rest(model: str, error: Exception) -> None:
-    used_up = getattr(error, "code", None) == 429 and "PerDay" in str(error)
-    _resting_until[model] = time.monotonic() + REST_SECONDS["quota" if used_up else "trouble"]
+    text, seconds = str(error), SHORT_REST
+    if getattr(error, "code", None) == 429:
+        asked = _RETRY_IN.search(text)
+        seconds = QUOTA_REST if "PerDay" in text else min(int(asked[1]) + 1, 60) if asked else SHORT_REST
+    _resting_until[model] = time.monotonic() + seconds
 
 
 # US dollars per million tokens (input, output) on the paid tier, December 2026. The free tier costs nothing;

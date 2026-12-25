@@ -276,6 +276,7 @@ def main() -> None:
                     "by": _who_answered(reply),
                     "steps": [s["label"] for s in reply.steps],
                 }
+                | ({"failed": reply.usage["failed"]} if reply.usage.get("failed") else {})
                 for said, reply in r.talk
             ],
         }
