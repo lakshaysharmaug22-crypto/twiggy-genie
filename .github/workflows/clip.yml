@@ -1,0 +1,33 @@
+name: Record the README's clip
+
+# Started by hand. Orders dinner on the live site in a real browser and makes docs/clip.gif from it. The picture is
+# attached to the run, and also printed in the log as base64.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site to record
+        default: https://twiggy-genie-pearl-kappa.vercel.app
+
+jobs:
+  clip:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node e2e/clip.mjs "$URL" clip.gif
+        env:
+          URL: ${{ inputs.url }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clip
+          path: web/clip.gif
+      - run: base64 -w 200 clip.gif
