@@ -40,6 +40,9 @@ RESTAURANTS = json.loads((Path(__file__).parent.parent / "data/restaurants.json"
         (["peanut and mustard"], ["peanut", "mustard"]),
         (["mustard oil"], ["mustard oil"]),
         (["none"], []),
+        (["seafood"], ["shellfish", "fish"]),
+        (["dry fruits"], ["tree_nut"]),
+        (["atta"], ["gluten"]),
     ],
 )
 def test_allergens_are_read_the_way_people_write_them(written, meant):

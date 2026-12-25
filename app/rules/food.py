@@ -37,24 +37,22 @@ DIET_WORDS: dict[str, Diet] = {
 KNOWN_ALLERGENS = ("dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish")
 
 ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
-    "dairy": ("dairy", "milk", "lactose", "cheese", "butter", "ghee", "cream", "curd", "dahi", "doodh"),
-    "gluten": ("gluten", "wheat", "maida", "celiac", "coeliac"),
+    "dairy": (
+        *("dairy", "milk", "lactose", "cheese", "butter", "ghee", "cream", "curd", "yogurt", "yoghurt"),
+        *("dahi", "doodh", "khoya", "mawa", "malai"),
+    ),
+    "gluten": (
+        *("gluten", "wheat", "barley", "rye", "semolina", "celiac", "coeliac"),
+        *("maida", "atta", "sooji", "suji", "rava", "gehu", "gehun"),
+    ),
     "soy": ("soy", "soya", "soybean", "tofu"),
     "peanut": ("peanut", "peanut butter", "groundnut", "moongphali", "mungfali", "nut", "nuts"),
     "tree_nut": (
-        "tree nut",
-        "treenut",
-        "cashew",
-        "kaju",
-        "almond",
-        "badam",
-        "walnut",
-        "pistachio",
-        "nut",
-        "nuts",
+        *("tree nut", "treenut", "cashew", "cashewnut", "almond", "walnut", "pistachio", "hazelnut", "pecan"),
+        *("kaju", "badam", "akhrot", "pista", "dry fruit", "dryfruit", "nut", "nuts"),
     ),
     "egg": ("egg", "anda", "ande"),
-    "shellfish": ("shellfish", "prawn", "shrimp", "crab", "lobster", "crustacean", "jhinga"),
+    "shellfish": (*("shellfish", "prawn", "shrimp", "crab", "lobster", "crustacean", "jhinga", "seafood"),),
 }
 
 
@@ -109,6 +107,7 @@ _MEANS: dict[str, list[str]] = {}
 for _allergen, _words in ALLERGEN_WORDS.items():
     for _word in {_plain(w) for w in _words}:
         _MEANS.setdefault(_word, []).append(_allergen)
+_MEANS["seafood"].append("fish")  # nobody labels fish, so dish names are checked for it
 # Longest first, so "tree nut" is not also read as "nut".
 _KNOWN = re.compile(rf"\b(?:{'|'.join(sorted(_MEANS, key=len, reverse=True))})\b")
 
