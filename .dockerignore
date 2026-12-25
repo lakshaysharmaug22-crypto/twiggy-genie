@@ -7,4 +7,5 @@ web/dist
 web/test-results
 docs
 evals
+!evals/results
 tests
