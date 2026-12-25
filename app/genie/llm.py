@@ -18,6 +18,7 @@ from app.config import get_settings
 log = logging.getLogger(__name__)
 CALL_SECONDS = 10  # for a whole answer
 PATIENCE = 3.5  # seconds until its first word; after that the next model is asked as well
+FIRST_WORD = 7  # seconds until anyone's first word; after that the rules answer, because nobody waits for ten
 
 # Models that just failed, and until when they are skipped. Without this, every message would first wait for a
 # model whose daily quota is used up. It is per server instance, which is good enough.
@@ -154,13 +155,19 @@ class GeminiTurn:
         waiting = list(self._models) if len(self._models) > 1 else self._models * 2
         asked: dict[asyncio.Task, str] = {}
         speaker: asyncio.Future[asyncio.Task] = asyncio.get_running_loop().create_future()
+        give_up_at = time.monotonic() + FIRST_WORD
         try:
             while waiting or asked:
                 if waiting:
                     model = waiting.pop(0)
                     asked[asyncio.create_task(self._ask(model, on_text, speaker))] = model
-                patience = PATIENCE if waiting else None
+                left = max(give_up_at - time.monotonic(), 0)
+                patience = min(PATIENCE, left) if waiting else left
                 await asyncio.wait({*asked, speaker}, timeout=patience, return_when=asyncio.FIRST_COMPLETED)
+                if not speaker.done() and time.monotonic() >= give_up_at:
+                    for model in dict.fromkeys(asked.values()):
+                        self._gave_up(model, TimeoutError(f"not a word in {FIRST_WORD} seconds"))
+                    raise NoModel("nobody spoke in time")
                 if speaker.done():  # the others are not needed any more
                     for task in [t for t in asked if t is not speaker.result()]:
                         task.cancel()

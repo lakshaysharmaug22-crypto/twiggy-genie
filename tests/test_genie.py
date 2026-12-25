@@ -912,10 +912,17 @@ def test_another_model_can_carry_on_with_the_tool_calls(monkeypatch):
         ("big,small", {"big": [TimeoutError()], "small": [0.01]}, "small", ["big", "small"]),
         ("big", {"big": [5, 0.01]}, "big", ["big", "big"]),  # nobody else to ask, so once more
         ("big,small", {"big": [TimeoutError()], "small": [OSError()]}, None, ["big", "small"]),
+        (
+            "big,small",
+            {"big": [5], "small": [5]},
+            None,
+            ["big", "small"],
+        ),  # silence: the rules answer instead
     ],
 )
 def test_whoever_speaks_first_is_listened_to(monkeypatch, chain, behaviour, answers, asked):
     monkeypatch.setattr(llm, "PATIENCE", 0.05)
+    monkeypatch.setattr(llm, "FIRST_WORD", 0.2)
     monkeypatch.setattr(llm, "_resting_until", {})
     monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models=chain))
     model, seen = llm.GeminiTurn("", [("user", "dosa")], []), []
@@ -935,4 +942,5 @@ def test_whoever_speaks_first_is_listened_to(monkeypatch, chain, behaviour, answ
     else:
         with pytest.raises(NoModel):
             asyncio.run(model.next(print))
+        assert len(model.usage.failed) == 2, "both are named in the log"
     assert seen == asked
