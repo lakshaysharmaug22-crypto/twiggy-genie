@@ -157,8 +157,13 @@ Every run is kept in [`evals/results`](evals/results), with each conversation in
 - **"bhai do mutton biryani mangwa do".** The first "do" means two. The model ordered one. Code hears the amount and
   corrects the cart (`_keep_amount` in `app/genie/agent.py`).
 - **"my kid wants noodles, nothing spicy".** Without the model, "nothing spicy" was heard as "spicy".
-- **"a dessert under 150" in Mumbai** was the checker's mistake, not Genie's. No restaurant there sells desserts, and
-  Genie said so. The checker now looks that up as well.
+- **"a dessert under 150" in Mumbai.** No restaurant there sells desserts. The first time the checker was wrong to expect
+  one. The second time Genie was wrong: it wrote "here are some options" and showed none. Code now puts the best of its
+  last search on screen (`_show_what_was_found` in `app/genie/loop.py`).
+- **"2 masala dosas and 2 medu vadas".** The model searched for all the words at once and found no such dish. The search
+  tool now looks for one restaurant that has both, for every MCP client.
+- **A third free model was no help.** Gemma 4 has a larger free quota, but in most tries it was busy or took more than
+  7 seconds. The rules answer in 0.3 seconds, so they stay the backup.
 
 ## Run it on your machine
 
