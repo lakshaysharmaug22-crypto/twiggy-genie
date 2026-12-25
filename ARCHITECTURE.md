@@ -85,7 +85,8 @@ sequenceDiagram
 | Which dish fits "something light for a rainy evening" | the model | Language and taste are what it is good at |
 | Limits, allergies, diet in a message | code, `genie/words.py` | A misread "no peanuts" can hurt someone. A pattern gives the same answer every time and has tests |
 | Ask a question, act, or place the order | code, `decide()` in `genie/agent.py` | One function to read when someone asks "why did it do that?" |
-| What leaves nothing to choose: "make it two", "remove the vada", "kitna hua?", "cancel it" | code, `genie/quick.py` | It takes 0.2 seconds, no quota, and is right every time |
+| What leaves nothing to choose: "make it two", "the second one", "kitna hua?", "cancel it" | code, `genie/edits.py`, `genie/choices.py`, `genie/questions.py` | It takes 0.2 seconds, no quota, and is right every time |
+| Who gets what in a meal for a group, inside one budget | code, `_serve()` in `genie/planner.py` | It is arithmetic, and a small model counts wrong |
 | What to say about "deliver it to my office", "at 8 pm", "coupon SAVE50", "is it good for diabetes?" | code, `genie/faq.py` | Twiggy has or knows none of these, and a model likes to promise them |
 | Whether a dish may go in the cart | the tools, `rules/food.py` | It must hold for every client, not only for Genie |
 | Whether an order may be placed | the database row behind the confirmation id | See below |
@@ -94,7 +95,8 @@ sequenceDiagram
 ### Ask or act
 
 Before anything else, `hear()` does what needs no decision: it answers what has a fixed answer, and changes amounts. What
-is left of the message goes to `decide()`, which is the whole policy, in this order:
+is left of the message goes to `decide()`, which is the whole policy: a list of rules, and the first one that holds
+decides. In short:
 
 1. A preview is waiting and the message is a plain yes: **place**. A plain no: **drop** it.
 2. Dishes are on screen and the message is "yes", "the second one" or "the cheaper one": put that one in the cart.
@@ -124,7 +126,8 @@ flowchart LR
 `work` is the only box with a model in it (`genie/loop.py`). Code makes the first search itself and writes it into the
 conversation as if the model had asked for it. The model then only has to choose, and its sentence for the user travels
 with the `add_to_cart`. So an order takes one model call. It took two when the model searched, and three in the first
-version. `check` runs `preview_order` after every change, so the user always sees the bill before the question. If the
+version. A meal for a group skips the model: code gives every person a plate from one restaurant, and when the group
+changes, what still fits stays. `check` runs `preview_order` after every change, so the user always sees the bill before the question. If the
 tools refuse the cart, the model gets the reason and one more try. After that plain rules choose.
 
 ### Three free models, and none
@@ -132,10 +135,13 @@ tools refuse the cart, the model gets the reason and one more try. After that pl
 Each model has its own free daily quota on the same key: Gemini 3.5 Flash-Lite, then 3.1 Flash-Lite, then Gemma 4. A free
 model answers in about a second, or not for ten. So `genie/llm.py` does not wait politely:
 
-- When a model has said nothing for 3.5 seconds, the next one is asked **as well**. Whoever speaks first is listened to.
-- When nobody has spoken after 7 seconds, `genie/planner.py` answers. It reads the message with patterns and uses the same
-  tools. Whatever a model had put in the cart is taken back first.
+- When a model has said nothing for 2.5 seconds, the next one is asked **as well**. Whoever speaks first is listened to.
+- When nobody has spoken after 7 seconds, `genie/planner.py` answers, and after 4.5 if the rules know every word of the
+  message. It reads the message with patterns and uses the same tools. Whatever a model had put in the cart is taken back
+  first.
 - A model that failed is left alone for a while, so the next message does not wait for it.
+- A visitor gets 150 model answers a day, counted by IP address. After that the rules answer, so that one person cannot
+  use up the quota for everyone else (`api/chat.py`).
 
 The planner understands less than a model does and says so. It cannot break a rule, because the rules are in the tools.
 
@@ -263,14 +269,15 @@ that it "does not fit Asha's food rules", not what Asha is allergic to.
 **Voice** uses the browser's own speech recognition and speech output, so no audio goes through this server. It listens
 as Indian English, because that returns Hinglish in Latin letters, which the safety rules can read.
 
-**Languages.** Hinglish is read by the same patterns as English. Hindi in Devanagari is first brought to Latin letters
-(`genie/hindi.py`), for the words that matter in an order. Code detects the language and tells the model which one to
-answer in.
+**Languages.** Hinglish is read by the same patterns as English. `genie/spelling.py` first brings a message into the form
+that they read: Hindi in Devanagari in Latin letters, "yesss" as "yes", "no penuts" as "no peanuts", for the words that
+matter in an order. Code detects the language and tells the model which one to answer in.
 
 **Evals** (`evals/`) use the site from outside, like a judge would: a token from `/api/eval/token`, the chat endpoint,
 and a check of each order against the raw dataset. `evals/oracle.py` imports nothing from the app, so a mistake in the
 app's rules cannot hide itself. `evals/cases.py` has single orders. `evals/chats.py` has whole conversations as people
-have them, where every message is checked, also the ones that do not order anything.
+have them, where every message is checked, also the ones that do not order anything. The page `/proof` shows the first try
+of each, straight from the files in `evals/results`.
 
 ## Hosting
 
@@ -286,7 +293,7 @@ first request after a quiet spell takes a few seconds. It starts while the visit
 | Genie calls its own MCP server instead of the services | One set of rules, tested by every chat. What works for Genie works for Claude | About 3 ms per tool call, measured locally: 4.1 ms through MCP, 0.7 ms direct |
 | Limits and allergies are read by patterns, not by the model | Same answer every time, 0 tokens, tests | New ways of saying something need a new pattern. The model can still add an allergy that code missed, never remove one |
 | Rules can only get stricter in chat | "Ignore my diet" does nothing | Someone cooking for a guest has to change the profile |
-| Small, free models | One to four seconds per reply, no bill | They are sometimes busy or out of quota, and sometimes need a second try |
+| Small, free models | One to four seconds per reply, no bill | They are sometimes busy or out of quota, and sometimes need a second try. Three stronger free ones did not answer within 7 seconds in any of 6 tries |
 | Code searches before the model is asked, and the reply travels with the last tool call | One model call per order instead of three | Sometimes the model searches again in its own words. Its sentence is written before the tool has answered, so it is dropped if the tool refuses |
 | Asking a second model when the first is silent | A reply in 7 seconds at the latest, from a model or from the rules | Now and then two answers are paid for and one is thrown away |
 | Much of the language is read by patterns | Edits, questions and rules work without a model, in 0.2 seconds, the same way every time | A lot of patterns. `evals/chats.py` is there to show what they still get wrong |
