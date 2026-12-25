@@ -31,11 +31,11 @@ _COMPANY = (
     r"(?:friends|guests|cousins|colleagues|roommates|others|buddies)"  # the one who writes eats with them
 )
 _SOMEBODY = re.compile(
-    rf"\b(?:my|and|a|for) {_ONE_MORE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
+    rf"(?:\b(?:my|and|a|for)|,) {_ONE_MORE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
     rf"(?P<for_them>\bfor (?:my )?)?\b{COUNT} (?:[a-z]+ ){{0,2}}(?P<many>{_COMPANY}|kids|children|brothers|sisters|sons|daughters)\b"
 )
 _AND_ME = re.compile(
-    r"\b(?:me|i|us|we)\s*(?:,|&|\+|\band\b|\baur\b)|(?:,|&|\+|\band|\baur) (?:me|i)\b(?=\W*(?:$|for\b|under\b))|"
+    r"\b(?:me|i|us|we|myself)\s*(?:,|&|\+|\band\b|\baur\b)|(?:,|&|\+|\band|\baur) (?:me|i)\b(?=\W*(?:$|for\b|under\b))|"
     rf"\b{_ONE_MORE} (?:and|&|aur) (?:i|me)\b(?!')|\bwith (?=(?:my |a )?(?:{COUNT} )?(?:[a-z]+ )?(?:{_ONE_MORE}|{_COMPANY})\b)|"
     r"\b(?:coming|visiting|joining|over|dropping|staying)\b"
 )
@@ -81,7 +81,7 @@ _HOW_MANY = [
         rf"\b(?:make|change|set) (?!sure)(?:[a-z]+ ){{1,4}}?(?:to )?{COUNT}\b",
         rf"\b(?:quantity |x ?){COUNT}\b",
         rf"\b(?:only|just) {COUNT}\W*$",
-        r"^(?:(?:actually|no|nahi|wait|sorry|oh|ok|okay|hmm+|i|we|said|want|need|have|should|be|let's|do|can|could|make|get|give|me|"
+        r"^(?:(?:actually|but|no|nahi|wait|sorry|oh|ok|okay|hmm+|i|we|said|want|need|have|should|be|let's|do|can|could|make|get|give|me|"
         r"take|order|send|go|with|increase|reduce|decrease|bump|it|up|down|to|then|sirf|bas|arre|yaar)\W+)+"
         rf"{COUNT}(?: only| hi| please| plz| then)*\W*$",
         rf"\b{COUNT} (?:is|are) (?:enough|fine|ok|okay)\b",
@@ -182,7 +182,9 @@ _SOME_EAT = re.compile(
 
 
 _EAT_MEAT = re.compile(rf"\b{COUNT} non ?-?veg\b")
-_A_MIX = re.compile(r"\b(?:mix|both|some|half)\b.*\bveg\b.*\bnon ?-?veg\b")  # "of veg and non veg"
+_A_MIX = re.compile(  # "of veg and non veg", "half of us are veg"
+    r"\b(?:mix|both|some|half)\b.*\bveg\b.*\bnon ?-?veg\b|\bhalf (?:of )?(?:us|them|the \w+) (?:are |is |eat )?(?:only )?veg"
+)
 
 
 def _some_eat(message: str) -> dict[Diet, int]:

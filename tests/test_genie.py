@@ -434,6 +434,13 @@ def test_another_dish_for_everyone_is_as_many_plates(talk):
     assert six.cart["lines"][0]["quantity"] == instead.cart["lines"][0]["quantity"] == 3
 
 
+def test_another_after_a_no_is_another_dish(talk):
+    """ "Surprise me", "nah", "another": it once made that two plates of the first one."""
+    first, _, others = talk(VEG, "surprise me", "nah", "another")
+    shown = {catalog.base_name(dish["name"]) for dish in others.options}
+    assert shown and catalog.base_name(first.cart["lines"][0]["name"]) not in shown
+
+
 def test_place_the_order_with_more_words_gets_the_bill_once_more(talk):
     bill, again, placed = talk(VEG, "masala dosa", "ok leave that, place the order", "yes")
     assert again.order is None

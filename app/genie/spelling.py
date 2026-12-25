@@ -94,7 +94,7 @@ def tidy(message: str) -> str:
 def _without_pictures(message: str) -> str:
     for picture, word in _PICTURES.items():
         message = message.replace(picture, f" {word} ")
-    return " ".join(re.sub(r"[\ufe0f\u200d\U0001f3fb-\U0001f3ff]", " ", message).split())
+    return " ".join(re.sub(r"[\ufe0f\u200d\U0001f3fb-\U0001f3ff()\[\]\"“”*]", " ", message).split())
 
 
 # The same word is typed in several ways: हाँ and हां, प्याज़ and प्याज. All of them are looked up in one form.

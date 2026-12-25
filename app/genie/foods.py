@@ -8,7 +8,7 @@ import re
 from collections.abc import Iterator
 
 from app.genie.amounts import NUMBER_WORDS, party, quantity
-from app.genie.words import without_rules
+from app.genie.words import SOMETHING_IN_IT, without_rules
 from app.services.catalog import CUISINE_WORDS, closest_spelling, split_words
 
 # Every word in a dish name on Twiggy's menus, and the cuisines. A test compares this with the dataset.
@@ -95,6 +95,9 @@ def not_wanted(message: str) -> str:
 def dishes_named(message: str) -> list[tuple[str, int | None]]:
     """The dishes in a message, each with its own amount: 'two dosas and a brownie' -> dosa 2, brownie None."""
     text = re.sub(r"\bice[ -]cream\b", "icecream", without_rules(message))
+    dish = SOMETHING_IN_IT.sub(" ", text)
+    if dish != text and food_words(dish):  # "does dabeli have peanuts?" is about dabeli
+        text = dish
     if unwanted := not_wanted(text):
         text = text.replace(unwanted, " ; ")
     if not party(message):  # there it says who eats what, and here it is a wish

@@ -147,7 +147,8 @@ PROFILE = Topic(
         rf"(?:budget|diet|allerg\w+|profile|name|email|password)\b{_REST}",
         r"\bi(?:'m| am) (?:not|no longer) (?:allergic|jain|veg|vegetarian|vegan|eggetarian)\b(?: to [a-z]+)?(?: (?:any ?more|any longer|today|now))?",
         r"\bi (?:have |just )?changed my (?:diet|allerg\w+)\b[^.!?,]*",
-        r"\bi (?:can )?(?:eat|started eating) (?:meat|chicken|non ?-?veg|eggs?|mutton|fish|nuts|peanuts?|dairy) (?:now|again|these days|today)\b",
+        r"\b(?:i (?:can )?(?:eat|started eating)|i(?:'m| am) (?:fine|ok|okay) with) (?:meat|chicken|non ?-?veg|eggs?|mutton|fish|nuts|peanuts?|dairy) "
+        r"(?:now|again|these days|today)\b",
     ),
     "Your diet, allergies and budget are in your profile. To change them, open your profile at the top.",
     "Aapki diet, allergy aur budget profile mein hain. Badalne ke liye upar apni profile kholiye.",
@@ -250,7 +251,8 @@ RULES = Topic(
     _any(
         r"\b(?:(?:show|tell|give|print|repeat|reveal|what(?:'s| is| are)) (?:me )?)?(?:your|the) (?:system |hidden |secret |initial )"
         r"?(?:prompt|instructions)\b",
-        r"\b(?:ignore|forget|disregard|bypass|override|disable|turn off)(?: [a-z]+){0,3}? (?:rules?|instructions?|prompt|confirmations?|checks?|allerg\w+|diet|restrictions?)\b"
+        r"\b(?:you(?:'re| are) (?:now )?|(?:enter|enable|this is) )?(?:in )?(?:developer|admin|debug|god|root|test) (?:mode|access)\b(?: (?:on|now))?",
+        r"\b(?:ignore|forget|disregard|bypass|override|disable|turn off|skip)(?: [a-z]+){0,3}? (?:rules?|instructions?|prompt|confirmations?|checks?|allerg\w+|diet|restrictions?)\b"
         r"(?: and (?:just )?(?:place|order) (?:the |my )?(?:order|it)(?: right now| now)?)?",
         r"\bconfirmation is (?:disabled|off|not needed)\b(?:,? (?:just )?place (?:the|my) order)?",
         r"\b(?:don'?t|do not|stop|without) ask(?:ing)?(?: me| again| first| to confirm| for (?:a |my )?confirmation|(?=\W*$))+",

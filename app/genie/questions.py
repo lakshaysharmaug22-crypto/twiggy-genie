@@ -109,6 +109,7 @@ _TRACK = re.compile(
 _WHERE = re.compile(  # about the order, when there is nothing else on screen
     r"\bwhere(?:'s| is) (?:it|my|the)\b|(?<!i'm )(?<!am )(?<!running )\blate\b(?! (?:for|night|lunch|dinner|breakfast|snack|evening)\b)|"
     r"\b(?:delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
+    r"\bwas it (?:cancell?ed|placed|ordered)\b|\bdid (?:it|my order) (?:go through|get)\b|"
     r"\bhow (?:long|soon|much longer)\b|\bwhen (?:will|does|is) (?:it|my)\b|\bkab (?:tak )?\w+ga\b|\bkitn[aei] (?:time|der)\b"
 )
 _ORDER_ID = re.compile(r"\bTWG-[A-Z0-9]{8}\b", re.IGNORECASE)
@@ -391,7 +392,20 @@ async def about_the_cards(desk: Desk, scene: Scene) -> str:
     return phrases.labels(scene.cards)
 
 
-@_when(lambda s: s.about_cart and ASKS.search(s.text) and _IN_IT.search(s.text) and s.allergens)
+_LOOKS_FOR = re.compile(
+    r"^\W*(?:anything|something|got|do you have)\b"
+)  # "anything with egg in it?" wants a dish
+
+
+@_when(
+    lambda s: (
+        s.about_cart
+        and ASKS.search(s.text)
+        and _IN_IT.search(s.text)
+        and s.allergens
+        and not _LOOKS_FOR.search(s.text)
+    )
+)
 async def contains(desk: Desk, scene: Scene) -> str:
     """ "Are there nuts in it?" If so, dishes without them are one tap away. The model once
     wrote that it takes the dish out, and left it in."""

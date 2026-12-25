@@ -157,6 +157,7 @@ _AVOID_AFTER = re.compile(
     rf"\b({_LIST_BEFORE})\s*-?\s*(?:free|(?:wal[aei] )?(?:nahi|nahin|mat)|(?:is|are) (?:a )?(?:no|problem|off limits)|"
     rf"makes? me (?:sick|ill)|(?:can|could|will|would|might) kill me|upsets? my \w+|(?:doesn't|don't) suit)\b"
 )
+SOMETHING_IN_IT = re.compile(rf"\b(?:have|has|contains?|there) {_LIST}(?=\W*\?|\W*$| in\b)")
 _HAS_ALLERGY = re.compile(
     rf"\b({_LIST_BEFORE})\s*-?\s*(?:to my (?:allerg(?:y|ies)|profile)|allergy|allergies|allergic|intolerant|intolerance|"
     rf"se allergy)\b|\b(?=(co?eliac)\b)"

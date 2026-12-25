@@ -21,6 +21,7 @@ Who decides what:
 - the tools decide what is allowed.
 """
 
+import re
 from dataclasses import replace
 from typing import TypedDict
 
@@ -186,6 +187,9 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     return new
 
 
+_ANOTHER = re.compile(r"\W*(?:(?:ok|okay|then|no)\W+)*another(?: one)?\W*")
+
+
 async def _at_once(desk: Desk, message: str, new: Heard, tapped: bool) -> dict:
     """Take out what is unsafe, note a rule, or change an amount. What is left of the message goes on."""
     memory = desk.memory
@@ -198,6 +202,8 @@ async def _at_once(desk: Desk, message: str, new: Heard, tapped: bool) -> dict:
         return {"message": message, "note": lost["note"], "aside": lost["aside"]}
     if tapped or chosen is not None or meal_for(desk, message):  # "8 now" is not eight of the last dish
         return {"message": message}
+    if not desk.bill_was_waiting and _ANOTHER.fullmatch(message.lower()):
+        return {"message": message}  # after a "no" to the bill, that is another dish and not one more
     if not memory.asked and only_names_rules(message):
         return {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
     return await _take_first(desk, message) or await _change_amounts(desk, message)
