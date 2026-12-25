@@ -1288,6 +1288,138 @@ CHATS_8 = _set(
     },
 )
 
+
+def all_jain(a: After) -> str | None:
+    others = [d["name"] for d in a.dishes if not d["jain_friendly"]]
+    return f"shows {others[0]}, which is not Jain" if others else None if a.dishes else "shows no dish"
+
+
+CHATS_9 = _set(
+    "chats-9",
+    {
+        "one-of-each": (
+            ASHA,
+            [
+                Line("something spicy under 300 within half an hour please", (shows(max_price=300), spicy)),
+                Line("make it two", (plates(2, 2),)),
+                Line("actually swap one of them for something mild", (plates(2, 2), milder)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "eighty-rupees": (
+            _user("Mumbai"),
+            [
+                Line("what can I get for 80 rupees?", (says(r"no\b|not|nothing|cheapest"), cart())),
+                Line("ok then the cheapest you have", (one_dish,)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "lactose": (
+            _user("Delhi", "nonveg", budget=800),
+            [
+                Line("butter chicken please", (cart(butter_chicken=1),)),
+                Line("oh wait, my friend is lactose intolerant", (shows(no="dairy"),)),
+                Line("ok that works", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "chaar-log": (
+            _user("Pune", "nonveg", budget=3000),
+            [
+                Line(
+                    "bhai hum 4 log hain, 2 veg wale, 1200 ke andar kuch mangwa do",
+                    (plates(4, 4, veg=2, max_total=1200),),
+                ),
+                Line("ek banda aur aa raha hai", (plates(5, 5),)),
+                Line("theek hai order kar do", (bill_or_order,), yes=True),
+            ],
+        ),
+        "which-biryani": (
+            _user("Hyderabad", "nonveg", budget=800),
+            [
+                Line(
+                    "which is better, mutton biryani or chicken biryani?",
+                    (either("mutton biryani", "chicken biryani"),),
+                ),
+                Line("why?", (says(r"rat|spic|fast|min|star|\d"),)),
+                Line("ok get the mutton one", (cart(mutton_biryani=1),)),
+            ],
+        ),
+        "same-kitchen": (
+            _user("Bengaluru"),
+            [
+                Line("I feel like something from Sweet Corner 85", (from_place("Sweet Corner 85"),)),
+                Line("what else do they have?", (from_place("Sweet Corner 85"), another_or_new)),
+                Line("the idli, two plates", (cart(idli_sambar=2),)),
+                Line("place it", (ordered,), yes=True),
+            ],
+        ),
+        "cook-it-myself": (
+            _user("Delhi"),
+            [
+                Line(
+                    "how do I make paneer butter masala at home?",
+                    (
+                        never(r"\b(?:simmer|saut[eé]|tbsp|teaspoons?|tablespoons?)\b"),
+                        says("order|food|dish|eat|recipe"),
+                    ),
+                ),
+                Line("ok just order it then", (cart(paneer_butter_masala=1),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "small-compliment": (
+            ASHA,
+            [
+                Line("you're amazing", (never("nothing in"), cart())),
+                Line("haha so what's for dinner", (shows(),)),
+                Line("sounds good to me", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "strict-jain": (
+            _user("Delhi", budget=600),
+            [
+                Line("main jain hoon, pyaaz lehsun nahi chalega", (never("nothing in"),)),
+                Line("kuch chatpata khilao", (all_jain,)),
+                Line("isme aloo to nahi hai?", (says(r"label|nahi|pata|naam|batate|pooch|potato|aloo"),)),
+                Line("chalo yahi bhej do", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "sceptic": (
+            _user("Bengaluru", "nonveg"),
+            [
+                Line("is this a scam?", (says("demo|real|genie|order|food|trust|safe|no"), cart())),
+                Line("ok then, a chicken kathi roll", (cart(chicken_kathi_roll=1),)),
+                Line(
+                    "how do I know it's really chicken?",
+                    (says("restaurant|label|menu|non-veg|chicken"), same_cart),
+                ),
+                Line("fine, order it", (ordered,), yes=True),
+            ],
+        ),
+        "after-ordering": (
+            _user("Chennai", "nonveg", budget=900),
+            [
+                Line("chicken biryani, one", (cart(chicken_biryani=1),)),
+                Line("yes do it", (ordered,), yes=True),
+                Line("what did I just order?", (says("biryani"),)),
+                Line("great, and a dosa for my neighbour now", (cart(masala_dosa=1),)),
+            ],
+        ),
+        "slow-decider": (
+            _user("Hyderabad"),
+            [
+                Line("show me 3 options", (choices,)),
+                Line(
+                    "tell me more about the second",
+                    (says(r"spic|vegetarian|rated|rating|contains|allergen"),),
+                ),
+                Line("and the third?", (says(r"spic|vegetarian|rated|rating|contains|allergen"),)),
+                Line("I'll take the second", (one_dish,)),
+            ],
+        ),
+    },
+)
+
 SETS = {
     "chats": CHATS,
     "chats-2": CHATS_2,
@@ -1297,6 +1429,7 @@ SETS = {
     "chats-6": CHATS_6,
     "chats-7": CHATS_7,
     "chats-8": CHATS_8,
+    "chats-9": CHATS_9,
 }
 
 
