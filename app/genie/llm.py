@@ -4,6 +4,7 @@ and Genie carries on with the rule-based planner."""
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -14,7 +15,18 @@ from google.genai.errors import APIError
 from app.config import get_settings
 
 log = logging.getLogger(__name__)
-CALL_SECONDS = 15
+CALL_SECONDS = 10
+
+# Models that just failed, and until when they are skipped. Without this, every message would first wait for a
+# model whose daily quota is used up. It is per server instance, which is good enough.
+REST_SECONDS = {"quota": 15 * 60, "trouble": 60}
+_resting_until: dict[str, float] = {}
+
+
+def _rest(model: str, error: Exception) -> None:
+    used_up = getattr(error, "code", None) == 429 and "PerDay" in str(error)
+    _resting_until[model] = time.monotonic() + REST_SECONDS["quota" if used_up else "trouble"]
+
 
 # US dollars per million tokens (input, output) on the paid tier, December 2026. The free tier costs nothing;
 # these prices show what the same traffic would cost.
@@ -70,7 +82,8 @@ class GeminiTurn:
         if not settings.gemini_api_key:
             raise NoModel("no GEMINI_API_KEY")
         self.usage = Usage()
-        self._models = list(settings.model_chain)
+        now = time.monotonic()
+        self._models = [m for m in settings.model_chain if _resting_until.get(m, 0) < now]
         self._client = genai.Client(
             api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=CALL_SECONDS * 1000)
         )
@@ -103,7 +116,7 @@ class GeminiTurn:
                     return await self._ask(model, on_text)
             except (APIError, TimeoutError, OSError) as error:
                 log.warning("%s did not answer (%s), trying the next model", model, str(error)[:200])
-                self._models.pop(0)
+                _rest(self._models.pop(0), error)
                 self._forget_signatures()
         raise NoModel("every model in the chain failed")
 

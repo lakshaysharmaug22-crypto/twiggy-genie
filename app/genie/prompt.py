@@ -21,7 +21,11 @@ SHOW_OPTIONS = {
                 "type": "array",
                 "items": {"type": "string"},
                 "description": "Ids from search or menu results",
-            }
+            },
+            "instead_of": {
+                "type": "string",
+                "description": "If they want something else than a dish in the cart: the id of that dish",
+            },
         },
         "required": ["dish_ids"],
     },

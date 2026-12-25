@@ -74,6 +74,7 @@ class Memory:
     confirmation_id: str | None = None
     over_budget: bool = False
     offered: list[dict] = field(default_factory=list)  # dishes on screen as options
+    instead_of: str | None = None  # the dish in the cart that a choice would replace
     asked: bool = False  # the one clarifying question for this request has been used
     many: int | None = None
     hinglish: bool = False
@@ -273,14 +274,16 @@ async def drop(state: Turn, runtime: Node) -> dict:
 async def accept(state: Turn, runtime: Node) -> dict:
     """A tapped dish card, or yes to the first one, goes in the cart. The order itself still needs its own yes."""
     desk, memory = runtime.context, runtime.context.memory
-    dish_id, many = state.get("pick") or memory.offered[0]["dish_id"], memory.many or 1
+    dish_id = state.get("pick") or memory.offered[0]["dish_id"]
     desk.hands.had.add(dish_id)  # its price was on the card
-    outcome = await desk.hands.use(
-        "add_to_cart",
-        {"dish_id": dish_id, "quantity": many, "mode": "set", "start_new_cart": True},
-        desk.heard,
-    )
-    memory.offered = []
+    choice = {"dish_id": dish_id, "quantity": memory.many or 1, "mode": "set", "start_new_cart": True}
+    place = next((d["restaurant_id"] for d in memory.offered if d["dish_id"] == dish_id), None)
+    if place == desk.hands.cart_restaurant:  # "something cheaper instead": the old dish makes room for it
+        for line in desk.hands.cart["lines"]:
+            if line["dish_id"] == memory.instead_of != dish_id:
+                choice |= {"replace_dish_id": line["dish_id"], "quantity": memory.many or line["quantity"]}
+    outcome = await desk.hands.use("add_to_cart", choice, desk.heard)
+    memory.offered, memory.instead_of = [], None
     if outcome.ok:
         return {"say": phrases.cart_now(outcome.data, memory.hinglish)}
     return {"say": phrases.for_people(outcome.data["message"])}
@@ -334,17 +337,25 @@ async def clarify(state: Turn, runtime: Node) -> dict:
 async def work(state: Turn, runtime: Node) -> dict:
     desk = runtime.context
     desk.memory.waiting_for = "nothing"
-    if state.get("tries", 0) > 1:  # the model had its chance to make the cart fit, so plain rules choose
-        await desk.hands.undo()
+    if not state.get("tries"):
+        desk.hands.safe_point = desk.hands.cart
+    # After one more try the model had its chance to make the cart fit.
+    say = await _with_model(desk, state) if state.get("tries", 0) <= 1 else None
+    if say is None:
+        await _take_back(desk)
         say = await _with_rules(desk, state)
-    else:
-        try:
-            say = await _with_model(desk, state)
-        except NoModel:
-            desk.emit("replace", {"text": ""})
-            say = await _with_rules(desk, state)
     desk.memory.asked = False
     return {"say": say, "fix": None}
+
+
+async def _take_back(desk: Desk) -> None:
+    """Plain rules start afresh, so half an answer from the model must not stay in the cart or on screen."""
+    if desk.hands.cart["lines"] != desk.hands.safe_point["lines"]:
+        await desk.hands.undo()
+    if desk.memory.offered:
+        _show(desk, [])
+        desk.memory.waiting_for = "nothing"
+    desk.emit("replace", {"text": ""})
 
 
 async def _with_rules(desk: Desk, state: Turn) -> str:
@@ -360,8 +371,16 @@ async def _with_rules(desk: Desk, state: Turn) -> str:
     return await planner.work(state["message"], state.get("lost", []))
 
 
-async def _with_model(desk: Desk, state: Turn) -> str:
-    """Let the model call tools until it has something to say."""
+async def _with_model(desk: Desk, state: Turn) -> str | None:
+    """The model's answer, or None when no model can give one."""
+    try:
+        return await _let_model_work(desk, state)
+    except NoModel:
+        return None
+
+
+async def _let_model_work(desk: Desk, state: Turn) -> str:
+    """The model calls tools until it has something to say."""
     if desk.model is None:
         tools = [*await desk.hands.for_model(), SHOW_OPTIONS]
         history = [*desk.history, ("user", state["message"])]
@@ -392,7 +411,7 @@ async def _run(desk: Desk, call) -> dict:
     """One tool call from the model, and what it gets to read about it."""
     if call.name == SHOW_OPTIONS["name"]:
         known = [desk.hands.seen[i] for i in call.arguments.get("dish_ids", []) if i in desk.hands.seen]
-        _show(desk, [d for d in known if d["can_order"]][:3])
+        _show(desk, [d for d in known if d["can_order"]][:3], call.arguments.get("instead_of"))
         return {"shown": [d["dish_id"] for d in desk.memory.offered]}
     if no := await _stopped(desk, call):
         return no
@@ -431,11 +450,11 @@ async def _stopped(desk: Desk, call) -> dict | None:
     return None
 
 
-def _show(desk: Desk, dishes: list[dict]) -> None:
-    desk.memory.offered = dishes
+def _show(desk: Desk, dishes: list[dict], instead_of: str | None = None) -> None:
+    desk.memory.offered, desk.memory.instead_of = dishes, instead_of
+    desk.emit("options", {"dishes": dishes})
     if dishes:
         desk.memory.waiting_for = "choice"
-        desk.emit("options", {"dishes": dishes})
 
 
 # ------------------------------------------------------------ always preview

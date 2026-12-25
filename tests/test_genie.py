@@ -8,9 +8,11 @@ import asyncio
 from dataclasses import asdict, dataclass, field
 
 import pytest
+from google.genai.errors import APIError
 
 from app import db
-from app.genie import agent
+from app.config import Settings
+from app.genie import agent, llm
 from app.genie.agent import Desk, Memory, answer
 from app.genie.llm import NoModel, Step, ToolCall, Usage
 from app.genie.planner import Planner
@@ -426,6 +428,34 @@ def test_dishes_the_user_named_may_cost_more_if_they_agree(talk):
     assert both.preview is None
     assert "above the ₹400 you asked for" in okay.text
     assert yes.order["total"] == okay.preview["total"] > 400
+
+
+def test_a_model_that_fails_halfway_leaves_nothing_behind(site, make_user, run):
+    """The daily quota ran out after the model had added a dosa. Plain rules added another one."""
+    user = make_user("veg")
+    added = call("add_to_cart", dish_id="D0008", quantity=1)
+    reply, _, memory = turn(site, user, "masala dosa", added, NoModel("quota"))
+    [line] = run(carts.view, user).lines
+    assert (catalog.base_name(line.name), line.quantity) == ("Masala Dosa", 1)
+    assert memory.waiting_for == "yes"
+    assert reply.count("Masala Dosa") == 1
+
+
+def test_a_choice_offered_instead_of_a_dish_replaces_it(site, make_user, run):
+    user = make_user()
+    run(carts.add, user, "D0001", 2)
+    menu = call("get_menu", restaurant_id="R001")
+    options = call("show_options", dish_ids=["D0005"], instead_of="D0001")
+    _, _, memory = turn(site, user, "is there something cheaper?", menu, options, Step("This one?", []))
+    turn(site, user, "yes", memory=memory)
+    assert [(line.dish_id, line.quantity) for line in run(carts.view, user).lines] == [("D0005", 2)]
+
+
+def test_a_model_that_just_failed_gets_a_rest(monkeypatch):
+    monkeypatch.setattr(llm, "_resting_until", {})
+    monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small"))
+    llm._rest("big", APIError(429, {"error": {"message": "GenerateRequestsPerDayPerProjectPerModel"}}))
+    assert llm.GeminiTurn("", [], [])._models == ["small"]
 
 
 def test_when_the_model_is_down_the_planner_takes_over(site, make_user):

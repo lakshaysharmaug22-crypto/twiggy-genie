@@ -76,6 +76,7 @@ class Hands:
         self.cart: dict = {"lines": [], "restaurant_id": None, "total": 0}
         self.cart_changed = False
         self.before: dict = self.cart  # the cart when the turn began
+        self.safe_point: dict = self.cart  # the cart that `undo` goes back to
         self.had: set[str] = set()  # dishes whose price the user has already seen
         self.user_edit = False  # the user changed something they had already seen, so the price is their call
         self.order_seen = False  # a tool returned an order this turn, so Genie may talk about one
@@ -183,12 +184,12 @@ class Hands:
     async def look_at_cart(self) -> None:
         """Start of a turn: the cart may have changed in another tab or through a group link."""
         await self.use("view_cart")
-        self.before = self.cart
+        self.before = self.safe_point = self.cart
         self.had = {line["dish_id"] for line in self.cart["lines"]}
 
     async def undo(self) -> None:
-        """Put the cart back as it was when the turn began."""
-        before = {line["dish_id"]: line["quantity"] for line in self.before["lines"]}
+        """Put the cart back as it was at the last safe point."""
+        before = {line["dish_id"]: line["quantity"] for line in self.safe_point["lines"]}
         for line in self.cart["lines"]:
             if line["dish_id"] not in before:
                 await self.use("add_to_cart", {"dish_id": line["dish_id"], "quantity": 0, "mode": "set"})
