@@ -13,6 +13,7 @@ from dataclasses import asdict
 
 from app.genie import phrases
 from app.genie.amounts import Party, is_number, joined, party, people, quantity, some_of_them
+from app.genie.choices import ASKS
 from app.genie.claims import without_questions
 from app.genie.desk import Desk
 from app.genie.edits import REMOVE, amounts, change_amounts, line_meant
@@ -44,7 +45,7 @@ _NO_RATHER = re.compile(  # "actually no, chicken"
 )
 _SHOW = re.compile(
     r"\b(?:show|dikhao|list|options|choices|ideas|menu|compare|closest|which (?:[a-z]+ ){0,2}(?:restaurants?|places?|dish(?:es)?)|"
-    r"what (?:else )?(?:do (?:they|you)|can i)|do (?:you|they) (?:have|sell|serve)|available|milega|milta hai)\b"
+    r"what (?:else )?(?:do (?:they|you)|can i)|do (?:you|they) (?:have|sell|serve)|available|milega|milta hai|(?:toh|aur|kya) kya hai)\b"
 )
 _ANOTHER = re.compile(
     r"\b(?:something|anything) (?:else|different)\b|\bkuch aur\b|\bnot (?:this|that)(?: one)?\b|"
@@ -52,11 +53,11 @@ _ANOTHER = re.compile(
     r"\bwhat else (?:can|could|should) (?:i|we)\b"
 )
 _WHY = re.compile(r"\bwhy\b|\bkyu?n\b")
-_EITHER = re.compile(r"\b(?:or|ya|difference|vs|versus)\b")
+_EITHER = re.compile(r"\b(?:or|ya|diff(?:erence)?|vs|versus)\b")
 # Something to eat is wanted, and no dish is named: then the best dish that fits is an answer.
 _ANYTHING = re.compile(
     r"\b(?:something|anything|some|kuch|food|khana|eat|hungry|bhook\w*|meal|lunch|dinner|breakfast|snack|surprise|"
-    r"choose|decide|pick|recommend|suggest|order|craving|delicious|tasty|feed|near(?:by| me)|closest|whatever|quick)\b"
+    r"choose|decide|pick|recommend|suggest|order|craving|delicious|tasty|feed|near(?:by| me)|closest|whatever|quick|try)\b"
 )
 # "Something milder": what the new dish must be, next to the one it replaces.
 _CHEAPER = "cheaper"
@@ -183,6 +184,8 @@ async def _do(desk: Desk, text: str) -> str:
         return await _add(desk, offered[0], many)
     if (_SHOW.search(text) or (asks_about_it(text) and food_words(text))) and not _wishes(text):
         return await _show_choices(desk, " ".join(food_words(text)))  # also for "is idli ok for me?"
+    if ASKS.search(text) and (cards := Scene(text, lines, offered).cards):  # "tell me about the first one"
+        return phrases.labels(cards)
     return await _order(desk, text, many)
 
 

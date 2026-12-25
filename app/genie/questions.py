@@ -41,13 +41,16 @@ class Scene:
         return bool(self.lines) and all(line_meant(food, self.lines) for food in self._dishes)
 
     @property
-    def card(self) -> dict | None:
-        """The one dish on screen that it is about: "does the first one have milk?", "is the vada spicy?"."""
+    def cards(self) -> list[dict]:
+        """The dishes on screen that it is about: "does the first one have milk?", "is the vada spicy?", or all of them:
+        "are these jain?"."""
         place, named = ordinal(self.text), self._dishes
         if place is not None:
-            return (self.offered[place:] or [None])[0]
-        cards = [card for card in self.offered if named and all(line_meant(food, [card]) for food in named)]
-        return cards[0] if len(cards) == 1 else None
+            return self.offered[place:][:1]
+        if not named:  # with a bill on screen, "is it spicy?" is about that
+            return self.offered if not self.lines and asks_about_it(self.text) else []
+        cards = [card for card in self.offered if all(line_meant(food, [card]) for food in named)]
+        return cards if len(cards) == 1 else []
 
     @property
     def _other_words(self) -> list[str]:
@@ -105,7 +108,7 @@ _TRACK = re.compile(
 )
 _WHERE = re.compile(  # about the order, when there is nothing else on screen
     r"\bwhere(?:'s| is) (?:it|my|the)\b|\b(?:late(?! (?:night|lunch|dinner|breakfast|snack|evening))|delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
-    r"\bhow (?:long|soon|much longer)\b|\bwhen (?:will|does|is) (?:it|my)\b|\bkab (?:tak )?\w+ga\b|\bkitn[ae] (?:time|der)\b"
+    r"\bhow (?:long|soon|much longer)\b|\bwhen (?:will|does|is) (?:it|my)\b|\bkab (?:tak )?\w+ga\b|\bkitn[aei] (?:time|der)\b"
 )
 _ORDER_ID = re.compile(r"\bTWG-[A-Z0-9]{8}\b", re.IGNORECASE)
 
@@ -371,14 +374,14 @@ _AND_THAT = re.compile(r"^\W*(?:and|aur|what about|how about)\b.*\?")
 
 @_when(
     lambda s: (
-        s.card and ASKS.search(s.text) and (s.allergens or _FACT.search(s.text) or _AND_THAT.search(s.text))
+        s.cards and ASKS.search(s.text) and (s.allergens or _FACT.search(s.text) or _AND_THAT.search(s.text))
     )
 )
-async def about_a_card(desk: Desk, scene: Scene) -> str:
+async def about_the_cards(desk: Desk, scene: Scene) -> str:
     """Said by code, because whether a dish has nuts in it is no question for a model."""
     if scene.allergens:
-        return phrases.contains([scene.card], scene.allergens, desk.memory.hinglish)
-    return phrases.labels([scene.card])
+        return phrases.contains(scene.cards, scene.allergens, desk.memory.hinglish)
+    return phrases.labels(scene.cards)
 
 
 @_when(lambda s: s.about_cart and ASKS.search(s.text) and _IN_IT.search(s.text) and s.allergens)

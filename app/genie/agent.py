@@ -395,6 +395,7 @@ async def work(state: Turn, runtime: Node) -> dict:
     choosing, desk.memory.waiting_for = desk.memory.on_screen, "nothing"
     if not state.get("tries"):
         desk.hands.safe_point = desk.hands.cart
+        desk.was_offered = desk.memory.offered, desk.memory.instead_of
     say = None
     # A meal for a group is arithmetic. And after one more try, the model had its chance.
     if state.get("tries", 0) <= 1 and not meal_for(desk, message):
@@ -415,8 +416,10 @@ async def _take_back(desk: Desk) -> None:
     """Plain rules start afresh, so half an answer from the model must not stay in the cart or on screen."""
     if desk.hands.cart["lines"] != desk.hands.safe_point["lines"]:
         await desk.hands.undo()
-    if desk.memory.offered and desk.model is not None:
+    if (desk.memory.offered, desk.memory.instead_of) != desk.was_offered:
         desk.offer([])
+        # "tell me more about the second" was not answered, and "I'll take the second" still means one of them
+        desk.memory.offered, desk.memory.instead_of = desk.was_offered
     desk.emit("replace", {"text": ""})
 
 

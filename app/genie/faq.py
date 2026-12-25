@@ -42,6 +42,7 @@ ADDRESS = Topic(
         rf"\bto (?:my|our) (?:office|work|hostel|hotel|college|friend|parents?|mom|dad)\b{_REST}",
         rf"\b(?:change|update|edit|switch)(?: my| the)?(?: delivery)? (?:address|location|city)\b{_ADDRESS}",
         rf"\bmy (?:new |current |delivery )?address is\b{_ADDRESS}",
+        r"\b(?:(?:can|do|will|could) you )?deliver (?:it )?(?:here|there)\b|\bi(?:'m| am) (?:at|in) (?:work|(?:the |my |a )?(?:office|hotel|hostel))\b",
         r"\b(?:mere |meri )?(?:office|hostel) (?:pe|par|mein|me) (?:bhej|deliver|mangwa)\w*(?: (?:do|dena|dijiye))?",
         r"\b(?:address|pata) (?:change|badal)\w*(?: (?:karo|kar ?do))?",
     ),
@@ -105,7 +106,7 @@ PORTION = Topic(
     _any(
         r"\bhow (?:big|large) (?:is|are) (?:it|they|(?:the |a |one )?[a-z]+)\b|\bportion sizes?\b|\bhow many pieces\b[^.!?]*",
         r"\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) enough for\b[^.!?]*",
-        r"\bkitn[ei] log(?:on)? ke liye\b[^.!?]*",
+        r"\bkitn[ei] log(?:on)? ke liye\b[^.!?]*|\bwhich\b[^.!?]*\bfilling\b[^.!?]*",
     ),
     "Restaurants don't tell me how big a portion is, so I count one plate for each person.",
     "Restaurant nahi batate ki plate kitni badi hai, isliye main har insaan ke liye ek plate ginta hoon.",

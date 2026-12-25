@@ -39,7 +39,7 @@ WITH_A_BILL = {
     "per_head": "how much is that per person?",
     "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
-    "facts": "what's in it | is it jain? | how spicy | is the dosa spicy? | isme kitna spice hai",
+    "facts": "what's in it | is it jain? | sounds nice, but is it spicy? | how spicy | is the dosa spicy? | isme kitna spice hai",
     "not_in_it": "ok without coffee then | skip the naan",
     "the_cart": "show cart | what's in my cart?",
     "why": "why this one | whats the rating of this place | why is it the best | is that the one you'd recommend?",
@@ -60,7 +60,7 @@ WITH_CARDS = {
     "accept 3": "ok rasmalai | rasmalai sounds good | option 3 | teesra wala do plate",
     "which_is_best": "which one is best? | which one do you recommend? | which would you pick?",
     "something_else": "none of these | neither | next | i've had that | show me more | others? | nah something else | i don't like any of them",
-    "about_a_card": "does the vada have nuts? | is the second one spicy? | and the third? | does the last one contain gluten?",
+    "about_the_cards": "does the vada have nuts? | is the second one spicy? | and the third? | does the last one contain gluten? | is it really jain | are these spicy?",
     "work": "whats rasmalai | is the first one from a good place? | vada and rasmalai | the first two | "
     "the sweet one | something under 100 | tell me about the first one | not hungry for vada | "
     "which biryani has the best rating? | why not",
@@ -72,7 +72,7 @@ WITH_NOTHING = {
     "something for a late dinner | cheapest thing on the menu | lunch for 5 colleagues, keep it under 1500 total",
     "nothing_there": "empty the cart | what's in my cart? | total?",
     "who_is_open": "anything open late night?",
-    "track": "where is my order? | it's late",
+    "track": "where is my order? | it's late | kitni der lagegi?",
 }
 
 

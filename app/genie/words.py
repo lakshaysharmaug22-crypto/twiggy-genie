@@ -20,7 +20,7 @@ HINGLISH_WORDS = set(
     hai hain mujhe mujhko chahiye kuch karo kardo kar dedo mein ke ka ki ko se nahi nahin haan bhai
     yaar khana accha acha achha bhook lagi mangwao mangao bina kam zyada teekha tikha andar aur wala
     wali abhi jaldi kya theek thik bhej bhejo dikhao batao hatao hata lao chahta chahti khaana
-    meetha aadha krdo ek teen paanch pe dena lena
+    meetha aadha krdo ek teen paanch pe dena lena de toh bhi yeh woh koi aaj kitna kitni kitne milega
     """.split()
 )
 
@@ -323,7 +323,7 @@ AROUND_YES = set(
     """
     please pls plz thanks thank you it the my this order place get send book take now go ahead for do sounds looks good theek thik sahi check checkout out
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
-    also anyway is let's to mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice awesome lovely
+    also anyway convinced is let's to mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice awesome lovely
     """.split()
 )
 _NO = re.compile(
@@ -368,7 +368,7 @@ def is_cancel(message: str) -> bool:
 
 
 _ASKS = re.compile(
-    r"^(?:(?:so|and|but|wait|ok|okay|aur)\W+)*(?:"
+    r"^(?:(?:so|and|but|wait|ok|okay|aur|hmm+|nice|great|(?:sounds|looks) \w+)\W+)*(?:"
     r"(?:is|are|does|will|can|has) (?:it|this|that|they|these|those|the|my)\b|"
     r"(?:(?:is|are) (?:[a-z']+ ){1,4}?|how )(?:spicy|mild|hot|sweet|veg|vegetarian|vegan|jain|safe|ok|okay|good|big|enough|fresh|oily)\b|"
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"

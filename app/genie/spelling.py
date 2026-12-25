@@ -48,7 +48,7 @@ _SAME_AS = (
     (re.compile(r"\b(?:from (?:the )?south|south (?:style|food))\b", re.I), "south indian"),
     (re.compile(r"\b(idl[iy]) ([vw]ada)\b", re.I), r"\1 and \2"),  # two dishes that are named in one breath
     (re.compile(r"\b(daa?l|chole) (rice|chawal)\b", re.I), r"\1 and rice"),
-    (re.compile(r"\b(?:not|nothing)(?: (?:too|so|very|that))? heavy\b", re.I), "light"),
+    (re.compile(r"\b(?:not|nothing)(?: (?:too|so|very|that))? heavy\b|\bhalka[- ]phulka\b", re.I), "light"),
 )
 
 

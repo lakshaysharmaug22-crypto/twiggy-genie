@@ -138,7 +138,7 @@ def test_it_says_what_twiggy_cannot_do(talk):
         ("does it have peanuts?", "lists no peanut in it"),
         ("is it safe for someone allergic to cashew?", "lists no tree nut in it"),
         ("why this one?", "rated 4.8 of 5 and fits your rules: vegetarian, no peanut"),
-        ("total kitna hua?", "The total is ₹272"),
+        ("total kitna hua?", "Total ₹272"),
         ("how long will it take?", "about 20 minutes"),
         ("is it healthy?", "spice 2 of 5"),
     ],
@@ -394,6 +394,17 @@ def test_questions_about_a_dish_on_screen_are_answered_from_its_labels(talk):
     assert ("lists no dairy" in first.text) is not milk
     assert second.text.startswith(shown.options[1]["name"])
     assert taken.cart["lines"][0]["dish_id"] == shown.options[1]["dish_id"], "they were still on screen"
+
+
+def test_a_question_about_all_dishes_on_screen(talk):
+    shown, are_they = talk(VEG, "show me some options", "are these jain?")
+    assert all(f"{dish['name']}: " in are_they.text for dish in shown.options)
+
+
+def test_one_more_of_a_dish_in_hinglish(talk):
+    anything = {"diet": "nonveg", "allergens": [], "city": "Mumbai", "budget": 700}
+    *_, added = talk(anything, "2 chicken biryani, 1 veg biryani", "ek veg aur")
+    assert sorted(line["quantity"] for line in added.cart["lines"]) == [2, 2]
 
 
 def test_place_the_order_with_more_words_gets_the_bill_once_more(talk):
@@ -1033,6 +1044,17 @@ def test_a_model_that_fails_halfway_leaves_nothing_behind(site, make_user, run):
     assert (catalog.base_name(line.name), line.quantity) == ("Masala Dosa", 1)
     assert memory.waiting_for == "yes"
     assert reply.count("Masala Dosa") == 1
+
+
+def test_the_dishes_on_screen_stay_when_the_model_fails(site, make_user):
+    """They were taken away, and "I'll take the second" got the answer "I didn't get that"."""
+    user, memory = make_user("veg"), Memory()
+    turn(site, user, "show me some options", NoModel("quota"), memory=memory)
+    shown = memory.on_screen
+    others = call("show_options", dish_ids=["D0008"])  # it offers something else, and then breaks off
+    reply, *_ = turn(site, user, "tell me about the second", others, NoModel("quota"), memory=memory)
+    assert reply.startswith(shown[1]["name"])
+    assert memory.on_screen == shown
 
 
 def test_a_choice_offered_instead_of_a_dish_replaces_it(site, make_user, run):

@@ -125,7 +125,7 @@ def quantity(message: str) -> int | None:
 
 
 _MORE = re.compile(
-    rf"\b{COUNT} (?:[a-z]+ )?more\b|^(?:and|aur|plus) {COUNT} for (?:my|her|him)\b|"
+    rf"\b{COUNT} (?:[a-z]+ )?(?:more\b|aur\W*$)|^(?:and|aur|plus) {COUNT} for (?:my|her|him)\b|"
     r"\banother(?: one| plate|(?= for\b)|\W*$)|\bek aur\b"
 )
 _SOME_OF_THEM = re.compile(rf"\b{COUNT} of (?:them|these|those|it)\b")

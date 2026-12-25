@@ -66,7 +66,7 @@ def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     return (
         takes_it(text)
         or any_will_do(text)
-        or bool(len(lines) == 1 and which_option(text) == 0 and not quantity(text))  # "the first one"
+        or bool(len(lines) == 1 and which_option(text) in (0, -1) and not quantity(text))  # "the first one"
         or bool(names_it and not asks_for_more and not says_more(text, lines))
     )
 
