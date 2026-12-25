@@ -128,14 +128,16 @@ def _talked_about(desk: Desk, text: str) -> list[dict]:
     if places := {dish["restaurant_name"] for dish in dishes if dish["restaurant_name"] in text}:
         dishes = [dish for dish in dishes if dish["restaurant_name"] in places]
     found: dict[tuple, tuple[int, dict]] = {}
+    text = text.lower()
+    # The longest names first, so that a Mysore Masala Dosa is not taken for a Masala Dosa too.
     for name in sorted({base_name(dish["name"]) for dish in dishes}, key=len, reverse=True):
-        if (
-            at := text.find(name)
-        ) >= 0:  # the longest first, so that a Mysore Masala Dosa is not a Masala Dosa too
-            text = text.replace(name, "*" * len(name))
-            for dish in (d for d in dishes if base_name(d["name"]) == name):
-                # "The two best biryanis" have the same name, so there every restaurant counts
-                found.setdefault((name, dish["restaurant_name"] if len(places) > 1 else ""), (at, dish))
+        at = text.find(name.lower())
+        if at < 0:
+            continue
+        text = text.replace(name.lower(), "*" * len(name))
+        for dish in (d for d in dishes if base_name(d["name"]) == name):
+            # "The two best biryanis" have the same name, so there every restaurant counts
+            found.setdefault((name, dish["restaurant_name"] if len(places) > 1 else ""), (at, dish))
     if places and not found:
         found = {place: (0, next(d for d in dishes if d["restaurant_name"] == place)) for place in places}
     return [dish for _, dish in sorted(found.values(), key=lambda pair: pair[0])]
