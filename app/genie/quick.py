@@ -61,7 +61,7 @@ _KNOWN = set(
         add more less fewer kam another plate portion serving then but instead actually oh wait sorry no not quantity x double
         everything all cart clear empty start over again afresh sab one too much many enough ll d ve re m s gimme lemme with wahi
         nahi nahin hi aur chhodo chodo rehne keep
-        arrive arriving deliver delivery fast quick soon time cancel
+        arrive arriving deliver delivery fast quick soon time cancel lot bit
         """
     )
 ) | {
@@ -159,7 +159,7 @@ _THE_ONE = re.compile(
     r"\b(?:the|that)\b.*\bone\b|\b(?:the|that) \w+est\b|\b(?:wala|wali)\b|^\W*\w+est(?: one)?\W*$"
 )
 _TAKE_IT = re.compile(  # "ok add it" with dishes on screen. With a bill on screen it is not a yes.
-    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool|nice|lovely|perfect|sounds good)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order|go (?:with|for))?"
+    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool|nice|lovely|perfect|sounds good)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order|do|go (?:with|for))?"
     r"(?: me)? ?(?:it|that|this|one)(?: one)?(?: for (?:him|her|them|me|us))?"
     r"\W*(?:then|please)?\W*$|^(?!.*(?:n't|not)\b).*\bkeep (?:it|that|this)\W*$"
 )
@@ -201,8 +201,10 @@ def choice(message: str, offered: list[dict]) -> int | None:
     text = message.lower().replace("’", "'").strip()
     if not offered:
         return None
-    if takes_it(text) or leaves_it_to_you(text) or (len(offered) == 1 and THE_OTHER.search(text)):
+    if takes_it(text) or leaves_it_to_you(text):
         return 0
+    if len(offered) == 1 and (THE_OTHER.search(text) or (quantity(text) and not _says_more(text, offered))):
+        return 0  # "get 3", of the one dish on screen
     if _ASKS.search(text) and not _ASKS_FOR.search(text):
         return None
     option = which_option(message)
@@ -478,7 +480,8 @@ async def something_else(desk: Desk, scene: Scene) -> str:
 _BILL = re.compile(  # the total and the time are on it
     r"\btotal\b|^(?:the |my )?bill\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
     r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how much\W*$|\bhow long\b|"
-    r"\bwhen (?:will|does) (?:it|this|they|(?:the |my )?food) (?:reach|come|arrive|get here|be here)\b"
+    r"\b(?:when )?(?:will|does) (?:it|this|they|(?:the |my )?food) (?:reach|come|arrive|get here|be here)\b|"
+    r"\b(?:fastest|quickest) you\b"
 )
 _PER_HEAD = re.compile(
     r"\bper (?:head|person|kid|child|plate|guest|friend)\b|\bsplit\b|\b(?:pay|owe|cost|much)\b.*\beach\b|\bek (?:ka|bande ka) kitna\b"

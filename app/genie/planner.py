@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 
 from app.genie import phrases
-from app.genie.amounts import Party, is_number, joined, party, quantity
+from app.genie.amounts import Party, is_number, joined, party, people, quantity
 from app.genie.desk import Desk
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.quick import REMOVE, Scene, amounts, change_amounts, line_meant, something_else
@@ -126,9 +126,9 @@ def group(message: str) -> Party | None:
     when it says more about the food than that, because then somebody has to choose."""
     if everybody := party(message):
         return everybody
-    people = quantity(message) or 0
+    many = people(message) or 0
     says_more = food_words(message) or not is_vague(without_rules(message))
-    return Party(people, {}) if people > 2 and not says_more else None
+    return Party(many, {}) if many > 2 and not says_more else None
 
 
 # ------------------------------------------------------------ one message

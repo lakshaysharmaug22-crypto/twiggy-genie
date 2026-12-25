@@ -343,6 +343,13 @@ def test_a_meal_is_planned_again_when_the_group_changes(talk):
         assert sum(line["quantity"] for line in reply.cart["lines"]) == people
 
 
+def test_one_of_two_plates_can_be_vegetarian(talk):
+    delhi = {"diet": "nonveg", "allergens": [], "city": "Delhi", "budget": 3000}
+    *_, mixed = talk(delhi, "2 plates of prawn curry", "can one of them be veg?")
+    assert sum(line["quantity"] for line in mixed.cart["lines"]) == 2
+    assert {line["veg_type"] for line in mixed.cart["lines"]} == {"veg", "nonveg"}
+
+
 def test_one_clarifying_question_then_it_acts(talk):
     vague, still_vague = talk(VEG, "something nice", "anything")
     assert vague.text.endswith("?")
@@ -839,7 +846,9 @@ def test_a_model_going_back_and_forth_is_stopped(site, make_user, run):
     def amount(n):
         return call("add_to_cart", dish_id="D0005", quantity=n, mode="set")
 
-    _, script, _ = turn(site, user, "idli sambar", amount(2), amount(1), amount(2), Step("Done.", []))
+    _, script, _ = turn(
+        site, user, "idli sambar for the family", amount(2), amount(1), amount(2), Step("Done.", [])
+    )
     assert script.results[2]["error"] == "ALREADY_DONE"
     assert run(carts.view, user).lines[0].quantity == 1
 
@@ -953,6 +962,25 @@ def test_a_new_dish_takes_the_old_ones_place_unless_both_are_wanted(site, make_u
     menu = call("get_menu", restaurant_id="R001")
     turn(site, user, message, menu, call("add_to_cart", dish_id="D0003", reply="Here you go."))
     assert [line.dish_id for line in run(carts.view, user).lines] == dishes
+
+
+def test_two_dishes_in_one_message_both_stay(site, make_user, run):
+    """ "Pav bhaji and a dabeli": the second one once took the place of the first."""
+    user = make_user()
+    both = Step(
+        "", [*call("add_to_cart", dish_id="D0001").calls, *call("add_to_cart", dish_id="D0003").calls]
+    )
+    turn(site, user, "schezwan fried rice and veg manchurian", both, Step("Both are on the way to you.", []))
+    assert [line.dish_id for line in run(carts.view, user).lines] == ["D0001", "D0003"]
+
+
+def test_nobody_gets_two_plates_without_asking(site, make_user, run):
+    """ "A post workout meal" once became two chicken bowls."""
+    user = make_user()
+    two, one = (call("add_to_cart", dish_id="D0001", quantity=n, reply="Enjoy!") for n in (2, 1))
+    _, script, _ = turn(site, user, "a post workout meal", two, one)
+    assert script.results[0]["error"] == "ONE_PLATE"
+    assert [line.quantity for line in run(carts.view, user).lines] == [1]
 
 
 def test_a_dish_on_the_bill_is_not_added_a_second_time(site, make_user, run):

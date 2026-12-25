@@ -5,6 +5,7 @@ calls that small models get wrong.
 """
 
 import json
+import re
 
 from app.genie import phrases
 from app.genie.amounts import more, quantity, without_people
@@ -23,7 +24,7 @@ from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
 from app.genie.quick import understood
 from app.genie.tools import different_dishes
 from app.genie.words import Heard, adds, cuisine_named
-from app.rules.food import read_allergens
+from app.rules.food import KNOWN_ALLERGENS, read_allergens
 from app.services.catalog import base_name
 
 MAX_STEPS = 6  # model calls in one turn
@@ -184,7 +185,9 @@ async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
             call.arguments.setdefault("replace_dish_id", leaves)
     outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
     # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
-    desk.memory.add(Heard(avoid=read_allergens(call.arguments.get("avoid_allergens") or [])))
+    # "No rice", which it passes on as one, does not.
+    noticed = read_allergens(call.arguments.get("avoid_allergens") or [])
+    desk.memory.add(Heard(avoid=[food for food in noticed if food in KNOWN_ALLERGENS]))
     result = for_model(outcome.data)
     if call.name == "add_to_cart" and outcome.ok:
         desk.edits += 1
@@ -215,12 +218,17 @@ def _show(desk: Desk, dish_ids: list[str], instead_of: str | None, message: str)
 
 def _makes_room(desk: Desk, message: str) -> str | None:
     """The dish whose place a new one takes: "something crunchy" with a dosa in the cart. None when they want both."""
-    lines, foods = desk.hands.cart["lines"], food_words(message)
+    was_there = {
+        line["dish_id"] for line in desk.hands.before["lines"]
+    }  # "a dosa and an idli" are two new ones
+    lines = [line for line in desk.hands.cart["lines"] if line["dish_id"] in was_there]
     if not lines or adds(message) or without_people(message) != message:
         return None
-    if same := next(filter(None, map(desk.on_bill, foods)), None):  # "mutton under 300"
-        return same["dish_id"]
-    return None if foods and desk.asked_for(lines[-1]["name"]) else lines[-1]["dish_id"]
+    foods = food_words(message)
+    same = next((line for food in foods if (line := desk.on_bill(food)) in lines), None)  # "mutton under 300"
+    if same is None and foods and desk.asked_for(lines[-1]["name"]):
+        return None
+    return (same or lines[-1])["dish_id"]
 
 
 # ------------------------------------------------------------ calls that go no further, with the reason
@@ -237,7 +245,7 @@ async def _stopped(desk: Desk, call: ToolCall, message: str) -> dict | None:
             return _no("SAME_SEARCH", "You just searched for exactly this. Drop a filter.")
         desk.searched.add(words)
     if call.name == "add_to_cart":
-        checks = (_only_close, _other_cuisine, _wish_missed, _cart_would_go, _done_already)
+        checks = (_only_close, _other_cuisine, _wish_missed, _cart_would_go, _too_many, _done_already)
         return next(filter(None, (check(desk, call.arguments, message) for check in checks)), None)
     return None
 
@@ -290,6 +298,21 @@ def _cart_would_go(desk: Desk, change: dict, message: str) -> dict | None:
         f"Look for it on the menu of {place}. If it is not there, call show_options with this dish and ask "
         "whether to start a new cart with it.",
     )
+
+
+_NOT_ALONE = re.compile(
+    r"\b(?:we|us|our|family|team|friends|guests|everyone|everybody|party|group|kids|all|both|share|sharing)\b"
+)
+
+
+def _too_many(desk: Desk, change: dict, message: str) -> dict | None:
+    """Asked for "a post workout meal", the model once ordered two bowls."""
+    alone = (
+        not desk.memory.many and not _NOT_ALONE.search(message.lower()) and without_people(message) == message
+    )
+    if change.get("quantity", 1) < 2 or not alone or more(message):
+        return None
+    return _no("ONE_PLATE", "Not added: nobody asked for more than one plate. Use quantity 1.")
 
 
 def _done_already(desk: Desk, change: dict, message: str) -> dict | None:

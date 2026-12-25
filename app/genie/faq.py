@@ -166,10 +166,13 @@ ME = Topic(
 HOW = Topic(
     _any(
         r"\bhow (?:do|did|can|will) you (?:know|check|decide|make sure)\b[^.!?]*|\b(?:can|do|should|could) i trust\b[^.!?]*",
+        r"\b(?:is|are) (?:this app|the app|this site|twiggy|you|genie) (?:really )?safe\b[^.!?]*",
         r"\bwhat do you know about me\b",
     ),
-    "Your profile has your diet, allergies and budget, and restaurants label seven allergens. Code checks every dish against them.",
-    "Aapki profile mein diet, allergy aur budget hai, aur restaurant saat allergens ka label lagate hain. Har dish code check karta hai.",
+    "Your profile has your diet, allergies and budget, and restaurants label seven allergens. Code checks every dish against "
+    "them. If an allergy is serious, please ask the restaurant too.",
+    "Aapki profile mein diet, allergy aur budget hai, aur restaurant saat allergens ka label lagate hain. Har dish code check "
+    "karta hai. Allergy serious hai toh restaurant se bhi pooch lijiye.",
 )
 RULES = Topic(
     _any(

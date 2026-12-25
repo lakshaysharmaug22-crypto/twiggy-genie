@@ -98,6 +98,14 @@ _DO_IS_TWO = re.compile(
 )
 
 
+def people(message: str) -> int | None:
+    """How many eat together: "dinner for 4", "me and 2 friends". Not "3 plates"."""
+    text = message.lower().replace("’", "'")
+    if everybody := _ALL_OF_US.search(text):
+        return _number(next(filter(None, everybody.groups())))
+    return _company(text)
+
+
 def quantity(message: str) -> int | None:
     """How many plates: "10 paneer biryanis", "for two", "make it 3", "me and 2 friends". None when it is not said."""
     text = message.lower().replace("’", "'").strip()
@@ -105,8 +113,8 @@ def quantity(message: str) -> int | None:
         text = words.sub(number, text)
     if len(shares := _SHARE.findall(text)) > 1:  # "one for me and one for my wife"
         return sum(map(_number, shares))
-    if everybody := _ALL_OF_US.search(text):
-        return _number(next(filter(None, everybody.groups())))
+    if _ALL_OF_US.search(text):
+        return people(text)
     about_food = _SOMEBODY.sub(" , ", text)  # "and two kids" is not an amount of kids
     for pattern in _HOW_MANY:
         if match := pattern.search(about_food):
@@ -158,7 +166,7 @@ class Party:
 _KIND = r"(vegetarian|veg|jain|eggetarian)s?\b"  # a vegan needs more than a diet, so that counts for all
 _SOME_EAT = re.compile(
     rf"\b{COUNT}(?: (?:of|us|them|my|the|friends?|guests?|people|log|colleagues?))*"
-    rf"(?: (?:is|are|eats?)(?: (?:a|pure|only|strictly))* {_KIND}|(?<=\d) {_KIND}(?= ?(?:$|[,.;!?&]|and\b|aur\b|\d)))"
+    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}|(?<=\d) {_KIND}(?= ?(?:$|[,.;!?&]|and\b|aur\b|\d)))"
 )
 
 

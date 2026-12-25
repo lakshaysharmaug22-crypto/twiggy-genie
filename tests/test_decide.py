@@ -29,9 +29,9 @@ WITH_A_BILL = {
     # Changes of an amount, done at once
     "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | add another for my sister | one for me and one for my wife | remove dosa | start over | "
     "make the dosa 2 | 2 masala dosas | ek aur | nahi ek hi | ok get two | 3 is too much, 2 | skip the dosa | "
-    "cancel the dosa | one for me one for mom",
+    "cancel the dosa | one for me one for mom | hmm that's a lot, one less",
     # Questions that code can answer
-    "the_bill": "how long will it take | when will it reach | how much is it",
+    "the_bill": "how long will it take | when will it reach | how much is it | will it reach before that? | is that the fastest you can do?",
     "contains": "isme nuts to nahi hai? | is there any dairy in this? | are you sure it has no peanuts? | without egg right?",
     "how_far": "how far is the restaurant?",
     "per_head": "how much is that per person?",
@@ -44,7 +44,7 @@ WITH_A_BILL = {
     "something_else": "i don't want dosa | not dosa, something else | any other options? | what else do they have",
     "elsewhere": "other restaurants? | same thing from another restaurant",
     # The bill stays, with a fixed answer above it
-    "again": "fine, I'll take the dosa | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | "
+    "again": "fine, I'll take the dosa | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | ok let's do one | "
     "how big is it? | is this enough for two people?",
     # Somebody has to choose, or to understand more
     "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | still too much | nope, too spicy | "
