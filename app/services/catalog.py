@@ -56,7 +56,7 @@ _ROWS = """select d.id as dish_id, d.name, d.price, d.veg_type, d.jain_friendly,
                   r.open_hours, r.is_open, r.lat, r.lng
            from dishes d join restaurants r on r.id = d.restaurant_id"""
 
-_AND = re.compile(r",|&|\+|\band\b|\baur\b|\bwith\b")
+_AND = re.compile(r"(,|&|\+|\band\b|\baur\b|\bwith\b)")
 CACHE_SECONDS = 30
 _cache: dict[str, tuple[float, list[dict]]] = {}
 
@@ -285,9 +285,15 @@ def search(
 
 
 def _dishes_in(text: str, rows: list[dict]) -> list[str]:
-    """'dal makhani and jeera rice', with or without the "and" -> the two dishes."""
-    not_a_dish = FILLER | SPICY_WORDS | {"veg", "vegetarian", "vegan", "jain"}
-    parts = [part.strip() for part in _AND.split(text) if set(split_words(part)) - not_a_dish]
+    """'dal makhani and jeera rice', with or without the "and" -> the two dishes.
+
+    'chicken biryani and veg' is also two: any vegetarian dish will do for the second. 'masala dosa, veg' is one.
+    """
+    pieces, parts = _AND.split(text), []
+    for joined_by, part in zip([",", *pieces[1::2]], pieces[::2], strict=True):
+        words = set(split_words(part)) - FILLER - SPICY_WORDS
+        if words - {"veg", "vegetarian", "jain"} or (words and joined_by != ","):
+            parts.append(part.strip())
     if len(parts) > 1:
         return parts
     said = split_words(text)
@@ -484,7 +490,7 @@ def _order(user: User, want: Want, sort_by: SortBy) -> Callable[[dict], tuple]:
 
     def order(row: dict) -> tuple:
         name = set(split_words(base_name(row["name"])))
-        return (name != words, -len(words & name), *chosen(row))
+        return (name not in (words, words - {"veg"}), -len(words & name), *chosen(row))
 
     return order
 

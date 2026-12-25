@@ -78,6 +78,21 @@ def test_two_dishes_come_from_one_restaurant(run, make_user, query):
         assert [d.name.split(" (")[0] for d in r.dishes] == ["Dal Makhani", "Jeera Rice"]
 
 
+def test_a_meat_dish_and_any_vegetarian_one(run, make_user):
+    found = run(catalog.search, make_user(city="Hyderabad"), query="chicken biryani and vegetarian")
+    assert found.exact_match
+    for r in found.restaurants:
+        biryani, other = r.dishes
+        assert "Chicken Biryani" in biryani.name
+        assert other.veg_type == "veg"
+
+
+def test_a_diet_after_a_comma_is_a_filter(run, make_user):
+    found = run(catalog.search, make_user(city="Bengaluru"), query="masala dosa, veg")
+    assert all("Masala Dosa" in d.name for d in every_dish(found))
+    assert found.restaurants[0].dishes[0].name.startswith("Masala Dosa")
+
+
 def test_the_part_that_nobody_sells_is_named(run, make_user):
     found = run(catalog.search, make_user("veg", city="Bengaluru"), query="masala dosa and coffee")
     assert {d.name.split(" (")[0] for d in every_dish(found)} == {"Masala Dosa"}
