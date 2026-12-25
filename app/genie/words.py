@@ -445,7 +445,9 @@ _ORDINALS = {
     "first": 0, "1st": 0, "pehla": 0, "pehli": 0, "pehle": 0, "second": 1, "2nd": 1, "doosra": 1, "doosri": 1,
     "dusra": 1, "dusri": 1, "third": 2, "3rd": 2, "teesra": 2, "teesri": 2, "last": -1, "aakhri": -1,
 }  # fmt: skip
-_AROUND_CHOICE = set("the one ones option number wala wali dish plate plates portion portions x".split())
+_AROUND_CHOICE = set(
+    "the one ones option number wala wali dish plate plates portion portions x ll with".split()
+)
 _BY_NUMBER = re.compile(r"\W*(?:(?:option|number|no) ?)?([1-3])\W*")  # "2", under three dishes to choose from
 
 
@@ -457,7 +459,8 @@ def which_option(message: str) -> int | None:
     picks = {_ORDINALS[w] for w in words if w in _ORDINALS}
     rest = [w for w in words if w not in _ORDINALS and w not in _AROUND_CHOICE and w not in NUMBER_WORDS]
     several = re.search(r"\b(?:first|last) (?:[2-9]|two|three)\b", message.lower())
-    if len(picks) != 1 or several or not all(w.isdigit() or w in YES | FILLER | SMALL_TALK for w in rest):
+    around = YES | AROUND_YES | FILLER | SMALL_TALK
+    if len(picks) != 1 or several or not all(word.isdigit() or word in around for word in rest):
         return None
     return picks.pop()
 

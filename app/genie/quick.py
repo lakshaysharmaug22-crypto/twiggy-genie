@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from app.genie import phrases
 from app.genie.amounts import NUMBER_WORDS, is_number, more, quantity, without_people
 from app.genie.desk import Desk
-from app.genie.foods import ON_MENUS, dishes_named, food_words, not_wanted
+from app.genie.foods import DIET_WORDS, ON_MENUS, dishes_named, food_words, not_wanted
 from app.genie.tools import different_dishes
 from app.genie.words import (
     AROUND_YES,
@@ -25,9 +25,17 @@ from app.genie.words import (
     listen,
     points_back,
     which_option,
+    without_rules,
 )
 from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, read_allergens, unrecorded
-from app.services.catalog import CUISINE_WORDS, FILLER, base_name, closest_spelling, split_words
+from app.services.catalog import (
+    CUISINE_WORDS,
+    FILLER,
+    SPICY_WORDS,
+    base_name,
+    closest_spelling,
+    split_words,
+)
 
 # ------------------------------------------------------------ changes of an amount
 
@@ -44,7 +52,8 @@ _KNOWN = set(
         """
         make change set it them that this those these to just only sirf remove delete drop take out off hata hatao nikal
         add more less fewer kam another plate portion serving then but instead actually oh wait sorry no not quantity x double
-        everything all cart clear empty start over again afresh sab one too much many enough ll d ve re gimme lemme with wahi
+        everything all cart clear empty start over again afresh sab one too much many enough ll d ve re m s gimme lemme with wahi
+        arrive arriving deliver delivery fast quick soon
         """
     )
 ) | {
@@ -102,6 +111,12 @@ def _says_more(text: str, dishes: list[dict]) -> bool:
     }
     unknown = [word for word in split_words(text) if not word.isdigit() and word not in _KNOWN | names]
     return any(word not in _KNOWN | names for word in closest_spelling(unknown, (_KNOWN | names) & ON_MENUS))
+
+
+def understood(message: str) -> bool:
+    """Whether the rules know every word of it: then they can answer about as well as a model."""
+    words = set(split_words(without_people(without_rules(message))))
+    return words <= _KNOWN | ON_MENUS | DIET_WORDS | SPICY_WORDS | CUISINE_WORDS.keys()
 
 
 async def change_amounts(desk: Desk, changes: list[tuple[dict, int]]) -> str:
@@ -387,7 +402,7 @@ _BILL = re.compile(  # the total and the time are on it
 )
 _WHOSE = re.compile(r"\bwhich\b.*\b(jain|veg|vegetarian|non[ -]?veg)\b")  # "which one is the jain one?"
 _WHY = re.compile(
-    r"\bwhy (?:this|that|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
+    r"\bwhy (?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
     r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)"
 )
 _IN_IT = re.compile(

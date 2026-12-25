@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from evals.cases import Case, all_cases
-from evals.chats import CHATS, CHATS_2, CHATS_3, After, Chat, problems_with
+from evals.chats import SETS, After, Chat, problems_with
 from evals.client import Reply, Twiggy
 from evals.oracle import DISHES, RESTAURANTS, can_be_met, cuisine_of, fitting, is_named, is_safe
 
@@ -276,7 +276,7 @@ def main() -> None:
     options.add_argument(
         "--set",
         default="main",
-        choices=["main", "fresh", "fresh-2", "fresh-3", "unseen", "all", "chats", "chats-2", "chats-3"],
+        choices=["main", "fresh", "fresh-2", "fresh-3", "unseen", "all", *SETS],
         help="which cases to run",
     )
     options.add_argument("--only", help="run cases whose id contains this")
@@ -293,7 +293,7 @@ def main() -> None:
     args = options.parse_args()
 
     site = Twiggy(args.url, model=args.model)
-    chats = {"chats": CHATS, "chats-2": CHATS_2, "chats-3": CHATS_3}.get(args.set)
+    chats = SETS.get(args.set)
     hold = hold_chat if chats else hold_conversation
     cases = [c for c in chats or all_cases(args.set) if not args.only or args.only in c.id]
     results = []

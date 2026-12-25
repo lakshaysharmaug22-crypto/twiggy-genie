@@ -127,6 +127,7 @@ async def hear(state: Turn, runtime: Node) -> dict:
         memory.hinglish and len(state["message"].split()) <= 3
     )
     desk.hands.names |= {dish["dish_id"]: dish["name"] for dish in memory.offered}
+    desk.hands.seen |= {dish["dish_id"]: dish for dish in memory.offered}
     desk.hands.names |= {dish.dish_id: dish.name for dish in desk.past.last_order}
     desk.emit("heard", {k: v for k, v in memory.heard.items() if v})
     await desk.hands.look_at_cart()
@@ -135,7 +136,7 @@ async def hear(state: Turn, runtime: Node) -> dict:
         if not memory.asked and only_names_rules(message):
             turn = {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
         elif not state.get("pick") and quick.choice(message, memory.on_screen) is None:
-            turn = await _change_amounts(desk, message)
+            turn = await _take_first(desk, message) or await _change_amounts(desk, message)
     if topics and is_yes(turn["message"]):  # "yes, get it sent to my office" is no yes to the bill as it is
         turn["message"] = ""
     if topics:
@@ -143,6 +144,18 @@ async def hear(state: Turn, runtime: Node) -> dict:
         turn["note"] = " ".join(filter(None, [said, turn.get("note")]))
         turn["aside"] = " ".join(filter(None, [f"I have told them: {said}", turn.get("aside")]))
     return turn
+
+
+async def _take_first(desk: Desk, message: str) -> dict | None:
+    """ "The first one, and tell me why": the choice is made at once, the rest goes on."""
+    first, rest = quick.first_part(message)
+    place = quick.choice(first, desk.memory.on_screen)
+    if place is None or not rest:
+        return None
+    note = await _put_in_cart(desk, desk.memory.offered[place]["dish_id"])
+    if quick.amounts(rest, desk.hands.cart["lines"]):  # "and make it two" has been heard already
+        rest = ""
+    return {"message": rest, "note": note}
 
 
 async def _change_amounts(desk: Desk, message: str) -> dict:
@@ -231,10 +244,13 @@ async def drop(state: Turn, runtime: Node) -> dict:
 async def accept(state: Turn, runtime: Node) -> dict:
     """The dish that was tapped or named ("the second one") goes in the cart, and yes means the first one.
     The order itself still needs its own yes."""
-    desk, memory = runtime.context, runtime.context.memory
-    dish_id = (
-        state.get("pick") or memory.offered[quick.choice(state["message"], memory.offered) or 0]["dish_id"]
-    )
+    memory = runtime.context.memory
+    place = quick.choice(state["message"], memory.offered) or 0
+    return {"say": await _put_in_cart(runtime.context, state.get("pick") or memory.offered[place]["dish_id"])}
+
+
+async def _put_in_cart(desk: Desk, dish_id: str) -> str:
+    memory = desk.memory
     desk.hands.had.add(dish_id)  # its price was on the card
     choice = {"dish_id": dish_id, "quantity": memory.many or 1, "mode": "set", "start_new_cart": True}
     place = next((d["restaurant_id"] for d in memory.offered if d["dish_id"] == dish_id), None)
@@ -246,10 +262,10 @@ async def accept(state: Turn, runtime: Node) -> dict:
             if place == desk.hands.cart_restaurant:  # another restaurant means a new cart anyway
                 choice["replace_dish_id"] = line["dish_id"]
     outcome = await desk.hands.use("add_to_cart", choice, desk.heard)
-    memory.offered, memory.instead_of = [], None
+    memory.offered, memory.instead_of, memory.waiting_for = [], None, "nothing"
     if outcome.ok:
-        return {"say": phrases.cart_now(outcome.data, memory.hinglish)}
-    return {"say": phrases.for_people(outcome.data["message"])}
+        return phrases.cart_now(outcome.data, memory.hinglish)
+    return phrases.for_people(outcome.data["message"])
 
 
 async def tell(state: Turn, runtime: Node) -> dict:
@@ -292,6 +308,11 @@ async def welcome(state: Turn, runtime: Node) -> dict:
 
 async def clarify(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
+    if (
+        memory.on_screen and not state["message"]
+    ):  # "the healthier one" has its answer, and the choice is still open
+        desk.offer(memory.offered, memory.instead_of)
+        return {"question": phrases.choices(len(memory.offered), memory.hinglish)}
     memory.asked, memory.waiting_for = True, "answer"
     if past_order(state["message"]):
         dishes = [idea.as_option() for idea in desk.ideas]

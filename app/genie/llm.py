@@ -17,8 +17,9 @@ from app.config import get_settings
 
 log = logging.getLogger(__name__)
 CALL_SECONDS = 10  # for a whole answer
-PATIENCE = 3.5  # seconds until its first word; after that the next model is asked as well
+PATIENCE = 2.5  # seconds until its first word; after that the next model is asked as well
 FIRST_WORD = 7  # seconds until anyone's first word; after that the rules answer, because nobody waits for ten
+SIMPLE_FIRST_WORD = 4.5  # when the rules understand every word of the message, they need not wait that long
 
 # Models that just failed, and until when they are skipped. Without this, every message would first wait for a
 # model whose daily quota is used up. It is per server instance, which is good enough.
@@ -110,6 +111,7 @@ class GeminiTurn:
         settings = get_settings()
         if not settings.gemini_api_key:
             raise NoModel("no GEMINI_API_KEY")
+        self.first_word = FIRST_WORD
         self._relay = only == "relay"
         self._signed_by: str | None = None  # whose signatures are in the conversation
         chain = [m for m in settings.model_chain if only in (None, "relay", m)]
@@ -154,7 +156,7 @@ class GeminiTurn:
         """
         asked: dict[asyncio.Task, str] = {}
         speaker: asyncio.Future[asyncio.Task] = asyncio.get_running_loop().create_future()
-        give_up_at = time.monotonic() + FIRST_WORD
+        give_up_at = time.monotonic() + self.first_word
         try:
             for model in self._models if len(self._models) > 1 else self._models * 2:
                 left = give_up_at - time.monotonic()
@@ -172,7 +174,7 @@ class GeminiTurn:
                 except Exception as error:  # it broke off in the middle
                     self._gave_up(model, error)
             for model in dict.fromkeys(asked.values()) if not speaker.done() else ():
-                self._gave_up(model, TimeoutError(f"not a word in {FIRST_WORD} seconds"))
+                self._gave_up(model, TimeoutError(f"not a word in {self.first_word} seconds"))
         finally:
             for task in asked:
                 task.cancel()
