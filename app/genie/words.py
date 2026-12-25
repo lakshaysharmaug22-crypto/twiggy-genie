@@ -12,7 +12,7 @@ from typing import Literal
 
 from app.genie.amounts import NUMBER_WORDS, party, quantity, without_people
 from app.places import INDIA
-from app.rules.food import ALLERGEN_WORDS, OTHER_FOODS, Diet, read_allergens, stricter
+from app.rules.food import ALLERGEN_WORDS, KNOWN_ALLERGENS, OTHER_FOODS, Diet, read_allergens, stricter
 from app.services.catalog import CUISINE_WORDS, FILLER, SPICY, SPICY_WORDS, split_words
 
 HINGLISH_WORDS = set(
@@ -135,28 +135,33 @@ def _rating(text: str) -> dict:
 
 # ------------------------------------------------------------ allergies and diet
 
-_ALLERGEN = "|".join(
-    sorted(
-        (re.escape(w) for words in (*ALLERGEN_WORDS.values(), OTHER_FOODS) for w in words),
-        key=len,
-        reverse=True,
-    )
-)
-_THING = rf"(?:any |the |tree[ -])?(?:{_ALLERGEN})s?"
-_LIST = rf"{_THING}(?:\s*(?:,|and|or|&|aur|ya)\s*(?:no |any )?{_THING})*"
+
+def _any_of(*lists) -> str:
+    """The longest first, so that "peanut butter" is not read as "peanut"."""
+    return "|".join(sorted((re.escape(word) for words in lists for word in words), key=len, reverse=True))
+
+
+_AND = r"\s*(?:,|and|or|&|aur|ya)\s*"
+_THING = rf"(?:any |the |tree[ -])?(?:{_any_of(*ALLERGEN_WORDS.values(), OTHER_FOODS)})s?"
+_LIST = rf"{_THING}(?:{_AND}(?:no |any )?{_THING})*"
+# "Peanut and egg allergy". But "butter chicken, egg allergy" wants the chicken, so only what restaurants label counts.
+_LIST_BEFORE = rf"(?:(?:{_any_of(*ALLERGEN_WORDS.values())})s?{_AND})*{_THING}"
 _AVOID_BEFORE = re.compile(
-    rf"\b(?:no|without|avoid|skip|bina|minus|zero|hold|leave out|away from|free of|(?:sensitive|reacts?|anaphylactic) to|"
+    rf"\b(?:no(?: traces? of)?|neither|nor|without|avoid|skip|bina|minus|zero|hold|leave out|away from|free (?:of|from)|"
+    rf"cut(?:ting)? out|g[ai]ve(?:n)? up|(?:sensitive|reacts?|anaphylactic) to|"
     rf"(?:nothing|none|not)(?: that| which)? (?:with|ha[sv]e?|contain\w*|include\w*)|"
-    rf"(?:\w+n't|cannot|not|never)(?: ever| really)? (?:eats?|have|contain|include|like|want|do|digest|tolerate|take))"
+    rf"(?:\w+n't|cannot|not|never)(?: ever| really)? (?:eats?|have|contain|include|like|want|do|digest|tolerate|take|put|add|use))"
     rf"\s+({_LIST})\b"
 )
 _AVOID_AFTER = re.compile(
-    rf"\b({_THING})\s*-?\s*(?:free|(?:wal[aei] )?(?:nahi|nahin|mat)|(?:is|are) (?:a )?(?:no|problem|off limits)|"
+    rf"\b({_LIST_BEFORE})\s*-?\s*(?:free|(?:wal[aei] )?(?:nahi|nahin|mat)|(?:is|are) (?:a )?(?:no|problem|off limits)|"
     rf"makes? me (?:sick|ill)|(?:can|could|will|would|might) kill me|upsets? my \w+|(?:doesn't|don't) suit)\b"
 )
 _HAS_ALLERGY = re.compile(
-    rf"\b({_THING})\s*-?\s*(?:to my (?:allerg(?:y|ies)|profile)|allergy|allergies|allergic|intolerant|intolerance|se allergy)\b"
+    rf"\b({_LIST_BEFORE})\s*-?\s*(?:to my (?:allerg(?:y|ies)|profile)|allergy|allergies|allergic|intolerant|intolerance|"
+    rf"se allergy)\b|\b(?=(co?eliac)\b)"
 )
+_ALLERGIC = re.compile(r"(?<!not )(?<!no )\ballerg(?:ic|y)\b")  # "does it have nuts? I'm allergic"
 _ALLERGIC_TO = re.compile(r"\b(?:allergic to|allergy to|allergy of|intolerant to)\b")
 _JOINERS = {",", "&", "and", "or", "aur", "ya"}
 _JOINED = re.compile(r",|&|\band\b|\bor\b|\baur\b|\bya\b")
@@ -283,9 +288,11 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
     if not diet and _wants_veg(wishes):
         diet = "veg"
     named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(wishes)]
-    named += [m[1] for m in _HAS_ALLERGY.finditer(everything)]
+    named += [m[1] or m[2] for m in _HAS_ALLERGY.finditer(everything)]
     things = [re.sub(r"^(?:any|the|no)\s+", "", t.strip()) for n in named for t in _JOINED.split(n)]
     avoid.extend(read_allergens([*things, *_allergic_to(everything)[0]]))
+    if not avoid and _ALLERGIC.search(everything):
+        avoid = [a for a in read_allergens([everything]) if a in KNOWN_ALLERGENS]
     if diet == "jain":  # Jain friendly dishes have neither, so there is nothing left to warn about
         avoid = [a for a in avoid if a not in ("onion", "garlic")]
     return {"diet": diet, "avoid": list(dict.fromkeys(avoid))}
@@ -418,7 +425,8 @@ _ASKS = re.compile(
     r"(?:(?:is|are) (?:[a-z']+ ){1,4}?|how )(?:spicy|mild|hot|sweet|veg|vegetarian|vegan|jain|safe|ok|okay|good|big|enough|fresh|oily)\b|"
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
     r"how [a-z]+ is (?:the|my)\b|what(?:'s| is) in (?:the|my)\b|"
-    r"(?:kitn[aei]|kab)\b|kya (?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\b(?:kya|kitn[aei])\b)"
+    r"(?:kitn[aei]|kab)\b|kya (?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\b(?:kya|kitn[aei])\b|"
+    r"(?:it|that|this)(?:'s| is) (?:still |so |too |very |really )*(?:spicy|mild|veg|vegetarian|jain|healthy|good|fresh|big|enough|safe)\W*\?)"
 )
 _ANYTHING_LIKE_IT = re.compile(r"\b(?:there|anything|something|(?:do|have) you|you (?:have|got))\b")
 
@@ -576,7 +584,7 @@ _USUAL = re.compile(r"\b(?:my |the )?usual\b|\b(?:hamesha|roz) (?:wala|wali)\b")
 _LAST_ORDER = re.compile(
     r"\bsame (?:as|like) (?:last time|before|yesterday)\b|\b(?:the )?same (?:order |thing )?again\b|"
     r"\b(?:my |the )?(?:last|previous) order\b|\b(?:like|had|got|ordered|from) last time\b|"
-    r"\byesterday'?s (?:order|one|food|dinner|lunch|meal|thing)\b|"
+    r"\byesterday'?s (?:order|one|food|dinner|lunch|meal|thing)\b|\bwhat (?:i|we) (?:had|ordered|got|ate)\b(?: (?:yesterday|before|earlier|last \w+))?|"
     r"\b(?:repeat|re-?order)\b(?: (?:it|that|my|the)\b)?(?: last\b)?(?: order\b)?|\border (?:it|that|this|the last one) again\b|"
     r"\b(?:kal|pichl[ai]) (?:baar )?(?:wala|wali|jaisa)\b|\bpichl[ai] (?:baar|order)\b|\b(?:phir se )?wahi (?:wala|wali|phir)\b"
 )

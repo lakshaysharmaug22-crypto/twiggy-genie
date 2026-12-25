@@ -428,12 +428,15 @@ def swapped(old: dict, new: dict, hinglish: bool) -> str:
         return f"I found the same {new['name']} for {now} instead of {before}."
     if hinglish:
         return f"{old['name']} hata kar {new['name']} daal diya, spice level {new['spice_level']}."
-    milder = (
-        f", spice level {new['spice_level']} instead of {old['spice_level']}"
-        if new["spice_level"] != old["spice_level"]
-        else ""
-    )
-    return f"I swapped {old['name']} for {new['name']}{milder}."
+    differs = [
+        f"{what(new_value)} instead of {what(old_value)}"
+        for what, new_value, old_value in (
+            (rupees, new["price"], old["unit_price"]),
+            ("spice level {}".format, new["spice_level"], old["spice_level"]),
+        )
+        if new_value != old_value
+    ]
+    return ", ".join([f"I swapped {old['name']} for {new['name']}", *differs]) + "."
 
 
 def nothing_to_swap(line: dict, place: str, wanted: str, hinglish: bool) -> str:

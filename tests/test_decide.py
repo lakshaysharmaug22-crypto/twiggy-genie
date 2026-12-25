@@ -40,7 +40,7 @@ WITH_A_BILL = {
     "per_head": "how much is that per person?",
     "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
-    "facts": "what's in it | is it jain? | sounds nice, but is it spicy? | how spicy | is the dosa spicy? | isme kitna spice hai",
+    "facts": "what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai",
     "not_in_it": "ok without coffee then | skip the naan",
     "the_cart": "show cart | what's in my cart? | what did you pick for me?",
     "why": "why this one | whats the rating of this place | why is it the best | is that the one you'd recommend?",

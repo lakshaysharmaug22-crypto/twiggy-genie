@@ -48,9 +48,10 @@ _PLACE = re.compile(  # "Dosa Junction 7", with or without its number, and cuisi
     r"(?:cafe|co|corner|darbar|express|house|hub|junction|kitchen|point)\b(?: \d+)?"
 )
 _AND = re.compile(r",|\+|&|\band\b|\baur\b|\bwith\b|\bor\b")
-_NEXT_ONE = re.compile(
-    rf"(?<=[a-z])\s+(?=(?:\d{{1,2}}|{'|'.join(NUMBER_WORDS)})\s+(?:plates? (?:of )?)?([a-z]+))"
+_NEXT_ONE = re.compile(  # "2 dosas 1 filter coffee"
+    rf"(?<=[a-z])\s+(?=(?:\d{{1,2}}|{'|'.join(NUMBER_WORDS)})\s+(?:plates? (?:of )?)?([a-z]+)(?: ([a-z]+))?)"
 )
+_AMOUNT_LAST = re.compile(r"[a-z] (\d{1,2})\W*$")  # "gulab jamun 4"
 
 
 def as_food(word: str) -> str | None:
@@ -68,7 +69,7 @@ def _one_by_one(text: str) -> Iterator[str]:
     for part in _AND.split(text):
         start = 0
         for gap in _NEXT_ONE.finditer(part):
-            if as_food(gap[1]):
+            if as_food(gap[1]) or (gap[2] and as_food(gap[2])):
                 yield part[start : gap.start()]
                 start = gap.start()
         yield part[start:]
@@ -106,7 +107,8 @@ def dishes_named(message: str) -> list[tuple[str, int | None]]:
             foods = [word for word in words if word in DIET_WORDS] + foods
         if foods or places:
             name = " ".join(dict.fromkeys([*foods, *places])).replace("icecream", "ice cream")
-            dishes.append((name, quantity(part.strip())))
+            last = _AMOUNT_LAST.search(_PLACE.sub(" ", part))
+            dishes.append((name, quantity(part.strip()) or (int(last[1]) if last else None)))
     return dishes
 
 

@@ -75,9 +75,16 @@ _SAME_AS = (
 )
 
 
+_SHORT = {
+    "u": "you", "ur": "your", "r": "are", "n": "and", "wat": "what", "wht": "what", "hav": "have", "hv": "have", "gud": "good",
+    "sth": "something", "smth": "something", "smthing": "something", "abt": "about", "bcz": "because", "wid": "with",
+}  # fmt: skip
+
+
 def tidy(message: str) -> str:
-    """'🌶️ dosa, no penuts' -> 'spicy dosa, no peanuts'"""
+    """'🌶️ dosa, no penuts' -> 'spicy dosa, no peanuts', 'wat do u hav' -> 'what do you have'"""
     text = _typed_right(_in_latin(_without_pictures(message)))
+    text = re.sub(r"\b[A-Za-z']+\b", lambda word: _SHORT.get(word[0].lower(), word[0]), text)
     text = re.sub(r"([A-Za-z])\1{2,}", r"\1", text)  # "yesss plsss"
     for said, meant in _SAME_AS:
         text = said.sub(meant, text)

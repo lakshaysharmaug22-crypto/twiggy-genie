@@ -350,7 +350,9 @@ async def _one_by_one(desk: Desk, text: str, named: list[tuple[str, int | None]]
         if same:  # "mutton under 300", with a dearer one on the bill
             instead_of = same["dish_id"]
         want = {"query": food or None, "sort_by": sort_by(text)}
-        said.append(await _find_and_add(desk, want, amount or 1, keep_cart, instead_of))
+        # six rolls on the bill, and "what if we get pav bhaji?": six of those
+        plates = next((line["quantity"] for line in lines if line["dish_id"] == instead_of), 1)
+        said.append(await _find_and_add(desk, want, amount or plates, keep_cart, instead_of))
         keep_cart = True  # the second dish joins the first one's cart
     return " ".join(said) or phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 

@@ -105,7 +105,7 @@ NUTRITION = Topic(
 PORTION = Topic(
     _any(
         r"\bhow (?:big|large) (?:is|are) (?:it|they|(?:the |a |one )?[a-z]+)\b|\bportion sizes?\b|\bhow many pieces\b[^.!?]*",
-        r"\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) enough for\b[^.!?]*",
+        r"\b(?:an? )?half (?:a )?(?:plate|portion)s?\b[^.!?]*|\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) enough for\b[^.!?]*",
         r"\bkitn[ei] log(?:on)? ke liye\b[^.!?]*|\bwhich\b[^.!?]*\bfilling\b[^.!?]*",
     ),
     "Restaurants don't tell me how big a portion is, so I count one plate for each person.",
@@ -221,7 +221,7 @@ DATA = Topic(
 )
 ME = Topic(
     _any(
-        r"\bis this (?:twiggy|genie)\b|\b(?:who|what) are you\b(?! (?:doing|waiting))|\bwho (?:made|built|created|wrote) (?:you|this)\b",
+        r"\bis this (?:twiggy|genie|swiggy|zomato)\b|\b(?:who|what) are you\b(?! (?:doing|waiting))|\bwho (?:made|built|created|wrote) (?:you|this)\b",
         r"\bare you (?:really |actually )?(?:an? )?(?:bot|robot|human|person|real|ai|chat ?gpt|gpt|claude|gemini|siri|alexa|swiggy|zomato)\b",
     ),
     "I'm Genie, Twiggy's food assistant. An AI helps me choose, and plain code checks every rule. Lakshay Sharma built me.",

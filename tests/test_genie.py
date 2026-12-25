@@ -429,6 +429,11 @@ def test_one_more_of_a_dish_in_hinglish(talk):
     assert sorted(line["quantity"] for line in added.cart["lines"]) == [2, 2]
 
 
+def test_another_dish_for_everyone_is_as_many_plates(talk):
+    six, instead = talk(VEG, "2 friends at home, something to munch on", "what if we get idli for everyone")
+    assert six.cart["lines"][0]["quantity"] == instead.cart["lines"][0]["quantity"] == 3
+
+
 def test_place_the_order_with_more_words_gets_the_bill_once_more(talk):
     bill, again, placed = talk(VEG, "masala dosa", "ok leave that, place the order", "yes")
     assert again.order is None
