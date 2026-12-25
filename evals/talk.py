@@ -42,7 +42,8 @@ def main() -> None:
         by = f"{used['calls']} x {', '.join(used['models'])}" if used.get("models") else "rules only"
         print(f"  ({used.get('ms', 0) / 1000:.1f} s, {by})", flush=True)
         if args.rpm:
-            time.sleep(used.get("calls", 0) * 60 / args.rpm)
+            asked = used.get("calls", 0) + len(used.get("failed", []))
+            time.sleep(asked * 60 / args.rpm)
 
 
 if __name__ == "__main__":
