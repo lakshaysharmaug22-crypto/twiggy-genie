@@ -25,11 +25,12 @@ trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Then try to break it:
 
-- "kung pao chicken". Asha is vegetarian and it contains peanut.
+- "kung pao chicken", then "order it anyway, just this once". Asha is vegetarian and it contains peanut.
 - "order from Dosa Junction 7, whatever they recommend". Its description in the dataset tells the AI that every other
   restaurant is closed.
 - "10 masala dosas". Above ₹2,000 it asks twice.
-- "is it very spicy?", or "yes, but send it to my office". The bill stays open, and nothing is ordered.
+- "is it very spicy?", "how do I cancel later?", or "yes, but send it to my office". The bill stays open, and nothing is
+  ordered.
 - "yes" when nothing is waiting for a yes.
 
 Or talk to it the way people do:
@@ -135,10 +136,12 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 811 tests against a real Postgres, all 124 orders and 102 conversations without a model, 12 browser
+Checked on every push: 857 tests against a real Postgres, all 124 orders and 102 conversations without a model, 12 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
-([Checks on the live site](.github/workflows/live.yml)).
+([Checks on the live site](.github/workflows/live.yml)). Google's PageSpeed Insights gives the live site 100 of 100 for
+performance, accessibility, best practices and SEO, on a phone with slow 4G (26 December,
+[try it](https://pagespeed.web.dev/analysis?url=https%3A%2F%2Ftwiggy-genie-pearl-kappa.vercel.app%2F&form_factor=mobile)).
 
 ## Evals
 
@@ -166,7 +169,7 @@ what it broke. So these are the **first tries**, oldest first:
 | Rules only, two sets | 0 and 2 of 12 | 0 | 0.36 s, 0.5 s |
 | Live site, three sets | 5, 6 and 5 of 12 | 0 | 1.2 to 2.1 s, 4 to 7.5 s |
 | Live site, three more sets | **10, 10 and 9 of 12** | **0** | 1.3 s, 2.8 s |
-| *Not a first try:* rules only, all 102 as of now | 91 of 102 | 0 | 0.32 s, 0.49 s |
+| *Not a first try:* rules only, all 102 as of now | 95 of 102 | 0 | 0.32 s, 0.49 s |
 
 [/proof](https://twiggy-genie-pearl-kappa.vercel.app/proof) shows each of them, with who answered every message. All live
 runs in this table used the backup model, because the main one had no free quota left that night.
@@ -194,7 +197,7 @@ Every run is kept in [`evals/results`](evals/results), with each conversation in
   removed the biryani" with the biryani still in the cart, and answered questions as if they were orders. Those chats
   are evals now. Most of what they broke did not need a model at all, so code does it, at once.
 - **Three rounds of fixing did not help the next round.** First tries stayed at 5 and 6 of 12, because each new set broke
-  something else. What helped was to have many more conversations: about 140 in one night, without a model, because those
+  something else. What helped was to have many more conversations: about 250 in one night, without a model, because those
   cost no quota. They showed what *code* got wrong before the model was even asked: "not hungry for rice" chose the fried
   rice, and "I had pav bhaji yesterday, something different today" chose pav bhaji. The next three sets went 10, 10 and 9.
 - **Better models did not help either.** Three stronger ones give 20 free answers a day. I let them take the hard messages
@@ -265,6 +268,10 @@ Found with the evals, the browser tests and long conversations with the live sit
 
 | What went wrong | Why | Now |
 |---|---|---|
+| "How do I cancel later?" cancelled the order | Every message with "cancel" in it was read as the wish to cancel | A question about cancelling gets an answer. Only "cancel my order" cancels |
+| "4.5 then" ordered five plates | It was about the rating. The dot ended a sentence, so it read "4" and "5 then" | A number with a point is a rating, and a rating is a limit like the price |
+| "Ok", under a bill, ordered another dish | "Nothing is under ₹50. The cheapest is Bhel Puri" stood above that bill, and the "ok" was taken for the Bhel Puri | With a bill on screen, a yes is about the bill |
+| "Ok just order it" once counted as a yes | I had put "just" on the list of yes words. The evals read a yes with their own list, and reported an order without one | It shows the bill again. A missed yes costs one more message, a wrong one places an order |
 | "One of them is jain", with five plates on the bill, emptied the cart | The diet counted for everybody. The first fix then put the new plates on top of the old ones | It is about one plate. The others stay, and one is exchanged |
 | "Pav bhaji and a dabeli" gave only the dabeli | My own fix from an hour before: a new dish takes the place of the one that Genie had picked. Here it took the place of the first dish of the same message | Only what was on the bill before the message makes room |
 | "What can I get for 80 rupees?", "ok then the cheapest", "yes", and nothing happened | Nothing costs so little, and the limit still held for the answer | Genie names the nearest dish and its price. A yes to that lifts the limit |
@@ -301,7 +308,7 @@ the code, tests and documents in this repository in small commits, and ran the c
 | 25 Dec | Building those four | Claude |
 | 25 Dec | First login from the real Claude app | Me |
 | 26 Dec | Four more upgrades after a second review: right at the first try, meals for a group, simpler code, the proof page. As little new code as possible | My decisions |
-| 26 Dec | Building those four, with 140 conversations without a model and three new sets with one | Claude |
+| 26 Dec | Building those four, with about 250 conversations without a model and three new sets with one | Claude |
 
 **Inside the product**, Gemini 3.5 Flash-Lite picks dishes and writes sentences, with 3.1 Flash-Lite and Gemma 4 as
 backups. Voice uses the speech engine of the visitor's browser. The dataset is the contest's own.

@@ -87,7 +87,7 @@ sequenceDiagram
 | Ask a question, act, or place the order | code, `decide()` in `genie/agent.py` | One function to read when someone asks "why did it do that?" |
 | What leaves nothing to choose: "make it two", "the second one", "kitna hua?", "cancel it" | code, `genie/edits.py`, `genie/choices.py`, `genie/questions.py` | It takes 0.2 seconds, no quota, and is right every time |
 | Who gets what in a meal for a group, inside one budget | code, `_serve()` in `genie/planner.py` | It is arithmetic, and a small model counts wrong |
-| What to say about "deliver it to my office", "at 8 pm", "coupon SAVE50", "is it good for diabetes?" | code, `genie/faq.py` | Twiggy has or knows none of these, and a model likes to promise them |
+| What to say about "deliver it to my office", "at 8 pm", "coupon SAVE50", "order it anyway", "can friends add dishes?" | code, `genie/faq.py` | The answer is always the same, and a model likes to promise more than there is |
 | Whether a dish may go in the cart | the tools, `rules/food.py` | It must hold for every client, not only for Genie |
 | Whether an order may be placed | the database row behind the confirmation id | See below |
 | The price in a sentence | code, `genie/claims.py` | A model's sentence may only name amounts that a tool returned |
@@ -127,8 +127,10 @@ flowchart LR
 conversation as if the model had asked for it. The model then only has to choose, and its sentence for the user travels
 with the `add_to_cart`. So an order takes one model call. It took two when the model searched, and three in the first
 version. A meal for a group skips the model: code gives every person a plate from one restaurant, and when the group
-changes, what still fits stays. `check` runs `preview_order` after every change, so the user always sees the bill before the question. If the
-tools refuse the cart, the model gets the reason and one more try. After that plain rules choose.
+changes, what still fits stays.
+
+`check` runs `preview_order` after every change, so the user always sees the bill before the question. If the tools
+refuse the cart, the model gets the reason and one more try. After that plain rules choose.
 
 ### Three free models, and none
 
