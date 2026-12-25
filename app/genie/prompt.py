@@ -7,7 +7,7 @@ from app.rules.food import label, unrecorded
 from app.services.suggestions import INDIA
 
 if TYPE_CHECKING:
-    from app.genie.agent import Desk
+    from app.genie.desk import Desk
 
 # A tool only the model has: it draws dish cards. Dishes it did not get from a search are ignored.
 SHOW_OPTIONS = {

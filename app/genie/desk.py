@@ -1,0 +1,94 @@
+"""What Genie works with: `Memory` lasts for the whole conversation, a `Desk` for one message."""
+
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field, fields
+from typing import Literal
+
+from app.genie.llm import GeminiTurn, Usage
+from app.genie.tools import Emit, Hands
+from app.genie.words import Heard
+from app.rules.food import stricter
+from app.services.accounts import User
+from app.services.memory import Past
+from app.services.suggestions import Idea
+
+
+@dataclass
+class Memory:
+    """What Genie remembers between messages. Saved as JSON with the conversation."""
+
+    heard: dict = field(default_factory=lambda: asdict(Heard()))
+    waiting_for: Literal["nothing", "answer", "choice", "yes", "second_yes"] = "nothing"
+    confirmation_id: str | None = None
+    over_budget: bool = False
+    offered: list[dict] = field(default_factory=list)  # dishes on screen as options
+    instead_of: str | None = None  # the dish in the cart that a choice would replace
+    asked: bool = False  # the one clarifying question for this request has been used
+    many: int | None = None
+    hinglish: bool = False
+
+    @classmethod
+    def load(cls, saved: dict) -> "Memory":
+        known = {f.name for f in fields(cls)}
+        return cls(**{k: v for k, v in saved.items() if k in known})
+
+    def add(self, new: Heard) -> None:
+        """Latest limit wins. Allergies only add up, and a diet only gets stricter."""
+        old = Heard(**self.heard)
+        limits = {k: v for k, v in asdict(new).items() if v is not None and k not in ("avoid", "diet")}
+        diet = stricter(new.diet, old.diet) if new.diet else old.diet
+        merged = asdict(old) | limits | {"diet": diet, "avoid": list(dict.fromkeys([*old.avoid, *new.avoid]))}
+        if new.max_spice is not None:
+            merged["min_spice"] = None
+        if new.min_spice is not None:
+            merged["max_spice"] = None
+        self.heard = merged
+
+    def dish_is_found(self, over_limit: bool) -> None:
+        """A preview is on screen, so what was said about finding this dish does not bind the next one.
+
+        "Something spicy", then "add a lemon rice": the rice need not be spicy. And whoever makes it two and is
+        told that this is above their ₹300 has moved on from the ₹300.
+        """
+        self.offered, self.many = [], None
+        self.heard["min_spice"] = None
+        if over_limit:
+            self.heard["max_total"] = None
+
+    def request_is_done(self) -> None:
+        """After an order: forget this request's limits, keep what is about the person."""
+        self.heard = asdict(Heard(diet=self.heard["diet"], avoid=self.heard["avoid"]))
+        self.waiting_for, self.confirmation_id, self.over_budget = "nothing", None, False
+        self.offered, self.asked, self.many = [], False, None
+
+
+@dataclass
+class Desk:
+    """Everything one turn works with."""
+
+    user: User
+    memory: Memory
+    history: list[tuple[str, str]]
+    hands: Hands
+    emit: Emit
+    past: Past
+    moment: str  # "breakfast, 24° and mild outside"
+    ideas: list[Idea]
+    make_model: Callable = GeminiTurn
+    usage: Usage = field(default_factory=Usage)
+    model: object | None = None
+    bill_was_waiting: bool = False  # the last reply asked "shall I place this order?"
+    changes: Counter = field(default_factory=Counter)  # how often the model changed each dish this turn
+    searched: set[str] = field(default_factory=set)  # the searches it has tried this turn
+    said: str = ""  # the reply without the parts that code writes, for the model to read next time
+
+    @property
+    def heard(self) -> Heard:
+        return Heard(**self.memory.heard)
+
+    def offer(self, dishes: list[dict], instead_of: str | None = None) -> None:
+        """Put up to three dishes on screen to choose from. An empty list takes them off again."""
+        self.memory.offered, self.memory.instead_of = dishes, instead_of
+        self.memory.waiting_for = "choice" if dishes else "nothing"
+        self.emit("options", {"dishes": dishes})

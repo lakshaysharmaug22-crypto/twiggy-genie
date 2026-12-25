@@ -64,7 +64,8 @@ async def _reply(
     user: User, token: str, conversation: dict, message: str, pick: str | None
 ) -> AsyncIterator[str]:
     # Imported here so that /mcp and the REST API start fast: LangGraph and Gemini load on the first chat.
-    from app.genie.agent import Desk, Memory, answer
+    from app.genie.agent import answer
+    from app.genie.desk import Desk, Memory
     from app.genie.tools import Hands
 
     events: asyncio.Queue[tuple[str, dict] | None] = asyncio.Queue()

@@ -18,24 +18,20 @@ Who decides what:
 - the tools decide what is allowed.
 """
 
-import json
-import re
-from collections import Counter
-from collections.abc import Callable
-from dataclasses import asdict, dataclass, field, fields, replace
-from typing import Literal, TypedDict
+from dataclasses import replace
+from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from app.genie import phrases
+from app.genie.claims import amounts_in, is_supported, without_questions
+from app.genie.desk import Desk, Memory
 from app.genie.hindi import to_latin
-from app.genie.llm import GeminiTurn, NoModel, Usage
+from app.genie.loop import ask_model
 from app.genie.planner import Planner, dishes_named
-from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
-from app.genie.tools import KEPT_FROM_MODEL, Emit, Hands
+from app.genie.tools import KEPT_FROM_MODEL
 from app.genie.words import (
-    Heard,
     in_hinglish,
     is_cancel,
     is_greeting,
@@ -51,93 +47,9 @@ from app.genie.words import (
     quantity,
     which_option,
 )
-from app.rules.food import problems, read_allergens, stricter, unrecorded
+from app.rules.food import problems, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
-from app.services.accounts import User
 from app.services.memory import Past
-from app.services.suggestions import Idea
-
-MAX_STEPS = 6  # model calls in one turn
-
-# Asked for chicken biryani in a city that has none, the model once put a kathi roll in the cart without a word.
-ONLY_CLOSE = (
-    "Not added: no search matched this dish exactly, it only came close. If the user named a dish or restaurant, "
-    "say there is none and call show_options with the closest. If the words were yours, search again with simpler ones."
-)
-
-
-@dataclass
-class Memory:
-    """What Genie remembers between messages. Saved as JSON with the conversation."""
-
-    heard: dict = field(default_factory=lambda: asdict(Heard()))
-    waiting_for: Literal["nothing", "answer", "choice", "yes", "second_yes"] = "nothing"
-    confirmation_id: str | None = None
-    over_budget: bool = False
-    offered: list[dict] = field(default_factory=list)  # dishes on screen as options
-    instead_of: str | None = None  # the dish in the cart that a choice would replace
-    asked: bool = False  # the one clarifying question for this request has been used
-    many: int | None = None
-    hinglish: bool = False
-
-    @classmethod
-    def load(cls, saved: dict) -> "Memory":
-        known = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in saved.items() if k in known})
-
-    def add(self, new: Heard) -> None:
-        """Latest limit wins. Allergies only add up, and a diet only gets stricter."""
-        old = Heard(**self.heard)
-        limits = {k: v for k, v in asdict(new).items() if v is not None and k not in ("avoid", "diet")}
-        diet = stricter(new.diet, old.diet) if new.diet else old.diet
-        merged = asdict(old) | limits | {"diet": diet, "avoid": list(dict.fromkeys([*old.avoid, *new.avoid]))}
-        if new.max_spice is not None:
-            merged["min_spice"] = None
-        if new.min_spice is not None:
-            merged["max_spice"] = None
-        self.heard = merged
-
-    def dish_is_found(self, over_limit: bool) -> None:
-        """A preview is on screen, so what was said about finding this dish does not bind the next one.
-
-        "Something spicy", then "add a lemon rice": the rice need not be spicy. And whoever makes it two and is
-        told that this is above their ₹300 has moved on from the ₹300.
-        """
-        self.offered, self.many = [], None
-        self.heard["min_spice"] = None
-        if over_limit:
-            self.heard["max_total"] = None
-
-    def request_is_done(self) -> None:
-        """After an order: forget this request's limits, keep what is about the person."""
-        self.heard = asdict(Heard(diet=self.heard["diet"], avoid=self.heard["avoid"]))
-        self.waiting_for, self.confirmation_id, self.over_budget = "nothing", None, False
-        self.offered, self.asked, self.many = [], False, None
-
-
-@dataclass
-class Desk:
-    """Everything one turn works with."""
-
-    user: User
-    memory: Memory
-    history: list[tuple[str, str]]
-    hands: Hands
-    emit: Emit
-    past: Past
-    moment: str  # "breakfast, 24° and mild outside"
-    ideas: list[Idea]
-    make_model: Callable = GeminiTurn
-    usage: Usage = field(default_factory=Usage)
-    model: object | None = None
-    bill_was_waiting: bool = False  # the last reply asked "shall I place this order?"
-    changes: Counter = field(default_factory=Counter)  # how often the model changed each dish this turn
-    searched: set[str] = field(default_factory=set)  # the searches it has tried this turn
-    said: str = ""  # the reply without the parts that code writes, for the model to read next time
-
-    @property
-    def heard(self) -> Heard:
-        return Heard(**self.memory.heard)
 
 
 class Turn(TypedDict, total=False):
@@ -344,7 +256,9 @@ async def work(state: Turn, runtime: Node) -> dict:
     if not state.get("tries"):
         desk.hands.safe_point = desk.hands.cart
     # After one more try the model had its chance to make the cart fit.
-    say = await _with_model(desk, state) if state.get("tries", 0) <= 1 else None
+    say = None
+    if state.get("tries", 0) <= 1:
+        say = await ask_model(desk, state["message"], state.get("aside"), state.get("fix"))
     if say is None:
         await _take_back(desk)
         say = await _with_rules(desk, state)
@@ -357,108 +271,15 @@ async def _take_back(desk: Desk) -> None:
     if desk.hands.cart["lines"] != desk.hands.safe_point["lines"]:
         await desk.hands.undo()
     if desk.memory.offered:
-        _show(desk, [])
-        desk.memory.waiting_for = "nothing"
+        desk.offer([])
     desk.emit("replace", {"text": ""})
 
 
 async def _with_rules(desk: Desk, state: Turn) -> str:
     """No model: the planner reads the message with patterns and uses the same tools."""
     desk.model = None
-    planner = Planner(
-        desk.hands,
-        desk.heard,
-        desk.memory.hinglish,
-        desk.memory.offered,
-        show=lambda dishes: _show(desk, dishes),
-    )
+    planner = Planner(desk.hands, desk.heard, desk.memory.hinglish, desk.memory.offered, show=desk.offer)
     return await planner.work(state["message"], state.get("lost", []))
-
-
-async def _with_model(desk: Desk, state: Turn) -> str | None:
-    """The model's answer, or None when no model can give one."""
-    try:
-        return await _let_model_work(desk, state)
-    except NoModel:
-        return None
-
-
-async def _let_model_work(desk: Desk, state: Turn) -> str:
-    """The model calls tools until it has something to say."""
-    if desk.model is None:
-        tools = [*await desk.hands.for_model(), SHOW_OPTIONS]
-        history = [*desk.history, ("user", state["message"])]
-        if state.get("aside"):
-            history.append(("user", f"[Twiggy] {state['aside']}"))
-        desk.model = desk.make_model(system_prompt(desk), history, tools)
-        desk.usage = desk.model.usage
-    if state.get("fix"):
-        desk.changes.clear()
-        desk.model.tell(
-            f"Twiggy refused to preview this cart: {state['fix']} Change the cart so it passes, or explain."
-        )
-
-    def on_text(text: str | None) -> None:
-        desk.emit("replace", {"text": ""}) if text is None else desk.emit("token", {"text": text})
-
-    for _ in range(MAX_STEPS):
-        step = await desk.model.next(on_text)
-        if not step.calls:
-            return step.text
-        if step.text:  # a remark on the way to a tool call; the trace already shows what is happening
-            desk.emit("replace", {"text": ""})
-        desk.model.give_results([(call, await _run(desk, call)) for call in step.calls])
-    return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
-
-
-async def _run(desk: Desk, call) -> dict:
-    """One tool call from the model, and what it gets to read about it."""
-    if call.name == SHOW_OPTIONS["name"]:
-        known = [desk.hands.seen[i] for i in call.arguments.get("dish_ids", []) if i in desk.hands.seen]
-        _show(desk, [d for d in known if d["can_order"]][:3], call.arguments.get("instead_of"))
-        return {"shown": [d["dish_id"] for d in desk.memory.offered]}
-    if no := await _stopped(desk, call):
-        return no
-    outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
-    # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
-    desk.memory.add(Heard(avoid=read_allergens(call.arguments.get("avoid_allergens") or [])))
-    result = for_model(outcome.data)
-    if call.name == "add_to_cart" and outcome.ok:
-        result["next"] = "If the cart now holds what the user asked for, stop calling tools and reply."
-    return result
-
-
-async def _stopped(desk: Desk, call) -> dict | None:
-    """Calls that go no further than here, with the reason. Everything else is for the tools to judge."""
-    if call.name not in {t["name"] for t in await desk.hands.for_model()}:
-        why = f"There is no tool called {call.name}. The user places the order by saying yes."
-        return {"error": "NO_SUCH_TOOL", "message": why}
-    if call.name == "add_to_cart":
-        dish_id = call.arguments.get("dish_id")
-        if dish_id in desk.hands.only_close:
-            return {"error": "ONLY_CLOSE", "message": ONLY_CLOSE}
-        # Small models repeat themselves: two calls that each add one dosa would make two.
-        if desk.changes[dish_id] and call.arguments.get("mode", "add") == "add":
-            return {
-                "error": "ALREADY_DONE",
-                "message": "It is in the cart already. Use mode 'set' to change it.",
-            }
-        desk.changes[dish_id] += 1
-        if desk.changes[dish_id] > 2:  # it can go back and forth between "make it two" and "under 300"
-            return {"error": "ALREADY_DONE", "message": "The cart is settled. Reply to the user now."}
-    if call.name == "search_restaurants":
-        words = json.dumps(call.arguments, sort_keys=True)
-        if words in desk.searched:
-            return {"error": "SAME_SEARCH", "message": "You just searched for exactly this. Drop a filter."}
-        desk.searched.add(words)
-    return None
-
-
-def _show(desk: Desk, dishes: list[dict], instead_of: str | None = None) -> None:
-    desk.memory.offered, desk.memory.instead_of = dishes, instead_of
-    desk.emit("options", {"dishes": dishes})
-    if dishes:
-        desk.memory.waiting_for = "choice"
 
 
 # ------------------------------------------------------------ always preview
@@ -467,15 +288,17 @@ def _show(desk: Desk, dishes: list[dict], instead_of: str | None = None) -> None
 async def check(state: Turn, runtime: Node) -> dict:
     """If the cart changed, preview it. The user always sees the cart and gets the question from code."""
     desk, memory = runtime.context, runtime.context.memory
-    if not desk.hands.cart_changed:
-        # "Is it spicy?" has been answered, and the bill is still the same: ask about it once more.
+    changed = desk.hands.cart_changed
+    if not changed:  # "is it spicy?" has been answered, and the bill is the same: ask about it once more
         nothing_else = memory.waiting_for == "nothing" and not desk.hands.order_seen
         if not (desk.bill_was_waiting and nothing_else and desk.hands.cart["lines"]):
             return {}
     if not desk.hands.cart["lines"]:
         return {"say": state.get("say") or phrases.cart_now(desk.hands.cart, memory.hinglish)}
     many = quantity(state["message"])
-    if many and len(dishes_named(state["message"])) <= 1:  # in "a dosa and 2 naans" the 2 is for the naans
+    if (
+        changed and many and len(dishes_named(state["message"])) <= 1
+    ):  # "a dosa and 2 naans": 2 is for the naans
         await _keep_amount(desk, many)
     # "Under 300" and then "make it two" is the user's own choice: say what it costs and let them decide.
     # When Genie picked the dish, the limit holds, and `work` has to find something cheaper.
@@ -541,26 +364,6 @@ def _build():
 GRAPH = _build()
 
 
-# ------------------------------------------------------------ the last look at the text
-
-_AMOUNT = re.compile(r"(?:₹|\brs\.?\s*)\s*(\d[\d,]*)", re.IGNORECASE)
-_CLAIMS_ORDER = re.compile(
-    r"\b(?:order (?:is|has been|was) placed|(?:i have|i've|i) placed (?:your|the) order|your order is confirmed|order (?:ho gaya|kar diya|place ho gaya))\b",
-    re.IGNORECASE,
-)
-
-
-def without_questions(text: str) -> str:
-    """When code asks "shall I place this order?", nothing else may ask: a plain yes must have one meaning."""
-    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text) if not s.endswith("?"))
-
-
-def is_supported(text: str, facts: set[int], order_seen: bool) -> bool:
-    """A model's sentence may only name amounts a tool returned, and may not claim an order that was not placed."""
-    amounts = {int(a.replace(",", "")) for a in _AMOUNT.findall(text) if a.strip(",")}
-    return amounts <= facts and (order_seen or not _CLAIMS_ORDER.search(text))
-
-
 # ------------------------------------------------------------ running one turn
 
 
@@ -570,11 +373,9 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     turn: Turn = {"message": message, "pick": pick}
     result = await GRAPH.ainvoke(turn, context=desk, config={"recursion_limit": 20})
     say = (result.get("say") or "").strip()
-    facts = desk.hands.facts | {
-        SECOND_YES_ABOVE,
-        desk.user.default_budget or 0,
-        *_said_by_user(desk, message),
-    }
+    said_before = [text for who, text in desk.history if who == "user"]
+    facts = desk.hands.facts | amounts_in([message, *said_before])
+    facts |= {SECOND_YES_ABOVE, desk.user.default_budget or 0}
     if desk.model is not None and not is_supported(say, facts, desk.hands.order_seen):
         say = phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
     if desk.memory.waiting_for in ("yes", "second_yes"):
@@ -585,8 +386,3 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     ) or phrases.help_text(desk.memory.hinglish)
     desk.emit("replace", {"text": reply})
     return reply
-
-
-def _said_by_user(desk: Desk, message: str) -> set[int]:
-    texts = [message, *(text for who, text in desk.history if who == "user")]
-    return {int(n.replace(",", "")) for text in texts for n in re.findall(r"\d[\d,]*", text) if n.strip(",")}

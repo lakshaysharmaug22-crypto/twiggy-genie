@@ -12,8 +12,10 @@ from google.genai.errors import APIError
 
 from app import db
 from app.config import Settings
-from app.genie import agent, llm
-from app.genie.agent import Desk, Memory, answer
+from app.genie import llm, loop
+from app.genie.agent import answer
+from app.genie.claims import is_supported
+from app.genie.desk import Desk, Memory
 from app.genie.llm import NoModel, Step, ToolCall, Usage
 from app.genie.planner import Planner
 from app.genie.prompt import system_prompt as real
@@ -367,7 +369,7 @@ def test_a_close_dish_is_offered_and_never_slipped_into_the_cart(site, make_user
 def test_the_model_is_told_which_language_to_answer_in(site, make_user, monkeypatch, message, language):
     """Left to choose, it once answered an English message in Hinglish."""
     prompts = []
-    monkeypatch.setattr(agent, "system_prompt", lambda desk: prompts.append(real(desk)) or prompts[-1])
+    monkeypatch.setattr(loop, "system_prompt", lambda desk: prompts.append(real(desk)) or prompts[-1])
     turn(site, make_user(), message)
     assert f"Answer in {language}." in prompts[0]
 
@@ -504,4 +506,4 @@ def test_when_the_model_is_down_the_planner_takes_over(site, make_user):
     ],
 )
 def test_claims_are_checked_against_the_tools(text, allowed):
-    assert agent.is_supported(text, {343}, order_seen=False) is allowed
+    assert is_supported(text, {343}, order_seen=False) is allowed

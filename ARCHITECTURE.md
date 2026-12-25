@@ -83,7 +83,7 @@ sequenceDiagram
 | Ask a question, act, or place the order | code, `decide()` in `genie/agent.py` | One function to read when someone asks "why did it do that?" |
 | Whether a dish may go in the cart | the tools, `rules/food.py` | It must hold for every client, not only for Genie |
 | Whether an order may be placed | the database row behind the confirmation id | See below |
-| The price in a sentence | code | A model's sentence may only name amounts that a tool returned |
+| The price in a sentence | code, `genie/claims.py` | A model's sentence may only name amounts that a tool returned |
 
 ### Ask or act
 
@@ -111,7 +111,7 @@ flowchart LR
     check --> done([preview on screen])
 ```
 
-`check` runs `preview_order` after every change, so the user always sees the bill before the question. If the tools
+`work` is the only box with a model in it (`genie/loop.py`). `check` runs `preview_order` after every change, so the user always sees the bill before the question. If the tools
 refuse the cart, the model gets the reason and one more try. After that plain rules choose.
 
 ## Why the confirmation id lives in code
