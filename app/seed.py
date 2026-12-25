@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app import db
 from app.rules.descriptions import has_instructions, safe_description
+from app.services import demo
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -54,6 +55,7 @@ def seed() -> tuple[int, int]:
                    prep_minutes = excluded.prep_minutes, rating = excluded.rating""",
             dishes,
         )
+        demo.create_test_logins(conn)
     return len(restaurants), len(dishes)
 
 

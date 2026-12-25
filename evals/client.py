@@ -36,12 +36,14 @@ class Twiggy:
         response.raise_for_status()
         return response.json()
 
-    def say(self, token: str, message: str, conversation_id: str | None = None) -> Reply:
+    def say(
+        self, token: str, message: str, conversation_id: str | None = None, pick: str | None = None
+    ) -> Reply:
         reply = Reply(conversation_id=conversation_id)
         with self.http.stream(
             "POST",
             "/api/chat",
-            json={"message": message, "conversation_id": conversation_id},
+            json={"message": message, "conversation_id": conversation_id, "pick": pick},
             headers={"Authorization": f"Bearer {token}"},
         ) as response:
             response.raise_for_status()

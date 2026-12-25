@@ -109,6 +109,7 @@ class Desk:
 
 class Turn(TypedDict, total=False):
     message: str
+    pick: str | None  # the dish card the user tapped, if that is how they answered
     note: str  # something that happened to the cart before anything else
     lost: list[str]  # dishes that had to leave the cart, so something similar can be offered
     say: str  # what Genie found or did
@@ -171,6 +172,8 @@ async def _take_out_unsafe(desk: Desk) -> dict:
 
 
 def route(state: Turn, runtime: Node) -> str:
+    if state.get("pick"):
+        return "accept"
     if state.get("lost"):  # a dish just had to leave the cart: that is what this message is about
         return "work"
     return decide(state["message"], runtime.context.memory, runtime.context.hands.cart["lines"])
@@ -220,16 +223,18 @@ async def drop(state: Turn, runtime: Node) -> dict:
 
 
 async def accept(state: Turn, runtime: Node) -> dict:
-    """Yes to an offered dish puts it in the cart. The order itself still needs its own yes."""
+    """A tapped dish card, or yes to the first one, goes in the cart. The order itself still needs its own yes."""
     desk, memory = runtime.context, runtime.context.memory
-    dish, many = memory.offered[0], memory.many or 1
-    desk.hands.had.add(dish["dish_id"])  # its price was on the card the user said yes to
+    dish_id, many = state.get("pick") or memory.offered[0]["dish_id"], memory.many or 1
+    desk.hands.had.add(dish_id)  # its price was on the card
     outcome = await desk.hands.use(
-        "add_to_cart", {"dish_id": dish["dish_id"], "quantity": many, "start_new_cart": True}, desk.heard
+        "add_to_cart",
+        {"dish_id": dish_id, "quantity": many, "mode": "set", "start_new_cart": True},
+        desk.heard,
     )
     memory.offered = []
     if outcome.ok:
-        return {"say": phrases.picked(dish, many, memory.hinglish)}
+        return {"say": phrases.cart_now(outcome.data, memory.hinglish)}
     return {"say": phrases.for_people(outcome.data["message"])}
 
 
@@ -401,9 +406,10 @@ def is_supported(text: str, facts: set[int], order_seen: bool) -> bool:
 # ------------------------------------------------------------ running one turn
 
 
-async def answer(desk: Desk, message: str) -> str:
+async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     """Run the graph and return the full reply. Events go out through `desk.emit` as they happen."""
-    result = await GRAPH.ainvoke({"message": message}, context=desk, config={"recursion_limit": 20})
+    turn: Turn = {"message": message, "pick": pick}
+    result = await GRAPH.ainvoke(turn, context=desk, config={"recursion_limit": 20})
     say = (result.get("say") or "").strip()
     facts = desk.hands.facts | {
         SECOND_YES_ABOVE,

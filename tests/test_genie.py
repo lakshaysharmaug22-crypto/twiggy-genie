@@ -100,6 +100,16 @@ def test_a_diet_mentioned_late_offers_something_like_the_first_dish(talk):
     assert all("Biryani" in dish["name"] and dish["veg_type"] == "veg" for dish in sorry.options)
 
 
+def test_tapping_the_second_card_picks_the_second_dish(site):
+    client = Twiggy(site)
+    token = client.new_user(VEG | {"city": "Pune"})
+    ask = client.say(token, "paneer biryani")
+    second = ask.options[1]
+    picked = client.say(token, second["name"], ask.conversation_id, pick=second["dish_id"])
+    assert [line["dish_id"] for line in picked.preview["cart"]["lines"]] == [second["dish_id"]]
+    assert picked.order is None
+
+
 def test_an_allergen_nobody_labels_comes_with_a_warning(talk):
     [ask] = talk(VEG, "I'm allergic to mustard, get me dal makhani")
     assert ask.preview["cart"]["lines"][0]["name"].startswith("Dal Makhani")

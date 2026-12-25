@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.places import AREAS, city_name
 from app.rules.food import Diet, read_diet
 from app.schemas import Me
-from app.services import accounts
+from app.services import accounts, demo
 
 router = APIRouter(prefix="/api", tags=["accounts"])
 
@@ -94,6 +94,17 @@ def log_in(body: LogIn, request: Request, response: Response) -> Me:
         user_id = accounts.log_in(conn, body.email, body.password)
         _start_session(response, accounts.issue_token(conn, user_id, "web"))
         return accounts.me(accounts.user_by_id(conn, user_id))
+
+
+@router.post("/auth/demo")
+def try_demo(request: Request, response: Response, conn: Conn) -> Me:
+    """One click, no form: a fresh demo account with a profile and two past orders."""
+    bucket = f"demo:{client_ip(request)}"
+    accounts.limit(conn, bucket, times=60, minutes=10)
+    accounts.note_attempt(conn, bucket)
+    user_id = demo.create_visitor(conn)
+    _start_session(response, accounts.issue_token(conn, user_id, "web"))
+    return accounts.me(accounts.user_by_id(conn, user_id))
 
 
 @router.post("/auth/logout", status_code=204)

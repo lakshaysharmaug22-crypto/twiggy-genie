@@ -126,3 +126,17 @@ def test_every_eval_token_is_a_new_user(site):
 
 def test_an_unknown_diet_is_refused_not_guessed(site):
     assert httpx.post(f"{site}/api/eval/token", json={"diet": "pescatarian"}).status_code == 422
+
+
+def test_every_demo_visitor_gets_their_own_account_with_a_usual(site):
+    one, two = httpx.Client(base_url=site, headers=APP), httpx.Client(base_url=site, headers=APP)
+    assert one.post("/api/auth/demo").json()["name"] == two.post("/api/auth/demo").json()["name"] == "Asha"
+    one.post("/api/cart/items", json={"dish_id": "D0001"}).raise_for_status()
+    assert two.get("/api/cart").json()["lines"] == []
+    assert two.get("/api/suggestions").json()["usual"]["dish"].startswith("Masala Dosa")
+
+
+def test_the_logins_in_the_readme_work(site):
+    for email in ("asha@twiggy.demo", "jinesh@twiggy.demo", "ravi@twiggy.demo"):
+        login = httpx.post(f"{site}/api/auth/login", json={"email": email, "password": "twiggy-demo-2026"})
+        assert login.is_success, email

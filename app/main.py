@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.routing import Route
 
@@ -42,6 +43,15 @@ app.include_router(groups.router)
 @app.exception_handler(Refused)
 def refuse(_: Request, no: Refused) -> JSONResponse:
     return JSONResponse(no.body(), status_code=no.status)
+
+
+@app.exception_handler(RequestValidationError)
+def refuse_bad_request(_: Request, error: RequestValidationError) -> JSONResponse:
+    """The same shape as every other refusal, so the web app can always show `message`."""
+    first = error.errors()[0]
+    where = " ".join(str(part) for part in first["loc"][1:]).replace("_", " ")
+    message = f"{where}: {first['msg'].removeprefix('Value error, ')}" if where else first["msg"]
+    return JSONResponse({"error": "BAD_REQUEST", "message": message}, status_code=422)
 
 
 @app.get("/api/health", tags=["service"])

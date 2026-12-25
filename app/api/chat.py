@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 class ChatMessage(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     conversation_id: str | None = None
+    pick: str | None = Field(default=None, description="Id of a dish card the user tapped")
 
 
 @router.get("/chat")
@@ -51,7 +52,7 @@ async def chat(body: ChatMessage, request: Request, user: SignedIn) -> Streaming
             return conversation | {"history": chats.history(conn, conversation["id"])}
 
     conversation = await anyio.to_thread.run_sync(prepare)
-    stream = _reply(user, session_token(request), conversation, body.message.strip())
+    stream = _reply(user, session_token(request), conversation, body.message.strip(), body.pick)
     return StreamingResponse(
         stream,
         media_type="text/event-stream",
@@ -59,7 +60,9 @@ async def chat(body: ChatMessage, request: Request, user: SignedIn) -> Streaming
     )
 
 
-async def _reply(user: User, token: str, conversation: dict, message: str) -> AsyncIterator[str]:
+async def _reply(
+    user: User, token: str, conversation: dict, message: str, pick: str | None
+) -> AsyncIterator[str]:
     # Imported here so that /mcp and the REST API start fast: LangGraph and Gemini load on the first chat.
     from app.genie.agent import Desk, Memory, answer
     from app.genie.tools import Hands
@@ -90,7 +93,7 @@ async def _reply(user: User, token: str, conversation: dict, message: str) -> As
                     meal=suggestions.moment().meal,
                     ideas=ideas,
                 )
-                reply = await answer(desk, message)
+                reply = await answer(desk, message, pick)
             usage = asdict(desk.usage) | {
                 "tool_calls": hands.calls,
                 "ms": round((time.perf_counter() - started) * 1000),

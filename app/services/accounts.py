@@ -185,6 +185,10 @@ def me(user: User) -> Me:
     return Me(name=user.name, email=user.email, profile=profile_of(user))
 
 
+def throwaway_email(kind: str) -> str:
+    return f"{kind}-{secrets.token_hex(8)}@twiggy.invalid"
+
+
 def create_eval_user(
     conn: Connection, *, diet: Diet, allergens: list[str], city: str, budget: int | None
 ) -> str:
@@ -192,7 +196,7 @@ def create_eval_user(
     return create_user(
         conn,
         name="Eval user",
-        email=f"eval-{secrets.token_hex(8)}@twiggy.invalid",
+        email=throwaway_email("eval"),
         password=None,
         diet=diet,
         allergens=allergens,
