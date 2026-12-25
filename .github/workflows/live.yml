@@ -21,6 +21,17 @@ jobs:
         env:
           URL: ${{ inputs.url }}
 
+  # Tool names, confirmation ids, allergies, budget and planted text, with many users at once.
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: pipx install uv
+      - run: uv sync --frozen
+      - run: uv run python -m evals.contract --url "$URL"
+        env:
+          URL: ${{ inputs.url }}
+
   # Everything a visitor can do, in a real browser.
   browser:
     runs-on: ubuntu-latest

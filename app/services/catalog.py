@@ -407,7 +407,7 @@ def _unsafe_reason(code: str, row: dict, want: Want) -> str:
         return "contain " + label(next((a for a in want.avoid if a in row["allergens"]), want.avoid[0]))
     if want.diet == "jain" and row["veg_type"] == "veg":
         return "are not Jain friendly"
-    return f"do not fit a {want.diet} diet"
+    return f"do not fit {'an' if want.diet == 'eggetarian' else 'a'} {want.diet} diet"
 
 
 def _count(reasons: Counter[str]) -> str:

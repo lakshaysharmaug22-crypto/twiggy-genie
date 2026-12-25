@@ -81,6 +81,13 @@ claude mcp add --transport http twiggy https://twiggy-genie-pearl-kappa.vercel.a
 bash evals/inspector.sh https://twiggy-genie-pearl-kappa.vercel.app
 ```
 
+**The contract**: 15 checks with many users at once, for confirmation ids, allergies, budgets, closed restaurants and
+planted text:
+
+```bash
+uv run python -m evals.contract --url https://twiggy-genie-pearl-kappa.vercel.app
+```
+
 The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`,
 `track_order`, `cancel_order`. The REST API behind the web app is documented at
 [/api/docs](https://twiggy-genie-pearl-kappa.vercel.app/api/docs).

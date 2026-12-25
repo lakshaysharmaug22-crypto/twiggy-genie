@@ -36,6 +36,9 @@ jobs:
           uv run uvicorn app.main:app --port 8000 --log-level warning &
           timeout 30 bash -c 'until curl -sf localhost:8000/api/health; do sleep 1; done'
 
+      - name: The MCP contract, many users at once
+        run: uv run python -m evals.contract
+
       # Without a model: every rule has to hold, whatever happens to Gemini.
       - name: Evals, rules only
         run: |
