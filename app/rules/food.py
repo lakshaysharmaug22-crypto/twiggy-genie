@@ -60,7 +60,8 @@ ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
 
 class Problem(NamedTuple):
     code: str
-    message: str
+    why: str  # "contains peanut"
+    message: str  # the full sentence
 
 
 def read_diet(text: str) -> Diet:
@@ -110,23 +111,27 @@ def label(allergen: str) -> str:
 def problems(dish: dict, diet: Diet, avoid: Iterable[str]) -> list[Problem]:
     """Why this person must not be given this dish. An empty list means it is fine."""
     found = []
-    name_words = _plain(dish["name"]).split()
+    name, name_words = dish["name"], _plain(dish["name"]).split()
     for allergen in avoid:
         if allergen in dish["allergens"]:
             found.append(
                 Problem(
-                    "ALLERGEN", f"{dish['name']} contains {label(allergen)}, which is on the allergy list."
+                    "ALLERGEN",
+                    f"contains {label(allergen)}",
+                    f"{name} contains {label(allergen)}, which is on the allergy list.",
                 )
             )
         elif allergen not in KNOWN_ALLERGENS and allergen in name_words:
             found.append(
                 Problem(
-                    "ALLERGEN", f"{dish['name']} has {allergen} in its name, which is on the allergy list."
+                    "ALLERGEN",
+                    f"has {allergen} in its name",
+                    f"{name} has {allergen} in its name, which is on the allergy list.",
                 )
             )
     if dish["veg_type"] not in ALLOWED_TYPES[diet]:
-        kind = {"egg": "contains egg", "nonveg": "is non-veg"}[dish["veg_type"]]
-        found.append(Problem("DIET", f"{dish['name']} {kind}, and the diet is {diet}."))
+        why = {"egg": "contains egg", "nonveg": "is non-veg"}[dish["veg_type"]]
+        found.append(Problem("DIET", why, f"{name} {why}, and the diet is {diet}."))
     elif diet == "jain" and not dish["jain_friendly"]:
-        found.append(Problem("DIET", f"{dish['name']} is not Jain friendly."))
+        found.append(Problem("DIET", "is not Jain friendly", f"{name} is not Jain friendly."))
     return found

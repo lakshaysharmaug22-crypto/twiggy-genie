@@ -1,0 +1,58 @@
+"""One FastAPI app serves the REST API, the MCP server at /mcp and the built web app, all on one address."""
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from starlette.routing import Route
+
+from app import db, mcp_server
+from app.api import auth, commerce
+from app.errors import Refused
+
+# Genie talks to /mcp through an in-process client, which would log a line per tool call.
+logging.getLogger("httpx2").setLevel(logging.WARNING)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    async with mcp_server.mcp.session_manager.run():
+        yield
+    db.close_pool()
+
+
+app = FastAPI(
+    title="Twiggy Commerce API",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    redoc_url=None,
+)
+app.include_router(auth.router)
+app.include_router(commerce.router)
+
+
+@app.exception_handler(Refused)
+def refuse(_: Request, no: Refused) -> JSONResponse:
+    return JSONResponse(no.body(), status_code=no.status)
+
+
+@app.get("/api/health", tags=["service"])
+def health() -> dict:
+    with db.tx() as conn:
+        counts = conn.execute(
+            "select (select count(*) from restaurants) as restaurants, (select count(*) from dishes) as dishes"
+        ).fetchone()
+    return {"ok": True, **counts}
+
+
+# A plain route, not a mount: a mount would redirect /mcp to /mcp/, and MCP clients do not follow that well.
+app.router.routes.append(Route("/mcp", endpoint=mcp_server.asgi_app))
+
+WEB = Path(__file__).resolve().parent.parent / "web" / "dist"
+if WEB.is_dir():
+    app.frontend("/", directory=str(WEB), fallback="index.html")

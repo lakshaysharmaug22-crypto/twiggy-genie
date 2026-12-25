@@ -11,6 +11,7 @@ from typing import Literal
 from psycopg import Connection
 
 from app.errors import Refused
+from app.places import city_name
 from app.rules import eta
 from app.rules.food import Diet, label, problems, read_allergens, stricter
 from app.rules.limits import MAX_DELIVERY_KM
@@ -31,57 +32,11 @@ CUISINES = (
 
 # Words that say nothing about which dish is wanted.
 FILLER = set(
-    [
-        "a",
-        "an",
-        "the",
-        "some",
-        "any",
-        "something",
-        "anything",
-        "food",
-        "dish",
-        "item",
-        "order",
-        "get",
-        "give",
-        "want",
-        "need",
-        "bring",
-        "please",
-        "me",
-        "my",
-        "i",
-        "for",
-        "of",
-        "in",
-        "on",
-        "with",
-        "and",
-        "or",
-        "to",
-        "from",
-        "at",
-        "is",
-        "that",
-        "this",
-        "near",
-        "best",
-        "good",
-        "nice",
-        "tasty",
-        "restaurant",
-        "place",
-        "meal",
-        "lunch",
-        "dinner",
-        "breakfast",
-        "snack",
-        "today",
-        "tonight",
-        "now",
-        "free",
-    ]
+    """
+    a an the some any something anything food dish item order get give want need bring please me my
+    i for of in on with and or to from at is that this near best good nice tasty restaurant place
+    meal lunch dinner breakfast snack today tonight now free
+    """.split()
 )
 # Words that are really a filter. Models often leave them in the search text, so they are honoured there too.
 CUISINE_WORDS = {
@@ -197,6 +152,11 @@ def _restaurant_fields(row: dict, user: User) -> dict:
     }
 
 
+def base_name(dish: str) -> str:
+    """The name without its size: 'Masala Dosa (Regular)' -> 'Masala Dosa'."""
+    return re.sub(r"\s*\((?:Regular|Large|Combo|Special)\)$", "", dish)
+
+
 # ---------------------------------------------------------------- understanding the search text
 
 
@@ -221,36 +181,39 @@ def _read_want(user: User, query, cuisine, diet, avoid_allergens, min_spice, **f
             rule = "jain"
         else:
             kept.append(word)
-    # "veg thali" and "veg noodles" are dish names, so the word stays when it is part of one.
-    if "veg" in words and kept:
-        kept_with_veg = [w for w in words if w in kept or w == "veg"]
-    else:
-        kept_with_veg = kept
+    if "veg" in words and kept:  # "veg thali" is a dish name, so here the word is also part of the search
+        kept.insert(0, "veg")
     avoid = list(dict.fromkeys([*user.allergens, *user.extra_avoid, *read_allergens(avoid_allergens)]))
-    return Want(
-        query or cuisine or "that", kept_with_veg, cuisine, rule, avoid, min_spice=min_spice, **filters
-    )
+    return Want(query or cuisine or "that", kept, cuisine, rule, avoid, min_spice=min_spice, **filters)
 
 
 def _match_words(rows: list[dict], want: Want) -> tuple[list[dict], bool]:
     """Dishes that match the words, and whether the match is exact.
 
-    Dish names are tried first, then cuisine, then restaurant names, so "chicken biryani" does not
-    return grilled chicken from a place that happens to be called Biryani Hub.
+    Dish names are tried first, then dish and cuisine, then restaurant names. A restaurant only counts
+    when two words of its name are used: "biryani" alone must not find a chicken roll at Biryani Express.
     """
     if want.cuisine:
         rows = [r for r in rows if r["cuisine"].lower() == want.cuisine.lower()]
-    for words in (want.words, [w for w in want.words if w != "veg"]):
+    for words in (set(want.words), set(want.words) - {"veg"}):
         if not words:
             return rows, True
-        for columns in (("name",), ("name", "cuisine"), ("name", "cuisine", "restaurant_name")):
-            hits = [r for r in rows if set(words) <= set(split_words(" ".join(r[c] for c in columns)))]
-            if hits:
+        for is_match in (
+            lambda r: words <= set(split_words(r["name"])),  # noqa: B023
+            lambda r: words <= set(split_words(f"{r['name']} {r['cuisine']}")),  # noqa: B023
+            lambda r: _names_restaurant(words, r),  # noqa: B023
+        ):
+            if hits := [r for r in rows if is_match(r)]:
                 return hits, True
     # Nothing has every word: offer dishes that have some of them, most words first.
     overlap = {r["dish_id"]: len(set(want.words) & set(split_words(r["name"]))) for r in rows}
     best = max(overlap.values(), default=0)
     return [r for r in rows if best and overlap[r["dish_id"]] == best], False
+
+
+def _names_restaurant(words: set[str], row: dict) -> bool:
+    place = set(split_words(row["restaurant_name"]))
+    return len(words & place) >= 2 and words <= place | set(split_words(f"{row['name']} {row['cuisine']}"))
 
 
 # ---------------------------------------------------------------- search
@@ -270,6 +233,7 @@ def search(
     min_spice: int | None = None,
     max_spice: int | None = None,
     include_closed: bool = False,
+    city: str | None = None,
     sort_by: SortBy = "best",
     limit: int = 5,
     dishes_each: int = 3,
@@ -293,14 +257,25 @@ def search(
     )
     rows = _city_rows(conn, user.city)
     asked, exact = _match_words(rows, want)
+    elsewhere = bool(city) and (city_name(city) or city).lower() != user.city.lower()
+    if elsewhere:
+        asked = []
 
-    safe: list[dict] = []
-    unsafe: Counter[str] = Counter()
-    for row in asked:
-        if found := problems(row, want.diet, want.avoid):
-            unsafe[_unsafe_reason(found[0].code, row, want)] += 1
-        else:
-            safe.append(row)
+    safe, unsafe = _split_by_safety(asked, want)
+    instead = ""
+    if asked and not safe:
+        # Everything that matches is unsafe: look for safe dishes from the same kind of kitchen.
+        kitchens = {r["cuisine"] for r in asked}
+        safe, _ = _split_by_safety([r for r in rows if r["cuisine"] in kitchens], want)
+        instead = f"Every match for {want.text!r} was left out for this user's safety: {_count(unsafe)}."
+        exact = False
+    elif rows and not asked and not elsewhere:
+        similar = difflib.get_close_matches(
+            want.text.title(), {r["restaurant_name"] for r in rows}, n=2, cutoff=0.6
+        )
+        if similar:
+            safe, _ = _split_by_safety([r for r in rows if r["restaurant_name"] in similar], want)
+            instead = f"There is no {want.text!r} in {user.city}. The closest name is {' or '.join(similar)}."
 
     left, stopped_at, before = safe, None, safe
     for name, keep in _filters(user, want):
@@ -309,24 +284,32 @@ def search(
             stopped_at = name
             break
 
-    order = _sort_key(user, want, sort_by)
+    by = _sort_key(user, want, sort_by)
+    words = set(want.words)
+
+    def order(row: dict) -> tuple:
+        """Closest names first when nothing matched exactly, then the chosen order."""
+        return (0 if exact else -len(words & set(split_words(row["name"]))), *by(row))
+
     groups: dict[str, list[dict]] = {}
     for row in sorted(left, key=order):
         groups.setdefault(row["restaurant_id"], []).append(row)
 
-    if not rows:
+    if elsewhere:
+        message = f"The user's address is in {user.city}, so a restaurant in {city} cannot deliver to them."
+    elif not rows:
         message = f"Twiggy does not deliver in {user.city} yet."
+    elif instead:
+        message = f"{instead} These are safe dishes that come close." if groups else instead
     elif not asked:
         message = _nothing_like_that(user, want, rows)
-    elif not safe:
-        message = f"Every match for {want.text!r} was left out for this user's safety: {_count(unsafe)}."
     elif stopped_at:
         message = _too_narrow(user, want, stopped_at, before)
     else:
         message = f"{len(groups)} restaurant{'s' * (len(groups) != 1)} in {user.city} match."
         if unsafe:
             message += f" Left out for safety: {_count(unsafe)}."
-    if asked and not exact:
+    if asked and not exact and not instead:
         message = f"No exact match for {want.text!r} in {user.city}; these are the closest dishes. {message}"
 
     return SearchResult(
@@ -339,6 +322,18 @@ def search(
         hidden_for_safety=sum(unsafe.values()),
         message=message,
     )
+
+
+def _split_by_safety(rows: list[dict], want: Want) -> tuple[list[dict], Counter[str]]:
+    """Dishes this person may have, and a count of why the others were left out."""
+    safe: list[dict] = []
+    unsafe: Counter[str] = Counter()
+    for row in rows:
+        if found := problems(row, want.diet, want.avoid):
+            unsafe[_unsafe_reason(found[0].code, row, want)] += 1
+        else:
+            safe.append(row)
+    return safe, unsafe
 
 
 def _filters(user: User, want: Want) -> list[tuple[str, Callable[[dict], bool]]]:
@@ -401,11 +396,8 @@ def _count(reasons: Counter[str]) -> str:
 
 
 def _nothing_like_that(user: User, want: Want, rows: list[dict]) -> str:
-    names = {r["restaurant_name"] for r in rows}
-    similar = difflib.get_close_matches(want.text.title(), names, n=3, cutoff=0.6)
-    hint = f" Restaurants with a similar name: {', '.join(similar)}." if similar else ""
     cuisines = ", ".join(sorted({r["cuisine"] for r in rows if r["is_open"]}))
-    return f"Nothing in {user.city} matches {want.text!r}.{hint} Cuisines open in {user.city}: {cuisines}."
+    return f"Nothing in {user.city} matches {want.text!r}. Cuisines open in {user.city}: {cuisines}."
 
 
 def _too_narrow(user: User, want: Want, stopped_at: str, before: list[dict]) -> str:

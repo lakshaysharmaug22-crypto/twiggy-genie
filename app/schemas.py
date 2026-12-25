@@ -74,6 +74,7 @@ class CartLine(BaseModel):
     unit_price: int
     line_total: int
     veg_type: str
+    jain_friendly: bool
     spice_level: int
     allergens: list[str]
     added_by: str = Field(

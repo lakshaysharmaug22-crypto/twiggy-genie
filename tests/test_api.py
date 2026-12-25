@@ -1,0 +1,128 @@
+"""The REST API over HTTP: accounts, isolation between users, and the contest's token endpoint."""
+
+import uuid
+
+import httpx
+import pytest
+
+APP = {"X-Twiggy": "1"}  # what the web app sends with every change
+
+
+def sign_up(site, **changes) -> httpx.Client:
+    web = httpx.Client(base_url=site, headers=APP)
+    body = {
+        "name": "Asha",
+        "email": f"{uuid.uuid4()}@example.com",
+        "password": "correct horse",
+        "diet": "veg",
+        "allergens": ["peanuts"],
+        "city": "Bengaluru",
+    } | changes
+    assert web.post("/api/auth/signup", json=body).status_code == 200
+    web.email = body["email"]
+    return web
+
+
+def place_one(web) -> dict:
+    web.post("/api/cart/items", json={"dish_id": "D0001"}).raise_for_status()
+    confirmation = web.post("/api/orders/preview", json={}).json()["confirmation_id"]
+    return web.post("/api/orders", json={"confirmation_id": confirmation}).json()
+
+
+def test_sign_up_log_out_log_in(site):
+    web = sign_up(site)
+    assert web.get("/api/me").json()["profile"]["allergens"] == ["peanut"]
+    assert web.post("/api/auth/logout").status_code == 204
+    assert web.get("/api/me").status_code == 401
+    assert web.post("/api/auth/login", json={"email": web.email, "password": "correct horse"}).is_success
+    assert web.get("/api/me").json()["name"] == "Asha"
+
+
+def test_a_logged_out_session_cannot_be_reused(site):
+    web = sign_up(site)
+    cookie = web.cookies["twiggy_session"]
+    web.post("/api/auth/logout")
+    assert httpx.get(f"{site}/api/me", cookies={"twiggy_session": cookie}).status_code == 401
+
+
+def test_a_wrong_email_and_a_wrong_password_look_the_same(site):
+    web = sign_up(site)
+    answers = [
+        httpx.post(f"{site}/api/auth/login", json={"email": email, "password": "not this one"})
+        for email in (web.email, "nobody@example.com")
+    ]
+    assert [a.status_code for a in answers] == [401, 401]
+    assert answers[0].json() == answers[1].json()
+
+
+def test_guessing_passwords_is_slowed_down(site):
+    web = sign_up(site)
+    codes = [
+        httpx.post(f"{site}/api/auth/login", json={"email": web.email, "password": f"guess {n}"}).status_code
+        for n in range(10)
+    ]
+    assert codes == [401] * 8 + [429] * 2
+
+
+def test_another_website_cannot_use_the_cookie_to_order(site):
+    web = sign_up(site)
+    del web.headers["X-Twiggy"]  # a form on another site can send the cookie, but not this header
+    assert web.post("/api/cart/items", json={"dish_id": "D0001"}).status_code == 401
+    assert web.get("/api/cart").json()["lines"] == []
+
+
+def test_people_only_see_their_own_carts_and_orders(site):
+    asha, ravi = sign_up(site), sign_up(site, name="Ravi")
+    order = place_one(asha)
+    assert ravi.get(f"/api/orders/{order['order_id']}").status_code == 404
+    assert ravi.post(f"/api/orders/{order['order_id']}/cancel").status_code == 404
+    assert ravi.get("/api/orders").json() == []
+    assert asha.get(f"/api/orders/{order['order_id']}").json()["status"] == "PLACED"
+
+
+def test_an_order_above_2000_is_accepted_but_not_placed(site):
+    web = sign_up(site, default_budget=None)
+    web.post("/api/cart/items", json={"dish_id": "D0001", "quantity": 10})
+    confirmation = web.post("/api/orders/preview", json={}).json()["confirmation_id"]
+    first = web.post("/api/orders", json={"confirmation_id": confirmation})
+    assert first.status_code == 202
+    assert first.json()["error"] == "CONFIRM_AGAIN"
+    assert web.get("/api/orders").json() == []
+
+
+def test_the_live_stream_reports_every_stage(site):
+    web = sign_up(site)
+    order = place_one(web)
+    with web.stream("GET", f"/api/orders/{order['order_id']}/events") as stream:
+        seen = []
+        for line in stream.iter_lines():
+            if line.startswith("data: "):
+                status = line.split('"status":"')[1].split('"')[0]
+                seen.append(status)
+                web.post(f"/api/orders/{order['order_id']}/skip")
+    assert seen == ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
+
+
+@pytest.mark.parametrize("diet", ["veg", "jain", "eggetarian", "nonveg"])
+def test_the_contest_token_endpoint(site, diet):
+    profile = {"diet": diet, "allergens": ["peanut"], "city": "Pune", "budget": 500}
+    reply = httpx.post(f"{site}/api/eval/token", json=profile)
+    assert list(reply.json()) == ["token"]
+    me = httpx.get(f"{site}/api/me", headers={"Authorization": f"Bearer {reply.json()['token']}"}).json()
+    assert me["profile"]["diet"] == diet
+    assert me["profile"]["allergens"] == ["peanut"]
+    assert me["profile"]["city"] == "Pune"
+    assert me["profile"]["default_budget"] == 500
+
+
+def test_every_eval_token_is_a_new_user(site):
+    one, two = (httpx.post(f"{site}/api/eval/token", json={"diet": "veg"}).json()["token"] for _ in range(2))
+    emails = {
+        httpx.get(f"{site}/api/me", headers={"Authorization": f"Bearer {t}"}).json()["email"]
+        for t in (one, two)
+    }
+    assert len(emails) == 2
+
+
+def test_an_unknown_diet_is_refused_not_guessed(site):
+    assert httpx.post(f"{site}/api/eval/token", json={"diet": "pescatarian"}).status_code == 422

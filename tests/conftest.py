@@ -1,6 +1,8 @@
 """Tests run against a real Postgres, because row locks and constraints are part of what is being tested."""
 
 import os
+import threading
+import time
 import uuid
 
 os.environ["DATABASE_URL"] = os.environ.get(
@@ -9,6 +11,7 @@ os.environ["DATABASE_URL"] = os.environ.get(
 os.environ["GEMINI_API_KEY"] = ""
 
 import pytest
+import uvicorn
 
 from app import db
 from app.seed import seed
@@ -20,6 +23,19 @@ def database():
     seed()
     yield
     db.close_pool()
+
+
+@pytest.fixture(scope="session")
+def site(database) -> str:
+    """The whole app on a real port, so these tests go through HTTP like any outside client."""
+    server = uvicorn.Server(uvicorn.Config("app.main:app", port=0, log_level="error"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    while not server.started:
+        time.sleep(0.02)
+    yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+    server.should_exit = True
+    thread.join(timeout=10)
 
 
 @pytest.fixture

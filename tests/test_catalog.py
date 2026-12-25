@@ -51,9 +51,10 @@ def test_a_restaurant_name_does_not_count_as_a_dish(run, make_user):
 
 def test_an_allergen_that_hides_everything_is_explained(run, make_user):
     found = run(catalog.search, make_user(allergens=["shellfish"], city="Chennai"), query="prawn curry")
-    assert found.total_restaurants == 0
+    assert not found.exact_match
     assert found.hidden_for_safety == 23
     assert "contain shellfish" in found.message
+    assert not any("shellfish" in d.allergens for d in every_dish(found))
 
 
 def test_a_dish_the_city_does_not_have_is_not_invented(run, make_user):
@@ -66,7 +67,8 @@ def test_a_dish_the_city_does_not_have_is_not_invented(run, make_user):
 
 def test_a_restaurant_that_does_not_exist_gets_similar_names(run, make_user):
     found = run(catalog.search, make_user(city="Bengaluru"), query="Spice House 7")
-    assert found.total_restaurants == 0
+    assert not found.exact_match
+    assert "There is no 'Spice House 7'" in found.message
     assert "Spice Kitchen 79" in found.message
 
 

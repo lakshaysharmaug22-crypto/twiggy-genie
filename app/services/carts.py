@@ -181,6 +181,7 @@ def to_cart(user: User, rows: list[dict]) -> Cart:
                 unit_price=r["price"],
                 line_total=r["price"] * r["quantity"],
                 veg_type=r["veg_type"],
+                jain_friendly=r["jain_friendly"],
                 spice_level=r["spice_level"],
                 allergens=r["allergens"],
                 added_by=r["added_by"],

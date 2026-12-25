@@ -183,3 +183,20 @@ def profile_of(user: User) -> Profile:
 
 def me(user: User) -> Me:
     return Me(name=user.name, email=user.email, profile=profile_of(user))
+
+
+def create_eval_user(
+    conn: Connection, *, diet: Diet, allergens: list[str], city: str, budget: int | None
+) -> str:
+    """A throwaway user for one test run. It has no password, so only its token can use it."""
+    return create_user(
+        conn,
+        name="Eval user",
+        email=f"eval-{secrets.token_hex(8)}@twiggy.invalid",
+        password=None,
+        diet=diet,
+        allergens=allergens,
+        default_budget=budget,
+        city=city,
+        is_eval=True,
+    )

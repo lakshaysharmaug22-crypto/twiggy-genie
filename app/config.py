@@ -9,7 +9,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql://postgres@localhost:5433/twiggy_dev"
-    public_url: str = "http://localhost:8000"
+    public_url: str = ""  # only needed when the site is not on Vercel
+    vercel_project_production_url: str = ""  # Vercel sets this one: the site's address without https://
 
     # Genie works without a key: it falls back to the rule-based planner.
     gemini_api_key: str = ""
@@ -21,8 +22,16 @@ class Settings(BaseSettings):
         return [m.strip() for m in self.gemini_models.split(",") if m.strip()]
 
     @property
+    def address(self) -> str:
+        if self.public_url:
+            return self.public_url.rstrip("/")
+        if self.vercel_project_production_url:
+            return f"https://{self.vercel_project_production_url}"
+        return "http://localhost:8000"
+
+    @property
     def is_https(self) -> bool:
-        return self.public_url.startswith("https://")
+        return self.address.startswith("https://")
 
 
 @lru_cache
