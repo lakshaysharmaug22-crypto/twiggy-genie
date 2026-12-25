@@ -82,7 +82,7 @@ def claims_removal(text: str) -> bool:
 
 
 _IN_THE_CART = re.compile(
-    r"\b(?:added|put|got|picked|chose|chosen|includ(?:e|es|ed|ing)|here(?:'s| is| are)|cart (?:now )?(?:has|holds))\b(.*?)"
+    r"\b(?:added|put|got|picked|chose|chosen|includ(?:e|es|ed|ing)|you (?:already )?have|here(?:'s| is| are)|cart (?:now )?(?:has|holds))\b(.*?)"
     r"(?=\b(?:since|because|instead|but|which|that|so|as|from)\b|[.!?]|$)",
     re.IGNORECASE,
 )

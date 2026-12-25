@@ -345,9 +345,10 @@ def test_a_meal_is_planned_again_when_the_group_changes(talk):
 
 def test_one_of_two_plates_can_be_vegetarian(talk):
     delhi = {"diet": "nonveg", "allergens": [], "city": "Delhi", "budget": 3000}
-    *_, mixed = talk(delhi, "2 plates of prawn curry", "can one of them be veg?")
-    assert sum(line["quantity"] for line in mixed.cart["lines"]) == 2
-    assert {line["veg_type"] for line in mixed.cart["lines"]} == {"veg", "nonveg"}
+    prawns, mixed = talk(delhi, "2 plates of prawn curry", "can one of them be veg?")
+    stays, new = sorted(mixed.cart["lines"], key=lambda line: line["veg_type"])
+    assert (stays["dish_id"], stays["quantity"]) == (prawns.cart["lines"][0]["dish_id"], 1)
+    assert (new["veg_type"], new["quantity"]) == ("veg", 1)
 
 
 def test_one_clarifying_question_then_it_acts(talk):

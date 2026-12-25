@@ -166,14 +166,14 @@ class Party:
 _KIND = r"(vegetarian|veg|jain|eggetarian)s?\b"  # a vegan needs more than a diet, so that counts for all
 _SOME_EAT = re.compile(
     rf"\b{COUNT}(?: (?:of|us|them|my|the|friends?|guests?|people|log|colleagues?))*"
-    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}|(?<=\d) {_KIND}(?= ?(?:$|[,.;!?&]|and\b|aur\b|\d)))"
+    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}| (?:\w+n't|do(?:es)? not) eat (?:meat|chicken|non ?-?veg)\b|(?<=\d) {_KIND}(?= ?(?:$|[,.;!?&]|and\b|aur\b|\d)))"
 )
 
 
 def _some_eat(message: str) -> dict[Diet, int]:
     diets: dict[Diet, int] = {}
     for match in _SOME_EAT.finditer(message.lower().replace("’", "'")):
-        kind = (match[2] or match[3]).replace("vegetarian", "veg")
+        kind = (match[2] or match[3] or "veg").replace("vegetarian", "veg")
         diets[kind] = diets.get(kind, 0) + _number(match[1])
     return diets
 
@@ -182,7 +182,7 @@ def party(message: str, plates: int = 0) -> Party | None:
     """'dinner for 4, one of us is jain' -> 4 people, 1 of them Jain. None when everybody can eat the same.
 
     With five plates on the bill, "one of them is jain" is about five people."""
-    diets, people = _some_eat(message), quantity(message) or plates
+    diets, people = _some_eat(message), quantity(_SOME_EAT.sub(" ", message.lower())) or plates
     return Party(people, diets) if diets and people > sum(diets.values()) else None
 
 

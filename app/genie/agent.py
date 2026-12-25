@@ -179,10 +179,10 @@ async def _at_once(desk: Desk, message: str, new: Heard, tapped: bool) -> dict:
     if lost:  # "the one without nuts" has said already what comes instead
         memory.waiting_for = "choice"
         return {"message": message, "note": lost["note"], "aside": lost["aside"]}
-    if not memory.asked and only_names_rules(message):
-        return {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
     if tapped or chosen is not None or meal_for(desk, message):  # "8 now" is not eight of the last dish
         return {"message": message}
+    if not memory.asked and only_names_rules(message):
+        return {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
     return await _take_first(desk, message) or await _change_amounts(desk, message)
 
 

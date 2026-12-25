@@ -5,6 +5,7 @@ and it can never break a rule, because the rules are in the tools. It also plans
 each person inside one budget is arithmetic, and a small model gets that wrong.
 """
 
+import math
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -28,7 +29,7 @@ from app.genie.words import (
     points_back,
     without_rules,
 )
-from app.rules.food import Diet
+from app.rules.food import Diet, problems
 from app.services.catalog import base_name, closest_spelling, split_words
 
 _SWAP = re.compile(
@@ -446,6 +447,9 @@ async def _serve(desk: Desk, everybody: Party, foods: list[str]) -> str:
         for r in found["restaurants"]:
             dishes = [dish | {"cuisine": r["cuisine"]} for dish in r["dishes"]]
             menus.setdefault(r["restaurant_id"], {})[diet] = dishes
+    if desk.hands.cart["lines"] and len(menu := menus.get(desk.hands.cart_restaurant, {})) == len(groups):
+        for diet, _ in groups:  # "can one of them be veg?": the other plates stay as they are
+            menu[diet] = _on_the_bill(desk, diet, everybody.people) + menu[diet]
     tables = [_plates(menu, groups) for menu in menus.values() if len(menu) == len(groups)]
     if not tables:
         return phrases.nowhere_for_all(desk.memory.hinglish)
@@ -457,6 +461,17 @@ async def _serve(desk: Desk, everybody: Party, foods: list[str]) -> str:
     return phrases.for_everybody(plates, everybody.people, place, desk.memory.hinglish)
 
 
+def _on_the_bill(desk: Desk, diet: Diet | None, people: int) -> list[dict]:
+    """The dishes in the cart that these people may have, and that everybody can still pay for."""
+    each = (desk.heard.max_total or math.inf) / people
+    fits = (
+        line
+        for line in desk.hands.cart["lines"]
+        if line["unit_price"] <= each and not problems(line, diet or "nonveg", [])
+    )
+    return [line | {"rating": 5, "cuisine": "", "stays": True} for line in fits]
+
+
 def _plates(menu: dict[Diet | None, list[dict]], groups: list[tuple[Diet | None, int]]) -> list[Plate]:
     """Who gets what: no dish twice if there are others, and two different ones for three people or more."""
     plates: list[Plate] = []
@@ -466,18 +481,22 @@ def _plates(menu: dict[Diet | None, list[dict]], groups: list[tuple[Diet | None,
         others = [dish for name, dish in reversed(dishes.items()) if name not in taken] or menu[diet]
         if diet is None and len(groups) > 1:  # next to vegetarians, the rest gets meat if there is some
             others = [dish for dish in others if dish["veg_type"] == "nonveg"] or others
-        first, *more = others[:2] if many > 2 else others[:1]
+        stay = [dish for dish in others if dish.get("stays")]
+        first, *more = stay[:many][:2] or others[: 2 if many > 2 else 1]
         half = many // 2 if more else 0
         plates += [(first, many - half, diet), *((dish, half, diet) for dish in more)]
     return plates
 
 
 def _how_good(plates: list[Plate]) -> tuple:
-    """A meal and no dessert, something of their own for everybody, meat for those who may, and then the ratings."""
+    """What is on the bill already, a meal and no dessert, something of their own for everybody, meat for those who
+    may, and then the ratings."""
+    stays = any(dish.get("stays") for dish, _, _ in plates)
     different = {base_name(dish["name"]) for dish, _, _ in plates}
     meat = any(dish["veg_type"] == "nonveg" for dish, _, diet in plates if diet is None)
     meal = plates[0][0]["cuisine"] != "Desserts"
-    return meal, len(different) == len(plates), meat, sum(dish["rating"] * many for dish, many, _ in plates)
+    ratings = sum(dish["rating"] * many for dish, many, _ in plates)
+    return stays, meal, len(different) == len(plates), meat, ratings
 
 
 # ------------------------------------------------------------ small steps
