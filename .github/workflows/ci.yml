@@ -6,20 +6,7 @@ on:
   pull_request:
 
 jobs:
-  web:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - run: npm ci
-      - run: npm run build
-
-  server:
+  checks:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -40,11 +27,23 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest -q
 
-      # The evals without a model: every rule has to hold, whatever happens to Gemini.
-      - name: Evals, rules only
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build the web app and start the site
         run: |
-          uv run python -m app.seed
+          uv run python build.py
           uv run uvicorn app.main:app --port 8000 --log-level warning &
           timeout 30 bash -c 'until curl -sf localhost:8000/api/health; do sleep 1; done'
-          uv run python -m evals.run --label ci
+
+      # Without a model: every rule has to hold, whatever happens to Gemini.
+      - name: Evals, rules only
+        run: |
+          uv run python -m evals.run --set all --label ci
           cat evals/results/ci.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Browser tests
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e

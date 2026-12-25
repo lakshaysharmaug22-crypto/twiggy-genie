@@ -426,6 +426,16 @@ details:not([open]) .ticket-result {
   }
 }
 
+@media (max-width: 370px) {
+  .room-top .wordmark {
+    font-size: 0; /* only the sprig fits */
+  }
+
+  .room-top .sprig {
+    font-size: 1.15rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

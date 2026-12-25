@@ -64,6 +64,22 @@
   line-height: 1.25;
 }
 
+/* the smallest phones have no room for name, stepper and price side by side */
+@media (max-width: 370px) {
+  .bill-lines li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .bill-lines .stepper {
+    grid-area: 2 / 2;
+    justify-self: start;
+  }
+
+  .bill-lines .bill-price {
+    grid-area: 1 / 3;
+  }
+}
+
 .bill-price,
 .bill-sums dd,
 .bill-count {

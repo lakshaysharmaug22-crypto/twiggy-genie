@@ -1,0 +1,39 @@
+name: Checks on the live site
+
+# Started by hand after a deployment.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site to test
+        default: https://twiggy-genie-pearl-kappa.vercel.app
+
+jobs:
+  # The official MCP client places, tracks and cancels one order.
+  inspector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: bash evals/inspector.sh "$URL"
+        env:
+          URL: ${{ inputs.url }}
+
+  # Everything a visitor can do, in a real browser.
+  browser:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          SITE: ${{ inputs.url }}

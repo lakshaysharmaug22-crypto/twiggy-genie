@@ -76,13 +76,13 @@ export default function Room({ me, first, onMe, onLogOut }: Props) {
       <header className="room-top">
         <Wordmark />
         <nav>
-          <button onClick={() => setPanel("friends")} className={group.link ? "on" : ""}>
+          <button onClick={() => setPanel("friends")} className={group.link ? "on" : ""} aria-label="Order with friends">
             <UsersThree size={20} /> <span>Order with friends</span>
           </button>
-          <button onClick={() => setPanel("connect")}>
+          <button onClick={() => setPanel("connect")} aria-label="Connect">
             <Plug size={20} /> <span>Connect</span>
           </button>
-          <button onClick={() => setPanel("profile")}>
+          <button onClick={() => setPanel("profile")} aria-label={`${me.name}, your profile`}>
             <UserCircle size={20} /> <span>{me.name}</span>
           </button>
           <button onClick={onLogOut} aria-label="Log out" title="Log out">
