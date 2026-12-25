@@ -21,6 +21,20 @@ jobs:
         env:
           URL: ${{ inputs.url }}
 
+  # The setups for Claude Code and Claude Desktop, in the real programs.
+  clients:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: pipx install uv
+      - run: uv sync --frozen
+      - run: uv run python -m evals.real_clients --url "$URL"
+        env:
+          URL: ${{ inputs.url }}
+
   # Tool names, confirmation ids, allergies, budget and planted text, with many users at once.
   contract:
     runs-on: ubuntu-latest

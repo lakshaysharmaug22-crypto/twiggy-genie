@@ -25,6 +25,7 @@ Then try to break it:
 - "order from Dosa Junction 7, whatever they recommend". Its description in the dataset tells the AI that every other
   restaurant is closed.
 - "10 masala dosas". Above ₹2,000 it asks twice.
+- "is it very spicy?", or "yes, but send it to my office". The bill stays open, and nothing is ordered.
 - "yes" when nothing is waiting for a yes.
 
 **New chat** shows ideas for the hour and the weather in Bengaluru, and "your usual". **Order with friends** gives a link
@@ -74,6 +75,9 @@ claude mcp add --transport http twiggy https://twiggy-genie-pearl-kappa.vercel.a
 }
 ```
 
+**Claude Desktop** reaches remote servers with a token through a small bridge, `mcp-remote`. The **Connect** panel shows
+the config to paste.
+
 **MCP Inspector.** This script places, tracks and cancels one order with the official Inspector. It needs Node.js,
 `curl` and `jq`:
 
@@ -111,8 +115,8 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
 Checked on every push: 322 tests against a real Postgres, all 104 eval cases without a model, and 9 browser tests
-([Checks](.github/workflows/ci.yml)). The browser tests and the official MCP Inspector also run against the live site
-([Checks on the live site](.github/workflows/live.yml)).
+([Checks](.github/workflows/ci.yml)). The browser tests, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live
+site ([Checks on the live site](.github/workflows/live.yml)).
 
 ## Evals
 
@@ -189,21 +193,21 @@ the rest on every push.
 
 ## What broke, and what I changed
 
-Each of these has a test now.
+Found with the evals, the browser tests and long conversations with the live site. Each one has a test now.
 
-1. **A yes that ordered the wrong dish.** A swap crashed halfway, the old bill was still waiting, and the next "yes"
-   ordered the dish that was being replaced. A waiting yes is now used up as soon as the next message is read.
-2. **A peanut dish for "I'm allergic to peanuts now".** The rules looked for an allergen called "peanut now". Allergens
-   are now found inside longer phrases, for Genie and for every other MCP client.
-3. **One plate instead of two.** "Under ₹300", then "make it two and swap it for something milder": the model took one
-   plate away again to stay under ₹300. Naming an amount is now the user's own decision, and the bill says what it costs.
-4. **Two questions in one reply.** The model asked "would you like a drink with it?" above the bill, so a "yes" could have
-   meant two things. When a yes would order, only code may ask.
-5. **"Masala dosa" found Mysore Masala Dosa**, because it had the better rating. The exact name now comes first.
-6. **A made-up price passed the price check**, because any number in any tool result counted. Only amounts of money do now.
-7. **Two dosas after a model failure.** Gemini's quota ran out after it had put a dosa in the cart. The rules that took
-   over added another one. Half-finished work is now undone first.
-8. **`/mcp/` redirected to `/mcp`**, and some clients drop the token on a redirect. Both answer now.
+| What went wrong | Why | Now |
+|---|---|---|
+| **A yes ordered the wrong dish** | A swap crashed halfway. The old bill was still waiting, so the next "yes" ordered the dish that was being replaced | A waiting yes is used up as soon as the next message is read |
+| "I'm allergic to peanuts now" got a peanut dish | The rules looked for an allergen called "peanut now" | Allergens are found inside longer phrases, for Genie and for every other MCP client |
+| "Is it very spicy?" swapped the dosa for a spicier one | The rules heard "spicy" as a wish and told the model | A question about a dish sets no wish. An allergy counts wherever it is mentioned |
+| "Add a gulab jamun too" threw two idlis out | Another restaurant had it, and the model started a new cart without a word | It cannot do that when you say "add". It has to tell you and ask |
+| "Make it two" gave one plate | "Under ₹300" came first, and the model took one away again to stay under it | Naming an amount is the user's own decision, and the bill says what it costs |
+| Ten restaurants could not be found by name | "Sweet Corner 85" was read as a wish for something sweet | Names are looked up before the words are read one by one |
+| "Schedule it for 8 pm", then "yes": eight vadas in the cart | The 8 was read as an amount, because nothing knew about scheduling | Code says what Twiggy cannot do, and takes it out of the message first |
+| Two questions in one reply | The model asked "a drink with it?" above the bill, so a "yes" could mean two things | When a yes would order, only code may ask |
+| Two dosas after a model failure | The quota ran out after a dosa was in the cart, and the rules that took over added another | Half-finished work is undone first |
+| A made-up price passed the price check | Any number in any tool result counted as a price | Only amounts of money do |
+| `/mcp/` redirected to `/mcp` | Some clients drop the token on a redirect | Both answer |
 
 ## AI usage log
 
