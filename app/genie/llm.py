@@ -128,6 +128,10 @@ class GeminiTurn:
             ],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
+        # Gemma thinks for a long time unless it is told not to. The Gemini models here do not by default.
+        self._config_for_gemma = self._config.model_copy(
+            update={"thinking_config": types.ThinkingConfig(thinking_level="minimal")}
+        )
 
     async def next(self, on_text: Callable[[str], None]) -> Step:
         """The next answer, from whichever model speaks first.
@@ -215,7 +219,9 @@ class GeminiTurn:
         contents, parts, meta = self._contents_for(model), [], None
         async with asyncio.timeout(CALL_SECONDS):
             stream = await self._client.aio.models.generate_content_stream(
-                model=model, contents=contents, config=self._config
+                model=model,
+                contents=contents,
+                config=self._config_for_gemma if model.startswith("gemma") else self._config,
             )
             async for chunk in stream:
                 if not speaker.done():
