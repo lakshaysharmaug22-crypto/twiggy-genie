@@ -89,6 +89,18 @@
   }
 }
 
+/* on a phone the rib of the leaf would run through the text, so it moves up behind the headline's top edge */
+@media (max-width: 640px) {
+  .hero .leaf {
+    height: 200%;
+    translate: 0 -41%;
+  }
+
+  .hero {
+    overflow: clip;
+  }
+}
+
 .lead {
   max-width: 36rem;
   margin-top: 2rem;

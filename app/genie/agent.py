@@ -168,6 +168,8 @@ async def hear(state: Turn, runtime: Node) -> dict:
     memory.add(listen(message))
     memory.many = quantity(message) or memory.many
     memory.hinglish = in_hinglish(message) or (memory.hinglish and len(message.split()) <= 3)
+    desk.hands.names |= {dish["dish_id"]: dish["name"] for dish in memory.offered}
+    desk.hands.names |= {dish.dish_id: dish.name for dish in desk.past.last_order}
     desk.emit("heard", {k: v for k, v in memory.heard.items() if v})
     await desk.hands.look_at_cart()
     return await _take_out_unsafe(desk)

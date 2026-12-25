@@ -68,6 +68,7 @@ class Hands:
         self._stack = AsyncExitStack()
         self.calls = 0
         self.seen: dict[str, dict] = {}  # every dish a tool returned this turn, by id
+        self.names: dict[str, str] = {}  # dish and restaurant names by id, so the trace is readable
         self.only_close: set[str] = set()  # dishes and restaurants that came up without matching a search
         self._matched: set[str] = set()  # and those that did match one
         self.cart: dict = {"lines": [], "restaurant_id": None, "total": 0}
@@ -112,7 +113,7 @@ class Hands:
             "id": self.calls,
             "tool": tool,
             "arguments": args,
-            "label": doing(tool, args),
+            "label": doing(tool, args, self.names),
             "status": "running",
         }
         self._emit("step", step)
@@ -142,9 +143,12 @@ class Hands:
         places = data.get("restaurants", [])
         if "restaurant" in data and "dishes" in data:
             places = [data["restaurant"] | {"dishes": data["dishes"]}]
+        self.names |= {line["dish_id"]: line["name"] for line in data.get("lines", []) if "dish_id" in line}
         for place in places:
             self._note_match(place, data.get("exact_match"))
+            self.names[place["restaurant_id"]] = place["name"]
             for dish in place["dishes"]:
+                self.names[dish["dish_id"]] = dish["name"]
                 self.seen[dish["dish_id"]] = dish | {
                     "restaurant_id": place["restaurant_id"],
                     "restaurant_name": place["name"],
@@ -241,23 +245,26 @@ def _simple(schema: dict) -> dict:
 # ------------------------------------------------------------ the readable trace
 
 
-def doing(tool: str, args: dict) -> str:
+def doing(tool: str, args: dict, names: dict[str, str]) -> str:
+    def name(key: str) -> str:
+        return names.get(args.get(key), args.get(key) or "a dish")
+
     match tool:
         case "search_restaurants":
             return "Looking for " + _search_words(args)
         case "get_menu":
-            return f"Opening the menu of {args.get('restaurant_id', 'a restaurant')}"
+            return f"Opening the menu of {name('restaurant_id')}"
         case "add_to_cart":
             if args.get("replace_dish_id"):
-                return f"Swapping {args['replace_dish_id']} for {args.get('dish_id')}"
+                return f"Swapping {name('replace_dish_id')} for {name('dish_id')}"
             if args.get("mode") == "set":
                 amount = args.get("quantity", 1)
                 return (
-                    f"Removing {args.get('dish_id')}"
+                    f"Removing {name('dish_id')}"
                     if amount == 0
-                    else f"Changing {args.get('dish_id')} to {amount}"
+                    else f"Changing {name('dish_id')} to {amount}"
                 )
-            return f"Adding {args.get('quantity', 1)} x {args.get('dish_id')}"
+            return f"Adding {args.get('quantity', 1)} x {name('dish_id')}"
         case "view_cart":
             return "Checking the cart"
         case "preview_order":
