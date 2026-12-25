@@ -242,10 +242,13 @@ async def accept(state: Turn, runtime: Node) -> dict:
     desk.hands.had.add(dish_id)  # its price was on the card
     choice = {"dish_id": dish_id, "quantity": memory.many or 1, "mode": "set", "start_new_cart": True}
     place = next((d["restaurant_id"] for d in memory.offered if d["dish_id"] == dish_id), None)
-    if place == desk.hands.cart_restaurant:  # "something cheaper instead": the old dish makes room for it
-        for line in desk.hands.cart["lines"]:
-            if line["dish_id"] == memory.instead_of != dish_id:
-                choice |= {"replace_dish_id": line["dish_id"], "quantity": memory.many or line["quantity"]}
+    for line in desk.hands.cart["lines"]:
+        if (
+            line["dish_id"] == memory.instead_of != dish_id
+        ):  # "something cheaper instead": as many of the new dish
+            choice["quantity"] = memory.many or line["quantity"]
+            if place == desk.hands.cart_restaurant:  # another restaurant means a new cart anyway
+                choice["replace_dish_id"] = line["dish_id"]
     outcome = await desk.hands.use("add_to_cart", choice, desk.heard)
     memory.offered, memory.instead_of = [], None
     if outcome.ok:

@@ -19,9 +19,10 @@ _ABOUT_HEALTH = re.compile(
     re.IGNORECASE,
 )
 _SAYS_NO = re.compile(r"\b(?:can't|cannot|can not|don't|do not|doesn't|no)\b", re.IGNORECASE)
-_WHEN = re.compile(
-    r",?\s*(?:and |which |that )?(?:it |they )?(?:is |are |'ll |will |should )?(?:arriv\w+|be (?:there|here|with you)|ready|"
-    r"deliver\w+|get(?:s|ting)? (?:here|to you))\b[^.,!?]*?\d+[- ]?min\w*",
+_WHEN = re.compile(  # ", and it'll be with you in about 20 minutes"
+    r",?\s*(?:\b(?:and|which|that)\s+)?(?:\b(?:it|they)\b\s*)?(?:(?:is|are|will|should|'s|'ll|'re)\s+)*(?:\barriv\w+|"
+    r"\bbe (?:there|here|with you|ready|deliver\w+|at your)|\bready|\bdeliver\w+|\bget(?:s|ting)? (?:here|to you))\b"
+    r"[^.,!?]*?\d+[- ]?min\w*",
     re.IGNORECASE,
 )
 
@@ -40,7 +41,8 @@ def without_questions(text: str) -> str:
 
 def without_times(text: str) -> str:
     """The bill under it says when the food arrives, so ", arriving in 28 minutes" would be there twice."""
-    return _WHEN.sub("", text)
+    cut = _WHEN.sub("", text.replace("’", "'"))
+    return re.sub(r"([.!?])\s*[.!?](?=\s|$)", r"\1", cut) if cut != text else text
 
 
 def without_budget_claims(text: str) -> str:

@@ -598,10 +598,23 @@ def test_health_claims_are_dropped(written, kept):
     assert without_health_claims(written) == kept
 
 
-def test_the_time_is_said_once():
-    said = "Added a fiery Schezwan Fried Rice from Royal Co 19, arriving in 28 minutes. Enjoy!"
-    assert without_times(said) == "Added a fiery Schezwan Fried Rice from Royal Co 19. Enjoy!"
-    assert without_times("A dosa that will arrive in just 20 minutes.") == "A dosa."
+@pytest.mark.parametrize(
+    ("written", "kept"),
+    [
+        (
+            "Added a dosa from Royal Co 19, arriving in 28 minutes. Enjoy!",
+            "Added a dosa from Royal Co 19. Enjoy!",
+        ),
+        ("A dosa that will arrive in just 20 minutes.", "A dosa."),
+        ("It's nice and spicy, and it'll be with you in 20 minutes!", "It's nice and spicy!"),
+        ("It's nice and spicy, and it’ll be there in 20 mins!", "It's nice and spicy!"),
+        ("A hot dosa, and it should be ready in about 20 minutes.", "A hot dosa."),
+        ("It is ready to share. It's delivered in 20 min.", "It is ready to share."),
+        ("They're ready to go: two dosas.", "They're ready to go: two dosas."),
+    ],
+)
+def test_the_time_is_said_once(written, kept):
+    assert without_times(written) == kept
 
 
 def test_over_budget_is_not_called_within_budget():

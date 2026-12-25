@@ -14,9 +14,9 @@ class Settings(BaseSettings):
 
     # Genie works without a key: it falls back to the rule-based planner.
     gemini_api_key: str = ""
-    # Tried left to right. Each model has its own free daily quota on the same key, about 500 requests for the
-    # first two and 1,500 for each Gemma.
-    gemini_models: str = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemma-4-26b-a4b-it,gemma-4-31b-it"
+    # Tried left to right. Each model has its own free daily quota on the same key: about 500 requests for each
+    # Gemini and 1,500 for Gemma, which is why it comes last but matters.
+    gemini_models: str = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemma-4-26b-a4b-it"
 
     @property
     def model_chain(self) -> list[str]:

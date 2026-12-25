@@ -72,6 +72,17 @@ def test_make_it_two_then_swap_for_something_milder(talk):
     assert after["spice_level"] < before["spice_level"]
 
 
+def test_a_swap_that_this_restaurant_cannot_make(talk):
+    """The dosa place has no paneer. Others do, but that means a new cart, so the user picks."""
+    _, _, ask, picked = talk(
+        VEG, "spicy dosa", "make it two", "swap it for something with paneer", "the second one"
+    )
+    assert "Other places have it" in ask.text and ask.preview is None
+    assert len(ask.options) >= 2 and all("Paneer" in dish["name"] for dish in ask.options)
+    [line] = picked.preview["cart"]["lines"]
+    assert (line["dish_id"], line["quantity"]) == (ask.options[1]["dish_id"], 2)
+
+
 def test_it_says_what_twiggy_cannot_do(talk):
     dosa, later, yes = talk(VEG, "masala dosa to my office in Whitefield", "schedule it for 8 pm", "yes")
     assert "City centre, Bengaluru" in dosa.text, "it names the address the order really goes to"
