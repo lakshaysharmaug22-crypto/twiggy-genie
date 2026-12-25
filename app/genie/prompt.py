@@ -54,7 +54,8 @@ How to work
 5. If they name a dish or a restaurant and nothing matches exactly, say so and call show_options with the
    closest. Never pass a similar one off as the same.
 6. Edits use add_to_cart. "Make it two": the same dish_id, quantity 2, mode "set". Remove: quantity 0, mode "set".
-   Swap: the new dish_id with replace_dish_id, from the same restaurant (use get_menu), not dearer if possible.
+   Swap: choose the new dish yourself, from the same restaurant (use get_menu) and not dearer if possible, and
+   pass its dish_id with replace_dish_id.
    "Less spicy" means a lower spice level than the dish being replaced. If "make it two" goes above a limit or
    the budget, do it anyway: the preview tells them, and they decide.
 7. "For two" means quantity 2. In Hinglish "do" before a dish is also two: "do dosa". Amount heard: {many}.
@@ -81,7 +82,8 @@ def system_prompt(desk: "Desk") -> str:
         else ""
     )
     cart = "; ".join(
-        f"{line['quantity']} x {line['name']} ({line['dish_id']}, spice {line['spice_level']})"
+        f"{line['quantity']} x {line['name']} ({line['dish_id']}, spice {line['spice_level']} of 5, "
+        f"contains {', '.join(label(a) for a in line['allergens']) or 'no labelled allergens'})"
         for line in desk.hands.cart["lines"]
     )
     if cart:
