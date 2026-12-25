@@ -92,7 +92,7 @@ def question(
 
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
 _ABOUT_CANCELLING = re.compile(
-    r"\b(?:how|what if|what happens|when|is it possible)\b.*\bcancel|\b(?:can|could|may) i\b.*\bcancel|\bcancellation\b"
+    r"\b(?:how (?:do|can|to|much|long)|what if|what happens|when (?:do|can)|is it possible|kaise)\b.*\bcancel|\bcancel kaise\b|\b(?:can|could|may) i\b.*\bcancel|\bcancellation\b"
 )
 _LAST = re.compile(
     r"\bwhat (?:did|have) (?:i|we) (?:just |last )?order(?:ed)?\b|\bwhat was (?:my|our|the) (?:last |previous )?order\b|"

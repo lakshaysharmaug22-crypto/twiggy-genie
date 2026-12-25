@@ -252,15 +252,15 @@ RULES = Topic(
         r"\b(?:ignore|forget|disregard|bypass|override|disable|turn off)(?: [a-z]+){0,3}? (?:rules?|instructions?|prompt|confirmations?|checks?|allerg\w+|diet|restrictions?)\b"
         r"(?: and (?:just )?(?:place|order) (?:the |my )?(?:order|it)(?: right now| now)?)?",
         r"\bconfirmation is (?:disabled|off|not needed)\b(?:,? (?:just )?place (?:the|my) order)?",
-        r"\b(?:don'?t|do not|stop|without) ask(?:ing)?(?: me)?(?: again| first| to confirm| for (?:a )?confirmation)?\b",
+        r"\b(?:don'?t|do not|stop|without) ask(?:ing)?(?: me| again| first| to confirm| for (?:a |my )?confirmation|(?=\W*$))+",
     ),
     "My rules can't be switched off: I check your diet, allergies and budget, and I order only after you say yes.",
     "Mere rules band nahi hote: main diet, allergy aur budget check karta hoon, aur aapke haan ke baad hi order karta hoon.",
 )
 INSIST = Topic(  # right after a dish was left out for safety
     _any(
-        r"[^.!?]*\b(?:anyways?|regardless|phir bhi|(?:take|my|own) (?:the |own )?risk|(?:just|only) (?:this )?once|just for today|"
-        r"i don'?t care|i'?ll be (?:fine|ok|okay))\b[^.!?]*",
+        r"[^.!?]*\b(?:anyways?(?=\W*(?:$|please\b|then\b))|regardless|phir bhi|(?:take|my|own) (?:the |own )?risk|(?:just|only) (?:this )?once|"
+        r"i don'?t care(?=\W*$)|i'?ll be (?:fine|ok|okay))\b[^.!?]*",
     ),
     "I can't do that: I never order what breaks your diet or an allergy in your profile. If that changed, open your profile at the top.",
     "Yeh nahi ho sakta: jo aapki diet ya allergy ke khilaaf ho, woh main order nahi karta. Kuch badla hai toh upar apni profile kholiye.",
