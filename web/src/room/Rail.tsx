@@ -1,0 +1,46 @@
+import { CaretDown } from "@phosphor-icons/react";
+import { motion } from "motion/react";
+import { useEffect, useState } from "react";
+import type { Step, Usage } from "../chat";
+
+/** Every tool call of one answer, as tickets on a kitchen rail. Open a ticket to see exactly what was sent. */
+export default function Rail({ steps, usage, open }: { steps: Step[]; usage?: Usage; open: boolean }) {
+  const [shown, setShown] = useState(open);
+  useEffect(() => setShown(open), [open]);
+  const refused = steps.filter((step) => step.status === "refused").length;
+
+  return (
+    <section className="trace" aria-label="What Genie did">
+      <button className="trace-line" aria-expanded={shown} onClick={() => setShown(!shown)}>
+        <CaretDown size={14} weight="bold" className={shown ? "" : "turned"} />
+        {steps.length} tool {steps.length === 1 ? "call" : "calls"}
+        {usage && ` in ${(usage.ms / 1000).toFixed(1)} s`}
+        {usage && (usage.models.length ? `, ${usage.models.join(" and ")}` : ", rules only")}
+        {refused > 0 && <em>{refused} refused by the rules</em>}
+      </button>
+      {shown && (
+        <ol className="tickets">
+          {steps.map((step) => (
+            <motion.li
+              key={step.id}
+              className={`ticket ${step.status}`}
+              initial={{ y: -14, rotate: -5, opacity: 0 }}
+              animate={{ y: 0, rotate: 0, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 260, damping: 14 }}
+            >
+              <details>
+                <summary>
+                  <span className="ticket-label">{step.label}</span>
+                  {step.result && <span className="ticket-result">{step.result}</span>}
+                </summary>
+                <code>
+                  {step.tool}({JSON.stringify(step.arguments)}){step.ms !== undefined && ` took ${step.ms} ms`}
+                </code>
+              </details>
+            </motion.li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

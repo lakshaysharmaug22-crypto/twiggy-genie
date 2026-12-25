@@ -1,0 +1,221 @@
+/* Colours come from a South Indian canteen: steel counter, banana leaf, turmeric, chilli and white paper bills. */
+:root {
+  --steel: #f0f3f3;
+  --steel-line: #d3dbdc;
+  --steel-deep: #93a5a7;
+  --paper: #fff;
+  --leaf-deep: #0b3b2a;
+  --leaf: #14593e;
+  --leaf-bright: #1d7a53;
+  --turmeric: #f5b81c;
+  --turmeric-soft: #fdefc7;
+  --chilli: #bf2f1b;
+  --chilli-soft: #fbe6e1;
+  --ink: #14231d;
+  --ink-soft: #51645d;
+
+  color: var(--ink);
+  background: var(--steel);
+  color-scheme: light;
+  font: 440 1.0625rem / 1.5 "Anek Latin Variable", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd,
+pre,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+h1,
+h2 {
+  font-stretch: 82%;
+  font-weight: 700;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--turmeric);
+  outline-offset: 2px;
+}
+
+code,
+pre {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.primary,
+.outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 1.15rem 0.25rem;
+  border-radius: 0.6rem;
+  font-weight: 620;
+  text-decoration: none;
+}
+
+.primary {
+  color: var(--paper);
+  background: var(--leaf);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--leaf-bright);
+}
+
+.outline {
+  border: 1.5px solid currentColor;
+}
+
+.outline:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.link {
+  color: var(--leaf);
+  font-weight: 560;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.6rem;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--leaf) 10%, transparent);
+}
+
+/* ---------------------------------------------------------------- marks */
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-stretch: 112%;
+  font-weight: 720;
+  font-size: 1.15rem;
+  white-space: nowrap;
+}
+
+.sprig {
+  fill: var(--turmeric);
+}
+
+.veg-mark {
+  flex: none;
+}
+
+.veg-mark-veg {
+  stroke: #14803c;
+  fill: #14803c;
+}
+
+.veg-mark-egg {
+  stroke: #b47a00;
+  fill: #b47a00;
+}
+
+.veg-mark-nonveg {
+  stroke: #8f2d15;
+  fill: #8f2d15;
+}
+
+.veg-mark :is(circle, path) {
+  stroke: none;
+}
+
+.spice {
+  display: inline-flex;
+  align-items: center;
+  color: var(--steel-line);
+}
+
+.spice svg {
+  fill: currentColor;
+}
+
+.spice .hot {
+  color: var(--chilli);
+}
+
+span.spice:not([role]) {
+  color: var(--ink-soft);
+}
+
+.leaf {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+
+.leaf-veins {
+  fill: none;
+  stroke: #062a1d;
+  stroke-width: 1.6;
+  opacity: 0.38;
+}
+
+.leaf-rib {
+  fill: none;
+  stroke: #6ba06a;
+  stroke-width: 9;
+  opacity: 0.75;
+}

@@ -1,0 +1,354 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: min(100svh, 56rem);
+  padding: 1.2rem clamp(1.1rem, 5vw, 5rem) 2.5rem;
+  color: var(--paper);
+}
+
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+
+  nav {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.7rem, 2vw, 1.2rem);
+    white-space: nowrap;
+  }
+
+  .outline {
+    padding-inline: clamp(0.7rem, 2vw, 1.15rem);
+  }
+
+  .plain {
+    font-weight: 600;
+  }
+}
+
+.hero-body {
+  margin-block: auto;
+  padding-block: 2.5rem 1rem;
+  max-width: 62rem;
+
+  h1 {
+    max-width: 11ch;
+    font-size: clamp(3.4rem, 11vw, 8.6rem);
+    font-stretch: 75%;
+    font-weight: 760;
+    line-height: 0.86;
+  }
+}
+
+/* a slot in the leaf that the bill comes out of */
+.printer {
+  position: absolute;
+  top: 6.4rem;
+  right: clamp(3rem, 7vw, 8rem);
+  width: 20.5rem;
+  padding: 0 0.9rem 2.5rem;
+  overflow: hidden;
+  color: var(--ink);
+  filter: drop-shadow(0 1.1rem 1.2rem rgb(3 24 16 / 0.4));
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 0.6rem;
+    border-radius: 99px;
+    background: #052519;
+  }
+
+  .bill {
+    position: relative;
+    padding-top: 2.1rem;
+  }
+
+  .stamp {
+    top: auto;
+    right: 1.2rem;
+    bottom: 2.1rem;
+    font-size: 1.5rem;
+  }
+
+  .bill-sums {
+    padding-bottom: 3.6rem;
+  }
+}
+
+@media (max-width: 1080px) {
+  .printer {
+    display: none;
+  }
+}
+
+.lead {
+  max-width: 36rem;
+  margin-top: 2rem;
+  font-size: clamp(1.1rem, 1.6vw, 1.3rem);
+}
+
+.hero-ask {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  max-width: 46rem;
+  margin-top: 2rem;
+  padding: 0.9rem 0.9rem 0.9rem 1.2rem;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 1rem;
+
+  textarea {
+    flex: 1;
+    min-width: 0;
+    padding: 0.15rem 0;
+    border: 0;
+    outline: 0;
+    resize: none;
+    background: none;
+    font-size: clamp(1.1rem, 1.7vw, 1.35rem);
+    line-height: 1.35;
+    field-sizing: content;
+  }
+
+  button {
+    flex: none;
+    min-height: 3.1rem;
+    padding: 0.4rem 1.5rem 0.3rem;
+    color: var(--leaf-deep);
+    background: var(--turmeric);
+    border-radius: 0.65rem;
+    font-weight: 700;
+  }
+
+  button:hover {
+    background: #ffc93f;
+  }
+
+  &:focus-within {
+    outline: 3px solid var(--turmeric);
+    outline-offset: 3px;
+  }
+}
+
+.hero-note {
+  max-width: 46rem;
+  margin-top: 0.8rem;
+  font-size: 0.95rem;
+  color: #cfe3d6;
+}
+
+.band {
+  padding: clamp(3rem, 8vw, 6rem) clamp(1.1rem, 5vw, 5rem);
+
+  h2 {
+    font-size: clamp(2.1rem, 4.6vw, 3.6rem);
+  }
+}
+
+.band-lead {
+  max-width: 40rem;
+  margin-top: 0.8rem;
+  color: var(--ink-soft);
+  font-size: 1.1rem;
+}
+
+.bring {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 2rem 4rem;
+  align-items: center;
+  border-top: 1px solid var(--steel-line);
+}
+
+.snippet {
+  padding: 1.3rem 1.4rem;
+  overflow-x: auto;
+  color: #e9f3ec;
+  background: var(--leaf-deep);
+  border-radius: 0.7rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem 2rem;
+  padding: 1.6rem clamp(1.1rem, 5vw, 5rem) 2.2rem;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--steel-line);
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.4rem;
+  }
+}
+
+/* ---------------------------------------------------------------- the ticket on its rail */
+
+.flow {
+  position: relative;
+  overflow-x: clip;
+  margin-top: 2.2rem;
+  padding-bottom: 12.5rem;
+}
+
+.flow-stories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  button {
+    padding: 0.35rem 0.95rem 0.25rem;
+    border: 1.5px solid var(--steel-deep);
+    border-radius: 99px;
+    font-weight: 560;
+  }
+
+  button[aria-pressed="true"] {
+    color: var(--paper);
+    background: var(--leaf);
+    border-color: var(--leaf);
+  }
+}
+
+.flow-rail {
+  position: relative;
+  height: 0.7rem;
+  margin: 4.2rem 0 0;
+  border-radius: 99px;
+  background: linear-gradient(#fafcfc, #aebcbe 45%, #7f9193 60%, #c9d3d4);
+}
+
+.peg {
+  position: absolute;
+  bottom: 1.35rem;
+  translate: -50% 0;
+  color: var(--ink-soft);
+  font-size: 0.98rem;
+  white-space: nowrap;
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -1.62rem;
+    width: 0.95rem;
+    height: 0.95rem;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 3px solid var(--steel-deep);
+  }
+
+  &:first-child {
+    translate: 0 0;
+  }
+
+  &:first-child::after {
+    left: 0.3rem;
+    translate: 0 0;
+  }
+
+  &:last-child {
+    translate: -100% 0;
+  }
+
+  &:last-child::after {
+    left: auto;
+    right: 0.3rem;
+    translate: 0 0;
+  }
+}
+
+.peg-past::after {
+  background: var(--leaf-bright);
+  border-color: var(--leaf-bright);
+}
+
+.peg-now {
+  color: var(--ink);
+  font-weight: 680;
+
+  &::after {
+    background: var(--turmeric);
+    border-color: var(--leaf-deep);
+  }
+}
+
+.flow-ticket {
+  position: absolute;
+  width: min(21rem, 84vw);
+  min-height: 9rem;
+  margin-top: 1.1rem;
+  padding: 1.3rem 1.2rem 1rem;
+  background: var(--paper);
+  border-top: 0.45rem solid var(--turmeric);
+  border-radius: 0.2rem 0.2rem 0.6rem 0.6rem;
+  box-shadow: 0 1rem 2rem -1.2rem rgb(11 59 42 / 0.55);
+
+  strong {
+    font-stretch: 85%;
+    font-size: 1.2rem;
+  }
+
+  p {
+    margin-top: 0.25rem;
+    font-size: 1.05rem;
+    line-height: 1.4;
+  }
+
+  &.stop {
+    border-color: var(--chilli);
+    background: var(--chilli-soft);
+  }
+
+  &.done {
+    border-color: var(--leaf-bright);
+  }
+}
+
+.flow-again {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: var(--leaf);
+
+  &:disabled {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 860px) {
+  .bring {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .peg {
+    font-size: 0; /* the ticket names the station instead */
+  }
+
+  .flow-rail {
+    margin-top: 2.4rem;
+  }
+
+  .hero-ask {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 1rem;
+  }
+}
