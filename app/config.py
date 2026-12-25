@@ -17,10 +17,17 @@ class Settings(BaseSettings):
     # Tried left to right. Each model has its own free daily quota on the same key: about 500 requests for each
     # Gemini and 1,500 for Gemma, which is why it comes last but matters.
     gemini_models: str = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemma-4-26b-a4b-it"
+    # These understand more and give only 20 free answers a day each. So they come first for messages that the rules
+    # do not fully understand, and are not used for "two masala dosas".
+    better_models: str = "gemini-4-hydrogen,gemini-3.8-flash,gemini-3.6-flash"
 
     @property
-    def model_chain(self) -> list[str]:
+    def for_simple(self) -> list[str]:
         return [m.strip() for m in self.gemini_models.split(",") if m.strip()]
+
+    @property
+    def for_hard(self) -> list[str]:
+        return [m.strip() for m in self.better_models.split(",") if m.strip()] + self.for_simple
 
     @property
     def address(self) -> str:

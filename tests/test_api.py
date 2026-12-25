@@ -160,7 +160,7 @@ def test_the_logins_in_the_readme_work(site):
 
 def test_one_visitor_cannot_use_up_the_free_ai_for_everybody(site, monkeypatch):
     class Talks:
-        def __init__(self, *_, only=None):
+        def __init__(self, *_, only=None, **__):
             self.only, self.usage = only, Usage()
 
         async def next(self, on_text):

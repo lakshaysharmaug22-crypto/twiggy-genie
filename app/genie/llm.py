@@ -18,6 +18,7 @@ from app.config import get_settings
 log = logging.getLogger(__name__)
 CALL_SECONDS = 10  # for a whole answer
 PATIENCE = 2.5  # seconds until its first word; after that the next model is asked as well
+BETTER_PATIENCE = 4  # the better models think before they speak
 FIRST_WORD = 7  # seconds until anyone's first word; after that the rules answer, because nobody waits for ten
 SIMPLE_FIRST_WORD = 4.5  # when the rules understand every word of the message, they need not wait that long
 
@@ -101,20 +102,28 @@ class Step:
 class GeminiTurn:
     """The model's side of one user turn: ask, hand back tool results, ask again.
 
+    `simple` is a message that the rules understand as well: it goes to the small models, and waits less long.
     `only` leaves out every other model, to compare them in evals. A name that is not in the chain leaves none, and
     "relay" lets the models take turns, to test that one can carry on with what another has begun.
     """
 
     def __init__(
-        self, system: str, history: list[tuple[str, str]], tools: list[dict], only: str | None = None
+        self,
+        system: str,
+        history: list[tuple[str, str]],
+        tools: list[dict],
+        simple: bool = False,
+        only: str | None = None,
     ):
         settings = get_settings()
         if not settings.gemini_api_key:
             raise NoModel("no GEMINI_API_KEY")
-        self.first_word = FIRST_WORD
+        self._first_word = SIMPLE_FIRST_WORD if simple else FIRST_WORD
+        self._better = set(settings.for_hard) - set(settings.for_simple)
         self._relay = only == "relay"
         self._signed_by: str | None = None  # whose signatures are in the conversation
-        chain = [m for m in settings.model_chain if only in (None, "relay", m)]
+        chain = settings.for_simple if simple and only in (None, "relay") else settings.for_hard
+        chain = [m for m in chain if only in (None, "relay", m)]
         rest = {m: _resting_until.get(m, 0) - time.monotonic() for m in chain}
         # When all of them rest, one that was only busy gets another try. One without quota is no use.
         self._models = [m for m in chain if rest[m] <= 0] or [m for m in chain if rest[m] <= 60]
@@ -142,10 +151,13 @@ class GeminiTurn:
             ],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
-        # Gemma thinks for a long time unless it is told not to. The Gemini models here do not by default.
-        self._config_for_gemma = self._config.model_copy(
-            update={"thinking_config": types.ThinkingConfig(thinking_level="minimal")}
-        )
+
+    def _config_for(self, model: str) -> types.GenerateContentConfig:
+        """The small Gemini models do not think before they answer. The others do, for longer than anyone waits."""
+        if model.endswith("-lite"):
+            return self._config
+        level = "minimal" if model.startswith("gemma") else "low"
+        return self._config.model_copy(update={"thinking_config": types.ThinkingConfig(thinking_level=level)})
 
     async def next(self, on_text: Callable[[str], None]) -> Step:
         """The next answer, from whichever model speaks first.
@@ -156,7 +168,7 @@ class GeminiTurn:
         """
         asked: dict[asyncio.Task, str] = {}
         speaker: asyncio.Future[asyncio.Task] = asyncio.get_running_loop().create_future()
-        give_up_at = time.monotonic() + self.first_word
+        give_up_at = time.monotonic() + self._first_word
         try:
             for model in self._models if len(self._models) > 1 else self._models * 2:
                 left = give_up_at - time.monotonic()
@@ -164,7 +176,9 @@ class GeminiTurn:
                     break
                 if model in self._models:  # not when it has just failed
                     asked[asyncio.create_task(self._ask(model, on_text, speaker))] = model
-                    await self._listen(asked, speaker, min(PATIENCE, left))
+                    await self._listen(
+                        asked, speaker, min(BETTER_PATIENCE if model in self._better else PATIENCE, left)
+                    )
             while asked and not speaker.done() and (left := give_up_at - time.monotonic()) > 0:
                 await self._listen(asked, speaker, left)
             if speaker.done():
@@ -174,7 +188,7 @@ class GeminiTurn:
                 except Exception as error:  # it broke off in the middle
                     self._gave_up(model, error)
             for model in dict.fromkeys(asked.values()) if not speaker.done() else ():
-                self._gave_up(model, TimeoutError(f"not a word in {self.first_word} seconds"))
+                self._gave_up(model, TimeoutError(f"not a word in {self._first_word} seconds"))
         finally:
             for task in asked:
                 task.cancel()
@@ -243,7 +257,7 @@ class GeminiTurn:
             stream = await self._client.aio.models.generate_content_stream(
                 model=model,
                 contents=contents,
-                config=self._config_for_gemma if model.startswith("gemma") else self._config,
+                config=self._config_for(model),
             )
             async for chunk in stream:
                 if not speaker.done():
