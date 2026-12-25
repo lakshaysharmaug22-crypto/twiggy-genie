@@ -146,10 +146,8 @@ class Hands:
         data = _refusal(result.content[0].text) if result.is_error else result.structured_content
         outcome = Outcome(tool, args, not result.is_error, data)
         self._remember(outcome)
-        if tool in (
-            "search_restaurants",
-            "get_menu",
-        ):  # the same question has the same answer all through a turn
+        if tool in ("search_restaurants", "get_menu"):
+            # the same question has the same answer all through a turn
             self._looked_up[question] = outcome
         self._emit(
             "step",

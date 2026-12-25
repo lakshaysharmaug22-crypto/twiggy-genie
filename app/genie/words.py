@@ -209,9 +209,8 @@ _FOR_SOMEONE_ELSE = re.compile(
 
 
 def eat_differently(message: str) -> bool:
-    text = _AVOID_BEFORE.sub(
-        " ", message.lower().replace("’", "'")
-    )  # "so no chicken" is not a wish for chicken
+    # "so no chicken" is not a wish for chicken
+    text = _AVOID_BEFORE.sub(" ", message.lower().replace("’", "'"))
     return bool(_FOR_SOMEONE_ELSE.search(text) and _MEAT.search(_FOR_SOMEONE_ELSE.sub(" ", text)))
 
 

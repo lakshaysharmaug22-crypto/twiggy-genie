@@ -135,9 +135,8 @@ def _with_dishes(desk: Desk, text: str) -> str:
     if dishes := _talked_about(desk, text) or different_dishes(desk.hands.last_search or []):
         desk.offer([dish for dish in dishes if dish["can_order"]][:3])
     why = phrases.reason(desk.hands.last_message)
-    if desk.hands.found_nothing and phrases.nearest_told(
-        why
-    ):  # in these words, a "yes" takes the nearest one
+    if desk.hands.found_nothing and phrases.nearest_told(why):
+        # in these words, a "yes" takes the nearest one
         return phrases.nothing_fits(why, desk.memory.hinglish)
     return text
 

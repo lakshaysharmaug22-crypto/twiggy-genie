@@ -96,9 +96,8 @@ def dishes_claimed(text: str, dishes: Iterable[str]) -> set[str]:
     parts = [part for found in _IN_THE_CART.findall(text.replace("’", "'")) for part in found]
     said = " | ".join(" ".join(split_words(part)) for part in parts)
     found = set()
-    for name in sorted(
-        {base_name(dish) for dish in dishes}, key=len, reverse=True
-    ):  # Mysore Masala Dosa first
+    # The longest names first, so that a Mysore Masala Dosa is not taken for a Masala Dosa too.
+    for name in sorted({base_name(dish) for dish in dishes}, key=len, reverse=True):
         words = " ".join(split_words(name))
         if re.search(rf"\b{words}\b", said):
             found.add(name)

@@ -33,9 +33,8 @@ EVERYTHING = re.compile(
 _ONLY_THE = re.compile(  # "just the dosa then", "remove everything except the dosa"
     r"\b(?:just|only|sirf) (?:the|that|this)\b|\beverything (?:except|but)\b|\bkeep (?:just|only)\b"
 )
-_AMOUNT_OF = re.compile(
-    r"\b(?:make|change|set) (?!me\b)"
-)  # "make the biryani two", but not "make me two biryanis"
+# "make the biryani two", but not "make me two biryanis"
+_AMOUNT_OF = re.compile(r"\b(?:make|change|set) (?!me\b)")
 _KNOWN = set(
     split_words(
         """

@@ -43,7 +43,7 @@ from app.genie.claims import (
 )
 from app.genie.desk import Desk, Memory
 from app.genie.faq import fixed_answers
-from app.genie.foods import dishes_named, food_words
+from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.loop import ask_model
 from app.genie.planner import group, meal_for, plan
 from app.genie.questions import question
@@ -145,7 +145,8 @@ def _what_it_points_to(desk: Desk, message: str) -> str:
         memory.instead_of = next((line["dish_id"] for line in desk.hands.cart["lines"]), None)
     nearest = phrases.nearest_told(desk.history[-1][1]) if desk.history else ""
     told, takes_it = set(split_words(nearest)), is_yes(message) or leaves_it_to_you(message)
-    if set(split_words(message)) & told or (nearest and takes_it and not memory.on_screen):
+    names_it = set(split_words(message)) & told and not not_wanted(message)
+    if names_it or (nearest and takes_it and not memory.on_screen):
         memory.heard |= {"max_total": None, "max_price": None, "max_eta": None}
         return f"{quantity(message) or ''} {nearest}".strip() if set(food_words(message)) <= told else message
     return message
@@ -296,9 +297,8 @@ async def _put_in_cart(desk: Desk, dish_id: str) -> str:
     choice = {"dish_id": dish_id, "quantity": memory.many or 1, "mode": "set", "start_new_cart": True}
     place = next((d["restaurant_id"] for d in memory.offered if d["dish_id"] == dish_id), None)
     for line in desk.hands.cart["lines"]:
-        if (
-            line["dish_id"] == memory.instead_of != dish_id
-        ):  # "something cheaper instead": as many of the new dish
+        # "something cheaper instead": as many of the new dish
+        if line["dish_id"] == memory.instead_of != dish_id:
             choice["quantity"] = memory.many or line["quantity"]
             if place == desk.hands.cart_restaurant:  # another restaurant means a new cart anyway
                 choice["replace_dish_id"] = line["dish_id"]
@@ -316,9 +316,8 @@ async def tell(state: Turn, runtime: Node) -> dict:
     memory.waiting_for = "nothing"  # `check` prints an open bill again under the answer
     say = await answer(desk, scene)
     if choosing and choosing == memory.offered and not desk.hands.cart_changed:
-        memory.waiting_for = (
-            "choice"  # the question was about them, so "yes, that one" still means one of them
-        )
+        # the question was about them, so "yes, that one" still means one of them
+        memory.waiting_for = "choice"
     return {"say": say}
 
 
@@ -357,9 +356,8 @@ async def welcome(state: Turn, runtime: Node) -> dict:
 
 async def clarify(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
-    if (
-        memory.on_screen and not state["message"]
-    ):  # "the healthier one" has its answer, and the choice is still open
+    if memory.on_screen and not state["message"]:
+        # "the healthier one" has its answer, and the choice is still open
         desk.offer(memory.offered, memory.instead_of)
         return {"question": phrases.choices(len(memory.offered), memory.hinglish)}
     memory.asked, memory.waiting_for = True, "answer"
@@ -566,7 +564,6 @@ def _above_the_bill(desk: Desk, say: str) -> str:
     if desk.memory.over_budget:
         say = without_budget_claims(say)
     if desk.edits and not names_a_dish(say, [line["name"] for line in desk.hands.cart["lines"]]):
-        say = (
-            f"{phrases.cart_now(desk.hands.cart, desk.memory.hinglish)} {say}".strip()
-        )  # "Good choice!" of what?
+        # "Good choice!" of what?
+        say = f"{phrases.cart_now(desk.hands.cart, desk.memory.hinglish)} {say}".strip()
     return say
