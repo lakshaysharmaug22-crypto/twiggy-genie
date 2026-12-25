@@ -31,6 +31,7 @@ from app import db
 from app.config import get_settings
 from app.errors import Refused
 from app.rules.food import Diet, as_list, read_diet, stricter
+from app.rules.limits import MAX_QUANTITY
 from app.schemas import Cart, Menu, Order, Preview, SearchResult
 from app.services import accounts, carts, catalog, orders
 from app.services.orders import AskAgain
@@ -276,7 +277,7 @@ def add_to_cart(
     conn,
     user,
     dish_id: Annotated[str, Field(description="Like 'D0001'. Always use the id: dish names repeat")],
-    quantity: Annotated[int, Field(ge=0, le=50, description="How many")] = 1,
+    quantity: Annotated[int, Field(ge=0, description=f"How many, at most {MAX_QUANTITY}")] = 1,
     mode: Annotated[
         Literal["add", "set"],
         Field(

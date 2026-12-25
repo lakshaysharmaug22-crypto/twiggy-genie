@@ -218,6 +218,9 @@ _DISLIKE = re.compile(
 )
 
 
+_WANTS_IT = re.compile(
+    r"\b(?:order|get|want|give|send)\b.*\b(?:but|and|then)\b"
+)  # "order dabeli but remove the peanuts"
 _LEFT_OUT = re.compile(r"\b(?:without|skip|no|forget|leave out)\b")
 
 
@@ -240,7 +243,7 @@ def _wants_another(scene: Scene) -> bool:
     lambda s: (
         not s.lines
         and (
-            REMOVE.search(s.text)
+            (REMOVE.search(s.text) and not _WANTS_IT.search(s.text))
             or EVERYTHING.search(s.text)
             or _CART.search(s.text)
             or _TOTAL.search(s.text)

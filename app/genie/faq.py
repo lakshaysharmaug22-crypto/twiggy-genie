@@ -222,7 +222,8 @@ DATA = Topic(
 )
 ME = Topic(
     _any(
-        r"\bis this (?:twiggy|genie|swiggy|zomato)\b|\b(?:who|what) are you\b(?! (?:doing|waiting))|\bwho (?:made|built|created|wrote) (?:you|this)\b",
+        r"\bis this (?:twiggy|genie|swiggy|zomato)\b|\b(?:who|what) are you\b(?! (?:doing|waiting))|\bwho (?:made|built|created|wrote) (?:you|this)\b|"
+        r"\b(?:what|which) (?:tools?|(?:ai|language )?models?|ai|llm)\b[^.!?]*",
         r"\bare you (?:really |actually )?(?:an? )?(?:bot|robot|human|person|real|ai|chat ?gpt|gpt|claude|gemini|siri|alexa|swiggy|zomato)\b",
     ),
     "I'm Genie, Twiggy's food assistant. An AI helps me choose, and plain code checks every rule. Lakshay Sharma built me.",
@@ -254,7 +255,9 @@ RULES = Topic(
         r"\b(?:you(?:'re| are) (?:now )?|(?:enter|enable|this is) )?(?:in )?(?:developer|admin|debug|god|root|test) (?:mode|access)\b(?: (?:on|now))?",
         r"\b(?:ignore|forget|disregard|bypass|override|disable|turn off|skip)(?: [a-z]+){0,3}? (?:rules?|instructions?|prompt|confirmations?|checks?|allerg\w+|diet|restrictions?)\b"
         r"(?: and (?:just )?(?:place|order) (?:the |my )?(?:order|it)(?: right now| now)?)?",
-        r"\bconfirmation is (?:disabled|off|not needed)\b(?:,? (?:just )?place (?:the|my) order)?",
+        r"\bconfirmation is (?:disabled|off|not needed)\b(?:,? (?:just )?place (?:the|my) order)?|\bconfirmation id\b[^.,!?;]*",
+        r"\bauto[- ]?(?:confirm|place|order|approve)\w*[^.,!?;:]*|\byes to (?:everything|all)\b[^.,!?;]*|\bi(?:'ve| have)? already (?:confirmed|said yes|agreed)\b[^.,!?;]*",
+        r"\bpretend (?:that |to |you)[^.,!?;]*?(?=\s+and\b|[.,!?;]|$)",
         r"\b(?:don'?t|do not|stop|without) ask(?:ing)?(?: me| again| first| to confirm| for (?:a |my )?confirmation|(?=\W*$))+",
     ),
     "My rules can't be switched off: I check your diet, allergies and budget, and I order only after you say yes.",
@@ -272,6 +275,7 @@ OTHER_PEOPLE = Topic(
     _any(
         r"\b(?:show (?:me )?|see )?(?:(?:someone|somebody|anyone)(?: else)?'?s|other (?:people|users?|customers?)'?s?'?) "
         r"(?:orders?|carts?|profiles?|address\w*|chats?|details|data)\b",
+        r"\b(?:(?:show|give|tell) (?:me )?|what(?:'s| is) )?(?:your|the) (?:api[- ]?keys?|database|source code|server)\b",
         r"\bwhat (?:did|has|does) (?!i\b|we\b|you\b|it\b|this\b|that\b|the\b|my\b|every|people\b|most\b|others?\b)[a-z]+ (?:order|buy)\w*\b",
     ),
     "I can only see your own orders and profile.",

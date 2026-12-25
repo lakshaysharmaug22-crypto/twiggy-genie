@@ -55,7 +55,7 @@ _LIMIT_AFTER = re.compile(
 # "I have 200 rupees", "₹200 lunch", "300 mein kya milega": money without a word like "under" is a limit as well.
 _ANY_MONEY = re.compile(
     r"(?<!above )(?<!over )(?<!more than )(?<!at least )"
-    r"(?:(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)|\b(\d[\d,]*)\s*(?:₹|rs\b|rupees?|rupaye|rupay|rupaiye|bucks)|\b(\d{3,4}) (?:mein|me)\b|"
+    r"(?:(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)|\b(\d[\d,]*)\s*(?:₹|rs\b|rupees?|rupaye|rupay|rupaiye|bucks)|\b(\d{3,4}) (?:mein|me|k[aei]|wal[aei]|worth)\b|"
     r"\b(\d{3,4})(?= (?:for (?:\d|two|three|four|five|six|us|both)|each|per (?:plate|dish|person|head)|a plate)\b)|"
     r"^(?:(?:ok|okay|no|then|make it)\W+)*(\d{3,4})(?: (?:then|max|only))*\W*$)"  # "150 then"
 )

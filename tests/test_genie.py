@@ -441,6 +441,14 @@ def test_another_after_a_no_is_another_dish(talk):
     assert shown and catalog.base_name(first.cart["lines"][0]["name"]) not in shown
 
 
+def test_more_plates_than_fit_in_an_order(talk):
+    """ "Input should be less than or equal to 50", it once told a guest."""
+    asked, bill, too_many = talk(VEG, "100 masala dosas", "masala dosa", "make it 60")
+    assert "At most 50 of one dish fit in an order" in asked.text
+    assert "At most 50 of one dish fit in an order" in too_many.text
+    assert too_many.cart["lines"] == bill.cart["lines"]
+
+
 def test_place_the_order_with_more_words_gets_the_bill_once_more(talk):
     bill, again, placed = talk(VEG, "masala dosa", "ok leave that, place the order", "yes")
     assert again.order is None

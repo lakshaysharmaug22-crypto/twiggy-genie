@@ -68,7 +68,7 @@ from app.genie.words import (
     wants_meat,
 )
 from app.rules.food import problems, stricter, unrecorded
-from app.rules.limits import SECOND_YES_ABOVE
+from app.rules.limits import MAX_QUANTITY, SECOND_YES_ABOVE
 from app.services.catalog import base_name, split_words
 from app.services.memory import Past
 
@@ -178,7 +178,8 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     if new.diet:  # "something veg" after "I'm vegetarian" does not end that rule
         memory.diet_for_now = diet_for_now(message) and (memory.diet_for_now or not memory.heard["diet"])
     memory.add(new)
-    memory.many = quantity(message) or memory.many
+    if (many := quantity(message) or 0) and many <= MAX_QUANTITY:
+        memory.many = many
     memory.hinglish = in_hinglish(as_typed) or (memory.hinglish and len(as_typed.split()) <= 3)
     hands.names |= {dish["dish_id"]: dish["name"] for dish in memory.offered}
     hands.seen |= {dish["dish_id"]: dish for dish in memory.offered}
