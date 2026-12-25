@@ -14,7 +14,7 @@ from app.genie.words import (
     NUMBER_WORDS,
     SMALL_TALK,
     Heard,
-    asks_about_cart,
+    asks_about_it,
     clauses,
     is_cancel,
     is_number,
@@ -24,6 +24,7 @@ from app.genie.words import (
     quantity,
     without_rules,
 )
+from app.rules.food import read_allergens, unrecorded
 from app.services.catalog import CUISINE_WORDS, FILLER, base_name, closest_spelling, split_words
 
 _REMOVE = re.compile(r"\b(?:remove|delete|drop|take out|hata ?o|hata do|nikal do)\b")
@@ -135,7 +136,7 @@ class Planner:
                 {"order_id": order_id[0].upper()} if order_id else {},
             )
             return phrases.for_people(outcome.data["message"])
-        if self.lines and asks_about_cart(text) and not _wishes(text) and not food_words(text):
+        if self.lines and asks_about_it(text) and not _wishes(text) and self._in_cart(text):
             return phrases.about_cart(self.hands.cart, self.hinglish)
         if self.lines and (said := await self._edit(text)):
             return said
@@ -143,6 +144,11 @@ class Planner:
         if not self.lines and self.offered and many and points_back(text):
             return await self._add(self.offered[0], many)
         return await self._order(text, many)
+
+    def _in_cart(self, text: str) -> bool:
+        """Whether a question is about the cart: "is the dosa spicy?" with a dosa in it, "does it have nuts?"."""
+        dishes = [food for food in food_words(text) if unrecorded(read_allergens([food]))]
+        return not dishes or self._line(" ".join(dishes)) is not None
 
     # ------------------------------------------------------------ changing the cart
 

@@ -79,6 +79,13 @@ def test_it_says_what_twiggy_cannot_do(talk):
     assert yes.order["deliver_to"] == "City centre, Bengaluru"
 
 
+@pytest.mark.parametrize("question", ["is it very spicy?", "does it have peanuts?", "is the dosa vegan?"])
+def test_a_question_does_not_change_the_cart(talk, question):
+    dosa, answer = talk(VEG, "masala dosa", question)
+    assert "spice 2 of 5" in answer.text
+    assert answer.preview["cart"] == dosa.preview["cart"]
+
+
 def test_yes_to_another_address_is_not_a_yes(talk):
     _, reply = talk(VEG, "masala dosa", "yes, but deliver it to my office")
     assert reply.order is None

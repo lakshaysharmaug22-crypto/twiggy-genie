@@ -104,8 +104,9 @@ _LIST = rf"{_THING}(?:\s*(?:,|and|or|&|aur|ya)\s*(?:no |any )?{_THING})*"
 _AVOID_BEFORE = re.compile(
     rf"\b(?:no|without|avoid|skip|bina|not? (?:eat|have)|(?:can't|cannot|can not|don't|do not) (?:eat|have))\s+({_LIST})\b"
 )
-_AVOID_AFTER = re.compile(
-    rf"\b({_THING})\s*-?\s*(?:free|allergy|allergies|allergic|intolerant|intolerance|se allergy|nahi|nahin|mat)\b"
+_AVOID_AFTER = re.compile(rf"\b({_THING})\s*-?\s*(?:free|nahi|nahin|mat)\b")
+_HAS_ALLERGY = re.compile(
+    rf"\b({_THING})\s*-?\s*(?:allergy|allergies|allergic|intolerant|intolerance|se allergy)\b"
 )
 _ALLERGIC_TO = re.compile(r"\b(?:allergic to|allergy to|allergy of|intolerant to)\b")
 _JOINERS = {",", "&", "and", "or", "aur", "ya"}
@@ -166,8 +167,13 @@ _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
 
 
 def listen(message: str, now: datetime | None = None) -> Heard:
-    """Pull every limit and safety rule out of one message."""
-    text = " ".join(message.lower().replace("’", "'").split())
+    """Pull every limit and safety rule out of one message.
+
+    "Is it spicy?" asks about the dish and does not wish for a spicy one, so such a question sets no limit. An
+    allergy counts wherever it is mentioned.
+    """
+    everything = " ".join(message.lower().replace("’", "'").split())
+    text = " ".join(s for s in re.split(r"(?<=[.?!])\s+", everything) if not asks_about_it(s))
     heard = Heard()
 
     if amount := _rupees(text):
@@ -196,12 +202,13 @@ def listen(message: str, now: datetime | None = None) -> Heard:
             heard.avoid.extend(also_avoid)
 
     named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(text)]
+    named += [m[1] for m in _HAS_ALLERGY.finditer(everything)]
     things = [
         re.sub(r"^(?:any|the|no)\s+", "", t.strip())
         for n in named
         for t in re.split(r",|&|\band\b|\bor\b|\baur\b|\bya\b", n)
     ]
-    things += _allergic_to(text)[0]
+    things += _allergic_to(everything)[0]
     heard.avoid.extend(a for a in read_allergens(things) if a not in heard.avoid)
     return heard
 
@@ -217,6 +224,7 @@ def without_rules(message: str) -> str:
     for pattern in (
         _AVOID_BEFORE,
         _AVOID_AFTER,
+        _HAS_ALLERGY,
         _LIMIT_BEFORE,
         _LIMIT_AFTER,
         _ANY_MONEY,
@@ -286,15 +294,20 @@ def is_cancel(message: str) -> bool:
     return bool(re.search(r"(?<!\bif i )(?<!\bif we )\bcancel\b", message.lower()))
 
 
-# "Is it spicy?", "how much is that?", "kitna hua?": a question about what is in the cart, not a wish for it.
-_ABOUT_CART = re.compile(
-    r"^(?:so |and |but |wait,? |aur )*(?:is|are|does|how|when|what's|whats|what is|kitn[aei]|kab|kya)\b"
-    r".*\b(?:it|this|that|they|these|cart|bill|total|order|yeh?|isme|hua|hai|aayega)\b"
+_ASKS = re.compile(
+    r"^(?:(?:so|and|but|wait|ok|okay|aur)\W+)*(?:"
+    r"(?:is|are|does|will|can|has) (?:it|this|that|they|these|those|the|my)\b|"
+    r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
+    r"how [a-z]+ is (?:the|my)\b|what(?:'s| is) in (?:the|my)\b|"
+    r"(?:kitn[aei]|kab)\b|kya (?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\bkya\b)"
 )
+_ANYTHING_LIKE_IT = re.compile(r"\b(?:there|anything|something|(?:do|have) you|you (?:have|got))\b")
 
 
-def asks_about_cart(message: str) -> bool:
-    return bool(_ABOUT_CART.search(message.strip().lower()))
+def asks_about_it(message: str) -> bool:
+    """ "Is it spicy?", "will this take long?", "kitna hua?": about a dish or bill they see, not a wish for one."""
+    text = message.strip().lower()
+    return bool(_ASKS.search(text)) and not _ANYTHING_LIKE_IT.search(text)
 
 
 def is_greeting(message: str) -> bool:

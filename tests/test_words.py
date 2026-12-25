@@ -359,3 +359,27 @@ def test_a_time_on_the_clock_is_a_delivery_limit(message, minutes):
 )
 def test_what_twiggy_cannot_do_is_taken_out(message, topics, rest):
     assert cannot_do(message) == (topics, rest)
+
+
+@pytest.mark.parametrize(
+    ("message", "heard"),
+    [
+        # Questions about what is on the bill are not wishes
+        ("is it very spicy?", Heard()),
+        ("is the dosa jain friendly?", Heard()),
+        ("yeh teekha hai kya?", Heard()),
+        ("will it arrive in 30 minutes?", Heard()),
+        ("are these gluten free?", Heard()),
+        # These are
+        ("do you have something spicy?", Heard(min_spice=4)),
+        ("which is the cheapest under 200?", Heard(max_total=200)),
+        ("how about something jain?", Heard(diet="jain")),
+        ("is there anything vegan?", Heard(diet="veg", avoid=["dairy"])),
+        # And an allergy counts wherever it is mentioned
+        ("does it have nuts? I can't eat spicy food", Heard(max_spice=1)),
+        ("is it spicy, and I am allergic to peanuts", Heard(avoid=["peanut"])),
+        ("is that ok with my nut allergy?", Heard(avoid=["peanut", "tree_nut"])),
+    ],
+)
+def test_a_question_is_not_a_wish(message, heard):
+    assert listen(message) == heard
