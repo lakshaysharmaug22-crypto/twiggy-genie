@@ -980,13 +980,21 @@ def test_when_nothing_is_that_cheap_a_yes_takes_the_nearest(site, make_user):
     assert reply.endswith("Shall I take that one anyway?")
 
 
+def test_go_with_that_takes_the_dish_that_was_recommended(site, make_user):
+    """It recommended the second dish on screen, and "ok go with that" took the first."""
+    menu = call("get_menu", restaurant_id="R001")
+    cards = call("show_options", dish_ids=["D0001", "D0003"], reply="I would take the Rava Upma.")
+    _, _, memory = turn(site, make_user(), "mysore masala dosa or rava upma?", menu, cards)
+    assert [dish["dish_id"] for dish in memory.offered] == ["D0003", "D0001"]
+
+
 def test_two_dishes_in_one_message_both_stay(site, make_user, run):
     """ "Pav bhaji and a dabeli": the second one once took the place of the first."""
     user = make_user()
     both = Step(
         "", [*call("add_to_cart", dish_id="D0001").calls, *call("add_to_cart", dish_id="D0003").calls]
     )
-    turn(site, user, "schezwan fried rice and veg manchurian", both, Step("Both are on the way to you.", []))
+    turn(site, user, "mysore masala dosa and rava upma", both, Step("Both are on the way to you.", []))
     assert [line.dish_id for line in run(carts.view, user).lines] == ["D0001", "D0003"]
 
 
@@ -995,7 +1003,7 @@ def test_the_model_can_swap_one_of_two_plates(site, make_user, run):
     run(carts.add, user, "D0001", 2)
     menu = call("get_menu", restaurant_id="R001")
     swap = call("add_to_cart", dish_id="D0003", replace_dish_id="D0001", reply="One of each now.")
-    turn(site, user, "swap one of them for the manchurian", menu, swap)
+    turn(site, user, "swap one of them for the upma", menu, swap)
     assert {line.dish_id: line.quantity for line in run(carts.view, user).lines} == {"D0001": 1, "D0003": 1}
 
 

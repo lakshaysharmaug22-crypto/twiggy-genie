@@ -73,7 +73,7 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
             )
             continue
         if not step.calls:
-            return _with_dishes(desk, step.text)
+            return _as_said(desk, _with_dishes(desk, step.text))
         if step.text:  # a remark on the way to a tool call; the trace already shows what is happening
             desk.emit("replace", {"text": ""})
         replies = [call.arguments.pop("reply", "") for call in step.calls]
@@ -82,9 +82,7 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
         refused = any("error" in result for _, result in results)
         answered = desk.edits >= needed or results[-1][1].get("shown")
         if replies[-1] and answered and not refused:
-            return " ".join(
-                dict.fromkeys(filter(None, replies))
-            )  # two dishes in one step: a sentence for each
+            return _as_said(desk, " ".join(dict.fromkeys(filter(None, replies))))  # a sentence for each dish
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 
 
@@ -141,6 +139,19 @@ def _with_dishes(desk: Desk, text: str) -> str:
         why
     ):  # in these words, a "yes" takes the nearest one
         return phrases.nothing_fits(why, desk.memory.hinglish)
+    return text
+
+
+def _as_said(desk: Desk, text: str) -> str:
+    """The dish that the reply names first comes first on screen, because "ok, go with that" takes the first one."""
+    cards, words = desk.memory.on_screen, text.lower()
+
+    def place(dish: dict) -> int:
+        at = words.find(base_name(dish["name"]).lower())
+        return at if at >= 0 else len(words)
+
+    if (ordered := sorted(cards, key=place)) != cards:
+        desk.offer(ordered, desk.memory.instead_of)
     return text
 
 
