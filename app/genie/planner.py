@@ -14,6 +14,7 @@ from app.genie.words import (
     NUMBER_WORDS,
     SMALL_TALK,
     Heard,
+    adds,
     asks_about_it,
     clauses,
     is_cancel,
@@ -60,7 +61,6 @@ _ORDER_BY = {
     "rating": re.compile(r"\b(?:top|best|highest) rated\b"),
 }
 _AND = re.compile(r",|\+|&|\band\b|\baur\b|\bwith\b")
-_ADDING = re.compile(r"\b(?:add|also|bhi|along with|one more)\b")
 _TIMES = re.compile(r"x\d{0,2}|\d{1,2}x")  # "x3", "3x"
 
 # Words around a dish that are not part of its name, on top of ordinary small talk.
@@ -91,6 +91,13 @@ def dishes_named(message: str) -> list[tuple[str, int | None]]:
         if words and not (len(words) == 1 and words[0].isdigit()):
             dishes.append((" ".join(words), quantity(part.strip())))
     return dishes
+
+
+def changes_asked_for(message: str, lines: list) -> int:
+    """At least how many changes of the cart a message needs: 'a dosa and 2 naans' -> 2, 'clear it' -> every line."""
+    if _EVERYTHING.search(message.lower()):
+        return len(lines)
+    return max(1, len(dishes_named(message)), len(clauses(message)) if lines else 1)
 
 
 def _is_food(word: str) -> bool:
@@ -234,7 +241,7 @@ class Planner:
             named = [(food, many) for food, _ in named]  # "for four people" is about every dish
         if len(named) > 1 and not self.lines:
             return await self._order_together(named)
-        keep_cart = bool(self.lines) and bool(_ADDING.search(text))
+        keep_cart = bool(self.lines) and adds(text)
         order_by = next((name for name, words in _ORDER_BY.items() if words.search(text)), None)
         said = []
         for food, amount in named:
@@ -327,9 +334,7 @@ class Planner:
         )
         if not outcome.ok:
             return phrases.for_people(outcome.data["message"])
-        return phrases.picked(dish, many, self.hinglish) + (
-            phrases.new_cart(self.hinglish) if replaces_cart else ""
-        )
+        return phrases.picked(dish, many, self.hinglish)
 
     def _cart_now(self, outcome: Outcome) -> str:
         if not outcome.ok:

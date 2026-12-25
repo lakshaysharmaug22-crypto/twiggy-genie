@@ -9,9 +9,9 @@ import json
 from app.genie import phrases
 from app.genie.desk import Desk
 from app.genie.llm import NoModel, ToolCall
-from app.genie.planner import dishes_named
+from app.genie.planner import changes_asked_for
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
-from app.genie.words import Heard
+from app.genie.words import Heard, adds
 from app.rules.food import read_allergens
 
 MAX_STEPS = 6  # model calls in one turn
@@ -21,6 +21,13 @@ ONLY_CLOSE = (
     "Not added: no search matched this dish exactly, it only came close. If the user named a dish or restaurant, "
     "say there is none and call show_options with the closest. If the words were yours, search again with simpler ones."
 )
+# Two tools of the model's carry its reply as well. Without this it needs one more call after every change, only to
+# say what it did, and the user waits a third longer.
+REPLY = {
+    "type": "string",
+    "description": "Your reply to the user, one or two sentences. They read it as soon as this is done.",
+}
+CARRY_REPLY = ("add_to_cart", SHOW_OPTIONS["name"])
 
 
 async def ask_model(desk: Desk, message: str, aside: str | None = None, fix: str | None = None) -> str | None:
@@ -36,7 +43,7 @@ async def ask_model(desk: Desk, message: str, aside: str | None = None, fix: str
 
 async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) -> str:
     if desk.model is None:
-        tools = [*await desk.hands.for_model(), SHOW_OPTIONS]
+        tools = [_with_reply(tool) for tool in (*await desk.hands.for_model(), SHOW_OPTIONS)]
         history = [*desk.history, ("user", message)]
         if aside:
             history.append(("user", f"[Twiggy] {aside}"))
@@ -48,46 +55,53 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
             f"Twiggy refused to preview this cart: {fix} Change the cart so it passes, or explain."
         )
 
+    needed = changes_asked_for(message, desk.hands.cart["lines"])
     for _ in range(MAX_STEPS):
         step = await desk.model.next(lambda text: desk.emit("token", {"text": text}))
         if not step.calls:
             return step.text
-        results = [(call, await _run(desk, call)) for call in step.calls]
-        desk.model.give_results(results)
-        if step.text and _is_done(desk, message, results):
-            return step.text
         if step.text:  # a remark on the way to a tool call; the trace already shows what is happening
             desk.emit("replace", {"text": ""})
+        replies = [call.arguments.pop("reply", "") for call in step.calls]
+        results = [(call, await _run(desk, call, message)) for call in step.calls]
+        desk.model.give_results(results)
+        refused = any("error" in result for _, result in results)
+        answered = desk.edits >= needed or results[-1][1].get("shown")
+        if replies[-1] and answered and not refused:
+            return replies[-1]
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 
 
-def _is_done(desk: Desk, message: str, results: list[tuple[ToolCall, dict]]) -> bool:
-    """The model wrote its reply next to the last change of the cart, and the change worked.
+def _with_reply(tool: dict) -> dict:
+    if tool["name"] not in CARRY_REPLY:
+        return tool
+    schema = tool["parameters"]
+    schema = schema | {
+        "properties": schema["properties"] | {"reply": REPLY},
+        "required": [*schema.get("required", []), "reply"],
+    }
+    return tool | {"parameters": schema}
 
-    Asking it once more only to say so would cost the user another second or two.
-    """
-    changed = all(call.name == "add_to_cart" and "error" not in result for call, result in results)
-    return changed and len(desk.hands.cart["lines"]) >= len(dishes_named(message))
 
-
-async def _run(desk: Desk, call: ToolCall) -> dict:
+async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
     """One tool call from the model, and what it gets to read about it."""
     if call.name == SHOW_OPTIONS["name"]:
         known = [desk.hands.seen[i] for i in call.arguments.get("dish_ids", []) if i in desk.hands.seen]
         desk.offer([d for d in known if d["can_order"]][:3], call.arguments.get("instead_of"))
         return {"shown": [d["dish_id"] for d in desk.memory.offered]}
-    if no := await _stopped(desk, call):
+    if no := await _stopped(desk, call, message):
         return no
     outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
     # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
     desk.memory.add(Heard(avoid=read_allergens(call.arguments.get("avoid_allergens") or [])))
     result = for_model(outcome.data)
     if call.name == "add_to_cart" and outcome.ok:
+        desk.edits += 1
         result["next"] = "If the cart now holds what the user asked for, stop calling tools and reply."
     return result
 
 
-async def _stopped(desk: Desk, call: ToolCall) -> dict | None:
+async def _stopped(desk: Desk, call: ToolCall, message: str) -> dict | None:
     """Calls that go no further than here, with the reason. Everything else is for the tools to judge."""
     if call.name not in {t["name"] for t in await desk.hands.for_model()}:
         why = f"There is no tool called {call.name}. The user places the order by saying yes."
@@ -96,6 +110,14 @@ async def _stopped(desk: Desk, call: ToolCall) -> dict | None:
         dish_id = call.arguments.get("dish_id")
         if dish_id in desk.hands.only_close:
             return {"error": "ONLY_CLOSE", "message": ONLY_CLOSE}
+        if call.arguments.get("start_new_cart") and desk.hands.cart["lines"] and adds(message):
+            place = f"{desk.hands.cart['restaurant_name']} ({desk.hands.cart_restaurant})"
+            why = (
+                f"The user wants this together with what is in the cart, and one order comes from one restaurant. "
+                f"Look for it on the menu of {place}. If it is not there, call show_options with this dish and ask "
+                "whether to start a new cart with it."
+            )
+            return {"error": "OTHER_RESTAURANT", "message": why}
         # Small models repeat themselves: two calls that each add one dosa would make two.
         if desk.changes[dish_id] and call.arguments.get("mode", "add") == "add":
             return {

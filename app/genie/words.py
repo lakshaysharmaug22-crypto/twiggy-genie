@@ -440,6 +440,16 @@ def more(message: str) -> int | None:
     return (NUMBER_WORDS.get(match[1]) or int(match[1])) if match[1] else 1
 
 
+_ADDS = re.compile(
+    r"\b(?:add|also|bhi|along with|one more|as well|on the side|to (?:that|it|my (?:cart|order)))\b|\btoo\W*(?:please\W*)?$"
+)
+
+
+def adds(message: str) -> bool:
+    """ "Add a gulab jamun too": what is in the cart has to stay."""
+    return bool(_ADDS.search(message.lower()))
+
+
 _USUAL = re.compile(r"\b(?:my |the )?usual\b|\b(?:hamesha|roz) (?:wala|wali)\b")
 _LAST_ORDER = re.compile(
     r"\bsame (?:as|like) (?:last time|before|yesterday)\b|\b(?:the )?same (?:order |thing )?again\b|"

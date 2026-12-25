@@ -145,8 +145,8 @@ def picked_together(dishes: list[tuple[dict, int]], place: str, hinglish: bool) 
 
 def new_cart(hinglish: bool) -> str:
     if hinglish:
-        return " Naya cart shuru kiya hai, kyunki ek order ek hi restaurant se aata hai."
-    return " This starts a new cart, because one order comes from one restaurant."
+        return "Naya cart shuru kiya hai, kyunki ek order ek hi restaurant se aata hai."
+    return "This started a new cart, because one order comes from one restaurant."
 
 
 def taken_out(removed: list[tuple[str, str]], hinglish: bool) -> str:

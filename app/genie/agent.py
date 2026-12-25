@@ -331,7 +331,10 @@ async def check(state: Turn, runtime: Node) -> dict:
     memory.dish_is_found(over_limit is not None)
     desk.emit("preview", seen)
     not_labelled = unrecorded([*desk.user.allergens, *desk.heard.avoid])
-    return {"question": phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled), "fix": None}
+    question = phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled)
+    if before["lines"] and before["restaurant_id"] != desk.hands.cart_restaurant:
+        question = f"{phrases.new_cart(memory.hinglish)} {question}"
+    return {"question": question, "fix": None}
 
 
 async def _keep_amount(desk: Desk, many: int) -> None:

@@ -79,7 +79,10 @@ class Desk:
     usage: Usage = field(default_factory=Usage)
     model: object | None = None
     bill_was_waiting: bool = False  # the last reply asked "shall I place this order?"
-    changes: Counter = field(default_factory=Counter)  # how often the model changed each dish this turn
+    changes: Counter = field(
+        default_factory=Counter
+    )  # how often the model tried to change each dish this turn
+    edits: int = 0  # how many of its changes worked
     searched: set[str] = field(default_factory=set)  # the searches it has tried this turn
     said: str = ""  # the reply without the parts that code writes, for the model to read next time
 

@@ -425,6 +425,49 @@ def test_naming_an_amount_may_go_above_the_limit_and_says_so(site, make_user, ru
     assert memory.waiting_for == "yes"
 
 
+def test_the_reply_comes_with_the_last_change(site, make_user):
+    """One model call less for every order: it does not have to be asked again what it did."""
+    add = call("add_to_cart", dish_id="D0005", reply="Soft idlis from Dosa Point.")
+    reply, script, _ = turn(site, make_user(), "idli sambar", add, Step("One call too many.", []))
+    assert reply.startswith("Soft idlis from Dosa Point. The total is")
+    assert len(script.steps) == 1, "the last step was not needed"
+
+
+def test_a_reply_does_not_end_a_half_finished_order(site, make_user, run):
+    user = make_user()
+    idli = call("add_to_cart", dish_id="D0005", reply="Here are your idlis.")
+    vada = call("add_to_cart", dish_id="D0006", reply="Idlis and a vada it is.")
+    reply, _, _ = turn(site, user, "idli sambar and a medu vada", idli, vada)
+    assert len(run(carts.view, user).lines) == 2
+    assert reply.startswith("Idlis and a vada it is.")
+
+
+def test_a_reply_about_a_refused_change_is_dropped(site, make_user):
+    peanuts = call("add_to_cart", dish_id="D0010", reply="Lemon rice is in your cart!")
+    reply, _, _ = turn(
+        site, make_user(allergens=["peanut"]), "lemon rice", peanuts, Step("That has peanut.", [])
+    )
+    assert reply == "That has peanut."
+
+
+def test_adding_a_dish_never_empties_the_cart(site, make_user, run):
+    """Seen on the live site: "add a gulab jamun too" threw two idlis out, because no gulab jamun is sold there."""
+    user = make_user()
+    run(carts.add, user, "D0005", 2)
+    other_place = call("add_to_cart", dish_id="D0157", start_new_cart=True, reply="Added!")
+    menu = call("get_menu", restaurant_id="R007")
+    offer = call(
+        "show_options", dish_ids=["D0157"], reply="It is at Dosa Junction 7. Start a new cart there?"
+    )
+    reply, script, memory = turn(site, user, "add a gulab jamun too", other_place, menu, offer)
+    assert script.results[0]["error"] == "OTHER_RESTAURANT"
+    assert [line.dish_id for line in run(carts.view, user).lines] == ["D0005"]
+    assert reply == "It is at Dosa Junction 7. Start a new cart there?"
+    reply, _, _ = turn(site, user, "yes", memory=memory)
+    assert [line.dish_id for line in run(carts.view, user).lines] == ["D0157"]
+    assert "This started a new cart" in reply
+
+
 def test_a_dish_the_model_adds_twice_is_added_once(site, make_user, run):
     """Seen on the live site: "masala dosa" put two on the bill."""
     user = make_user()
