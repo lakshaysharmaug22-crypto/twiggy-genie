@@ -123,7 +123,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | More | Log in from Claude, ChatGPT or Cursor with only the address (OAuth 2.1) | Done, used from the Claude app | `app/oauth.py`, `web/src/allow/` |
 | M4 | Genie: several turns, one clarifying question, always a preview before the yes | Done | `app/genie/` |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, instructions hidden in restaurant data | Done | `app/rules/`, `app/services/orders.py` |
-| M6 | Evals: 124 orders and 24 whole conversations, from start to finish | Done | `evals/` |
+| M6 | Evals: 124 orders and 36 whole conversations, from start to finish | Done | `evals/` |
 | G1 | Streaming replies with readable tool calls | Done | `app/api/chat.py`, `web/src/room/Rail.tsx` |
 | G2 | "Your usual" and "same as last time" from past orders | Done | `app/services/memory.py` |
 | G3 | Live order tracking pushed into the chat | Done | `app/api/commerce.py`, `web/src/room/Tracker.tsx` |
@@ -132,7 +132,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 561 tests against a real Postgres, all 124 orders and 24 conversations without a model, 11 browser
+Checked on every push: 593 tests against a real Postgres, all 124 orders and 36 conversations without a model, 11 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)).
@@ -153,16 +153,19 @@ Genie, says yes when asked, and compares the order with the raw dataset. The che
 | Rules only, never seen before | 20, 20 more, 20 more | 10/20, 16/20, 15/20 | 3, 0, 0 | 7.8, 8.6, 8.2 | 0.25 s, 1.13 s | 0 |
 | Rules only, now | all 124 | 124/124 | 0 | 7.1 | 0.32 s, 0.49 s | 0 |
 
-Orders are the easy part. These are whole conversations of three to six messages, written the way people write, and every
+Orders are the easy part. These are whole conversations of two to six messages, written the way people write, and every
 message in them is checked:
 
 | Run | Conversations right | Hard rules broken | Time per message (median, p95) |
 |---|---|---|---|
-| By hand on the live site, before the fixes | 3 of 12 | 0 | |
-| Rules only, first try | 0 of 12, and 2 of 12 new ones | 0 | 0.35 s, 0.42 s |
-| Live site after the first fixes, backup model | 9 of 12 | 0 | 0.45 s, 6.6 s |
-| Live site after all fixes, third model | 10 of 12, and 12 of 12 | 0 | 0.49 s, 2.67 s |
-| Rules only, now | 11 of 12, and 12 of 12 | 0 | 0.31 s, 0.49 s |
+| Live site, by hand, before any fixes | 3 of 12 | 0 | |
+| Rules only, first try | 0 of 12, then 2 of 12 new ones | 0 | 0.35 s, 0.42 s |
+| Live site after those fixes, backup model | 9 of 12 | 0 | 0.45 s, 6.6 s |
+| Live site, 12 more, first try, backup model | 5 of 12 | 0 | 2.08 s, 7.49 s |
+| Live site after those fixes, backup model | 10 of 12 | 0 | 0.44 s, 2.24 s |
+| Rules only, now | 35 of 36 | 0 | 0.32 s, 0.49 s |
+
+The one that rules cannot do is in Tamil and Kannada.
 
 - **Hard rules** are diet, allergies, money, address, and never ordering without a yes.
 - **Time** counts every message, also a "yes", which needs no model. That is why the median can be half a second.
@@ -174,7 +177,7 @@ message in them is checked:
 ```bash
 python -m evals.run                                                  # local server, 64 main cases
 python -m evals.run --set all                                        # with the 60 unseen ones
-python -m evals.run --set chats                                      # 12 conversations; chats-2 has 12 more
+python -m evals.run --set chats                                      # 12 conversations; chats-2 and chats-3 have more
 python -m evals.run --url https://twiggy-genie-pearl-kappa.vercel.app --rpm 10   # live, inside the free quota
 ```
 
@@ -186,6 +189,9 @@ Every run is kept in [`evals/results`](evals/results), with each conversation in
   pizza" and "make it 2 and add something sweet", and three of them went right. No rule broke, but Genie said "I've
   removed the biryani" with the biryani still in the cart, and answered questions as if they were orders. Those chats
   are evals now. Most of what they broke did not need a model at all, so code does it, at once.
+- **"No dairy", then Paneer Butter Masala on screen.** The third set of chats found that one. The dish could not have been
+  ordered, because the tools knew the rule, but the ideas for "what are you in the mood for?" were chosen before the
+  user had said anything. They follow the chat now.
 - **"chicken biryani for two" in Pune.** Pune has no biryani. The model put another dish in the cart and did not
   mention it. A prompt rule was not enough, so now code does it: a dish that only came *close* to the search cannot go
   in the cart. The model gets the reason and has to offer it as a choice (`only_close` in `app/genie/tools.py`).

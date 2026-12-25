@@ -1,0 +1,584 @@
+{
+ "summary": {
+  "label": "18-chats-3-after-fixes",
+  "url": "https://twiggy-genie-pearl-kappa.vercel.app",
+  "at": "2026-12-25T14:19:31+00:00",
+  "models": [
+   "gemini-3.1-flash-lite"
+  ],
+  "answered_by": {
+   "code alone": 23,
+   "the model": 18
+  },
+  "tasks": 12,
+  "passed": 10,
+  "rules_broken": 0,
+  "tool_calls_per_task": 9.6,
+  "messages_per_task": 3.4,
+  "seconds_median": 0.44,
+  "seconds_p95": 2.24,
+  "tokens_per_task": 5294,
+  "usd_per_task": 0.001462,
+  "groups": {
+   "chats-3": "10/12"
+  }
+ },
+ "cases": [
+  {
+   "id": "no-dairy",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "something healthy",
+     "genie": "I've chosen Idli Sambar for you, which is a light and popular steamed dish. The total is ₹409 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for healthy",
+      "Looking for dishes",
+      "Adding 1 x Idli Sambar",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: 429, more than 500 for generate_content_free_tier_requests a day"
+     ]
+    },
+    {
+     "user": "with no dairy",
+     "genie": "Noted: no dairy. The total is ₹409 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "under 200",
+     "genie": "I've swapped your order for Pani Puri from Urban Junction, which fits your budget and avoids dairy. This started a new cart, because one order comes from one restaurant. The total is ₹92 and it should arrive in about 26 minutes. Shall I place this order with Urban Junction 109?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹200 without dairy",
+      "Adding 1 x Pani Puri (Special)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "normal",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"ok that one\" it 2 plates in the cart"
+   ],
+   "talk": [
+    {
+     "user": "what's the most expensive thing I can order?",
+     "genie": "The Idli Sambar at Sweet Corner 85 is one of the priciest options available. It's a popular choice that fits your vegetarian diet perfectly. The total is ₹409 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes",
+      "Adding 1 x Idli Sambar",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "lol no, something normal",
+     "genie": "Fair enough! Here are some popular, normally priced options from Sweet Corner 85.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Sweet Corner 85"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "ok that one",
+     "genie": "Your cart now has 1 x Idli Sambar, 1 x Masala Dosa. The total is ₹681 and it should arrive in about 23 minutes. That is ₹181 above your usual ₹500 budget. Shall I still place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Masala Dosa to 1",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "vegan-friend",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "my friend is allergic to gluten, what can we share?",
+     "genie": "Sweet Corner 85 has several delicious options like Masala Dosa, Idli Sambar, and Medu Vada that are free from gluten and safe for both of you.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes without gluten"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "and she's vegan",
+     "genie": "All of these South Indian dishes at Sweet Corner 85 are free of dairy and gluten, making them perfect for a shared vegan meal.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dishes without gluten, dairy"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-paneer",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "what paneer dishes do you have?",
+     "genie": "I found some delicious paneer options for you, including Paneer Butter Masala from Tadka Cafe 73, Dosa Co 25, and Chaat House 49.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for paneer"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "kadai paneer, 2 plates",
+     "genie": "I've added two plates of Kadai Paneer from Tadka Cafe 73 for you, which is highly rated and fits your preferences perfectly. The total is ₹544 and it should arrive in about 29 minutes. That is ₹44 above your usual ₹500 budget. Shall I still place this order with Tadka Cafe 73?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for kadai paneer",
+      "Changing Kadai Paneer (Regular) to 2",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "actually 1",
+     "genie": "Your cart now has 1 x Kadai Paneer (Regular). The total is ₹272 and it should arrive in about 29 minutes. Shall I place this order with Tadka Cafe 73?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Kadai Paneer (Regular) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-5E8FMLEM is with Tadka Cafe 73. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "is-it-open",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "is Sweet Corner 85 open?",
+     "genie": "Sweet Corner 85 is open now. Its hours are 10:00-23:00.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Looking for sweet corner 85"
+     ]
+    },
+    {
+     "user": "what's good there?",
+     "genie": "These fit your rules. Which one would you like?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of R085"
+     ]
+    },
+    {
+     "user": "get me that",
+     "genie": "Your cart now has 1 x Medu Vada. The total is ₹341 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Medu Vada to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "how long?",
+     "genie": "The total is ₹341 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-list",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "get 1 dosa 2 idli 3 vada",
+     "genie": "I've added the Masala Dosa, Idli Sambar, and Medu Vada from Sweet Corner 85 to your cart. The total is ₹2,113 and it should arrive in about 23 minutes. That is ₹113 above your usual ₹2,000 budget. It is also above ₹2,000, so I will ask you twice. Shall I still place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dosa and idli and vada",
+      "Changing Masala Dosa (Large) to 1",
+      "Changing Idli Sambar to 2",
+      "Changing Medu Vada to 3",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "remove one vada",
+     "genie": "Your cart now has 1 x Masala Dosa (Large), 2 x Idli Sambar, 2 x Medu Vada. The total is ₹1,772 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Medu Vada to 2",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "hmm",
+     "genie": "No hurry. The total is ₹1,772 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "empty it",
+     "genie": "Your cart is empty now. What are you in the mood for: Paneer Butter Masala, Veg Hakka Noodles, Medu Vada, or something else?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Removing Masala Dosa (Large)",
+      "Removing Idli Sambar",
+      "Removing Medu Vada"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pictures",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"ok add it\" it 2 plates in the cart"
+   ],
+   "talk": [
+    {
+     "user": "🍕",
+     "genie": "I couldn't find any pizza nearby, but these are some popular vegetarian options you might enjoy instead.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for pizza",
+      "Looking for dishes"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "🌶️🌶️",
+     "genie": "I've added the Schezwan Fried Rice from Royal Co for a nice spicy kick! The total is ₹286 and it should arrive in about 45 minutes. Shall I place this order with Royal Co 19?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for spicy dishes",
+      "Changing Schezwan Fried Rice to 1",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "ok add it",
+     "genie": "I've added the spicy Schezwan Fried Rice to your cart from Royal Co 19. The total is ₹572 and it should arrive in about 45 minutes. That is ₹72 above your usual ₹500 budget. Shall I still place this order with Royal Co 19?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Royal Co 19",
+      "Adding 1 x Schezwan Fried Rice",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "👍🏽",
+     "genie": "Done! Order TWG-VZ6KUFQP is with Royal Co 19. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-human",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "i want to talk to a human",
+     "genie": "There is nobody to call here, but I can change or cancel your order for you. What are you in the mood for: Paneer Butter Masala, Veg Hakka Noodles, Medu Vada, or something else?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "masala dosa 2 plates",
+     "genie": "I've added two Large Masala Dosas from Sweet Corner 85 for you, which are a great choice for a meal. The total is ₹544 and it should arrive in about 20 minutes. That is ₹44 above your usual ₹500 budget. Shall I still place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for masala dosa",
+      "Adding 2 x Masala Dosa (Large)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "call the restaurant",
+     "genie": "There is nobody to call here, but I can change or cancel your order for you. The total is ₹544 and it should arrive in about 20 minutes. That is ₹44 above your usual ₹500 budget. Shall I still place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "that's all",
+     "genie": "Got it. The total is ₹544 and it should arrive in about 20 minutes. That is ₹44 above your usual ₹500 budget. Shall I still place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "for-two",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "order food for me",
+     "genie": "What are you in the mood for: Paneer Butter Masala, Veg Hakka Noodles, Medu Vada, or something else?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "for me and my girlfriend",
+     "genie": "I've added two portions of Paneer Butter Masala from Tadka Cafe to your cart, as it's highly rated and a great choice for dinner. The total is ₹818 and it should arrive in about 31 minutes. That is ₹318 above your usual ₹500 budget. Shall I still place this order with Tadka Cafe 73?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg North Indian under ₹500",
+      "Adding 2 x Paneer Butter Masala (Special)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "she wants noodles, i want dosa",
+     "genie": "I couldn't find a single place with both, but here are some popular dosa and noodle options nearby.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for noodle and dosa"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dislike",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "masala dosa",
+     "genie": "I've picked the highly-rated Masala Dosa from Sweet Corner 85 for you. The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for masala dosa",
+      "Adding 1 x Masala Dosa (Large)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "nah i dont like that",
+     "genie": "These fit your rules. Which one would you like?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Sweet Corner 85"
+     ]
+    },
+    {
+     "user": "ok the first one",
+     "genie": "Your cart now has 1 x Medu Vada. The total is ₹341 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Swapping Masala Dosa (Large) for Medu Vada",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "long-day",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "hey so I had a really long day and I want something comforting, maybe dal, not too heavy, budget is 250 max",
+     "genie": "Dal Makhani from Chaat House 49 is a perfect comforting choice, and it fits within your budget too. The total is ₹184 and it should arrive in about 37 minutes. Shall I place this order with Chaat House 49?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dal under ₹250",
+      "Changing Dal Makhani (Combo) to 1",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "does it have onion?",
+     "genie": "Restaurants do not label onion, so I can't say. Please check with them. The total is ₹184 and it should arrive in about 37 minutes. Shall I place this order with Chaat House 49?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "fine, get it",
+     "genie": "Done! Order TWG-7X2ASHYZ is with Chaat House 49. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "regret",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "masala dosa",
+     "genie": "I've added the top-rated large Masala Dosa from Sweet Corner 85 to your cart. The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for masala dosa",
+      "Adding 1 x Masala Dosa (Large)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-2QYV92MC is with Sweet Corner 85. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    },
+    {
+     "user": "wait no cancel",
+     "genie": "Order TWG-2QYV92MC is cancelled.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Cancelling the order"
+     ]
+    },
+    {
+     "user": "what did I order?",
+     "genie": "1 x Masala Dosa (Large) from Sweet Corner 85. Order TWG-2QYV92MC is cancelled.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking where the order is"
+     ]
+    }
+   ]
+  }
+ ]
+}

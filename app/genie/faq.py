@@ -91,7 +91,8 @@ HEALTH = Topic(
     _any(
         r"\b(?:(?:i am|i'm|im|i have|i've got|my \w+ (?:is|has)|for (?:a|my)|good for|safe for|okay for|with) )*(?:a |an )?"
         r"(?:diabet(?:ic|es)|sugar patient|(?:high |low )?(?:bp|blood pressure|cholesterol)|hypertension|"
-        r"(?:heart|kidney|liver) (?:patient|problem|disease|condition)|pregnan(?:t|cy))\b(?: (?:person|patient|friendly|diet))?",
+        r"(?:heart|kidney|liver) (?:patient|problem|disease|condition)|pregnan(?:t|cy)|fever|acidity|loose motions?|food poisoning|"
+        r"(?:sore|bad) throat|(?:upset|bad) (?:stomach|tummy)|(?:stomach|head)[ -]?ache)\b(?: (?:person|patient|friendly|diet))?",
     ),
     "I can't tell what suits a health condition: restaurants don't tell me about sugar or salt. Please go by your doctor's advice.",
     "Kaunsa khana aapki health ke liye theek hai, yeh main nahi bata sakta: restaurant sugar ya namak nahi batate. Doctor ki salah maaniye.",

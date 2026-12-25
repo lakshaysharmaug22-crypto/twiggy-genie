@@ -102,7 +102,8 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
             return "drop"
     if memory.on_screen and (is_yes(message) or quick.choice(message, memory.on_screen) is not None):
         return "accept"
-    if is_yes(message) and cart_lines:  # a yes with no preview waiting, so show one
+    # A yes with no preview waiting, so show one. And "ok add it", about a dish that is on the bill already.
+    if cart_lines and (is_yes(message) or quick.takes_it(message)):
         return "again"
     if is_thanks(message):  # with a bill still open, "enjoy your meal" would sound like it was ordered
         return "again" if cart_lines else "welcome"

@@ -77,7 +77,7 @@ def test_a_swap_that_this_restaurant_cannot_make(talk):
     _, _, ask, picked = talk(
         VEG, "spicy dosa", "make it two", "swap it for something with paneer", "the second one"
     )
-    assert "Other places have it" in ask.text and ask.preview is None
+    assert "Other places do" in ask.text and ask.preview is None
     assert len(ask.options) >= 2 and all("Paneer" in dish["name"] for dish in ask.options)
     [line] = picked.preview["cart"]["lines"]
     assert (line["dish_id"], line["quantity"]) == (ask.options[1]["dish_id"], 2)
@@ -99,6 +99,12 @@ def test_a_wish_about_the_dish_on_the_bill_never_adds_a_second_one(talk):
     assert len(answer.options) == 3 and answer.preview is None
     [line] = picked.preview["cart"]["lines"]
     assert line["dish_id"] == answer.options[1]["dish_id"]
+
+
+@pytest.mark.parametrize("message", ["ok add it", "ok that one", "i'll have that"])
+def test_what_is_on_the_bill_is_not_added_again(talk, message):
+    dosa, answer = talk(VEG, "masala dosa", message)
+    assert answer.preview["cart"] == dosa.preview["cart"] and answer.order is None
 
 
 def test_something_else_is_never_the_same_again(talk):

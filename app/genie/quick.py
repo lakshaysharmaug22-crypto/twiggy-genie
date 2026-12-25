@@ -42,7 +42,7 @@ _AROUND_AN_AMOUNT = (
     set(
         """
         make change set it them that this those these to just only sirf remove delete drop take out off hata hatao nikal
-        add more less fewer another plate portion serving then but instead actually oh wait sorry no not quantity x double
+        add more less fewer kam another plate portion serving then but instead actually oh wait sorry no not quantity x double
         everything all cart clear empty start over again afresh sab one too much many enough
         """.split()
     )
@@ -137,9 +137,13 @@ _TAKE_IT = re.compile(  # "ok add it" with dishes on screen. With a bill on scre
 )
 
 
+def takes_it(message: str) -> bool:
+    return bool(_TAKE_IT.search(message.lower()))
+
+
 def choice(message: str, offered: list[dict]) -> int | None:
     """Which of the dishes on screen is meant: 'the second one' -> 1, 'the cheaper one' -> wherever that is."""
-    if offered and _TAKE_IT.search(message.lower()):
+    if offered and takes_it(message):
         return 0
     option = which_option(message)
     if option is not None:
@@ -153,7 +157,11 @@ def choice(message: str, offered: list[dict]) -> int | None:
 # ------------------------------------------------------------ questions with one right answer
 
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
-_TRACK = re.compile(r"\b(?:track|where is|where's|status|kahan|kaha)\b.*\b(?:order|food|khana)\b|\btrack\b")
+_TRACK = re.compile(
+    r"\b(?:track|where is|where's|wheres|status|kahan|kaha)\b.*\b(?:order|food|khana|rider|delivery)\b|\btrack\b|"
+    r"\b(?:order|food|khana|rider|delivery)\b.*\b(?:kahan|kaha|status)\b|"
+    r"\b(?:order|khana|food) (?:kab|nahi|abhi tak)\b.*\b(?:aa\w*|pahunch\w*)\b"
+)
 _WHERE = re.compile(  # about the order, when there is nothing else on screen
     r"\bwhere(?:'s| is) (?:it|my|the)\b|\b(?:late|delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
     r"\bhow (?:long|soon|much longer)\b|\bwhen (?:will|does|is) (?:it|my)\b|\bkab (?:tak )?\w+ga\b|\bkitn[ae] (?:time|der)\b"

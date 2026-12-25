@@ -180,7 +180,10 @@ class Planner:
         if not choices:
             place = menu.data["restaurant"]["name"]
             sorry = phrases.nothing_to_swap(line, place, " ".join(sorted(wanted)), self.hinglish)
-            return await self._offer_elsewhere(" ".join(food_words(new)), line, sorry) if wanted else sorry
+            if wanted:
+                return await self._offer_elsewhere({"query": " ".join(food_words(new))}, line, sorry)
+            less = {"max_price": line["unit_price"] - 1, "sort_by": "price"}
+            return await self._offer_elsewhere(less, line, sorry) if cheaper else sorry
         no_dearer = [d for d in choices if d["price"] <= line["unit_price"]]
         if cheaper:
             same = set(split_words(line["name"]))
@@ -203,9 +206,9 @@ class Planner:
             return phrases.for_people(outcome.data["message"])
         return phrases.swapped(line, best, self.hinglish)
 
-    async def _offer_elsewhere(self, food: str, line: dict, sorry: str) -> str:
+    async def _offer_elsewhere(self, want: dict, line: dict, sorry: str) -> str:
         """No paneer at the dosa place: show who has some. Another restaurant means a new cart, so the user picks."""
-        found = (await self.hands.use("search_restaurants", {"query": food}, self.heard)).data
+        found = (await self.hands.use("search_restaurants", want, self.heard)).data
         options = different_dishes(found["restaurants"]) if found["exact_match"] else []
         if not options:
             return sorry

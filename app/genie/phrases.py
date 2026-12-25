@@ -400,7 +400,7 @@ def nothing_to_swap(line: dict, place: str, wanted: str, hinglish: bool) -> str:
 
 def elsewhere(sorry: str, hinglish: bool) -> str:
     return f"{sorry} " + (
-        "Doosre restaurants mein yeh hai. Kaunsa chahiye?" if hinglish else "Other places have it. Which one?"
+        "Doosre restaurants mein hai. Kaunsa chahiye?" if hinglish else "Other places do. Which one?"
     )
 
 
