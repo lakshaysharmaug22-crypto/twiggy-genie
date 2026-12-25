@@ -20,7 +20,7 @@ on:
         description: Only cases whose id contains this
         default: ""
       model:
-        description: Use only this one of the site's models, or rules for none
+        description: Only this one of the site's models, rules for none, or relay to let them take turns
         default: ""
 
 jobs:

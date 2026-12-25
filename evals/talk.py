@@ -19,7 +19,7 @@ def main() -> None:
     options.add_argument("--allergens", default="peanut", help="separated by commas")
     options.add_argument("--city", default="Bengaluru")
     options.add_argument("--budget", type=int, default=500)
-    options.add_argument("--model", help="use only this one of the site's models, or 'rules' for none")
+    options.add_argument("--model", help="one of the site's models, 'rules' for none, or 'relay' for turns")
     args = options.parse_args()
 
     site = Twiggy(args.url, model=args.model)

@@ -114,7 +114,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 454 tests against a real Postgres, all 124 eval cases without a model, and 9 browser tests
+Checked on every push: 456 tests against a real Postgres, all 124 eval cases without a model, and 9 browser tests
 ([Checks](.github/workflows/ci.yml)). The browser tests, the official MCP Inspector, and the setups for Claude Code and
 Claude Desktop also run against the live site ([Checks on the live site](.github/workflows/live.yml)).
 

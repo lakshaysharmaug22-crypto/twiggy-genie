@@ -95,7 +95,7 @@ _NOT_FOOD = (SMALL_TALK - {"special", "specials"} | NUMBER_WORDS.keys()) | set(
     everything all sab spicier spiciest most least very deliver delivery home another too small big little
     bit open near nearby who which restaurants place places choice list their hurry rush filling different
     half couple mood till until kid kids child mom dad wife husband friend friends boss office family guests
-    people party team toddler baby mein chalega chalo
+    people party team toddler baby mein chalega chalo her hers him his their theirs ours
     """.split()
 )
 

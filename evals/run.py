@@ -242,7 +242,7 @@ def main() -> None:
         help="which cases to run",
     )
     options.add_argument("--only", help="run cases whose id contains this")
-    options.add_argument("--model", help="use only this one of the site's models, or 'rules' for none")
+    options.add_argument("--model", help="one of the site's models, 'rules' for none, or 'relay' for turns")
     options.add_argument("--rpm", type=int, help="stay under this many model requests a minute")
     options.add_argument(
         "--workers", type=int, default=4, help="ignored with --rpm, which runs one at a time"

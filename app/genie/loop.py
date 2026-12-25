@@ -55,9 +55,18 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
             f"Twiggy refused to preview this cart: {fix} Change the cart so it passes, or explain."
         )
 
-    needed = changes_asked_for(message, desk.hands.cart["lines"])
+    needed, reminded = changes_asked_for(message, desk.hands.cart["lines"]), False
     for _ in range(MAX_STEPS):
         step = await desk.model.next(lambda text: desk.emit("token", {"text": text}))
+        if not step.calls and 0 < desk.edits < needed and not reminded:
+            # "... and your wife can enjoy their Paneer Biryani", it once wrote, with one biryani in the cart
+            reminded = True
+            desk.emit("replace", {"text": ""})
+            desk.model.tell(
+                f"Twiggy counts {needed} things in the user's message, and you changed {desk.edits}. "
+                f"{phrases.cart_now(desk.hands.cart, False)} Add what is missing, or say plainly that it is not available."
+            )
+            continue
         if not step.calls:
             _show_what_was_found(desk)
             return step.text

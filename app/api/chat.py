@@ -36,7 +36,8 @@ class ChatMessage(BaseModel):
     conversation_id: str | None = None
     pick: str | None = Field(default=None, description="Id of a dish card the user tapped")
     model: str | None = Field(
-        default=None, description="Use only this one of the server's models, or 'rules' for none. For evals."
+        default=None,
+        description="For evals. Use only this one of the server's models, 'rules' for none, or 'relay' to let them take turns",
     )
 
 

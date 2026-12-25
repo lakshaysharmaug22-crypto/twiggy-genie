@@ -8,6 +8,7 @@ import asyncio
 from dataclasses import asdict, dataclass, field
 
 import pytest
+from google.genai import types
 from google.genai.errors import APIError
 
 from app import db
@@ -505,6 +506,18 @@ def test_two_people_with_different_diets_get_a_dish_each(site, make_user, run):
     assert reply.startswith("And idlis for her.")
 
 
+def test_a_model_that_stops_halfway_is_reminded_once(site, make_user, run):
+    user = make_user()
+    one = call("add_to_cart", dish_id="D0002", reply="Chettinad Chicken for you.")
+    talk_only = Step("Your wife can enjoy the idlis.", [])
+    other = call("add_to_cart", dish_id="D0005", reply="And idlis for your wife.")
+    message = "dinner for two. my wife is vegetarian, I want chettinad chicken"
+    reply, script, _ = turn(site, user, message, one, talk_only, other)
+    assert "you changed 1" in script.results[1]
+    assert len(run(carts.view, user).lines) == 2
+    assert reply.startswith("And idlis for your wife.")
+
+
 def test_a_reply_about_a_refused_change_is_dropped(site, make_user):
     peanuts = call("add_to_cart", dish_id="D0010", reply="Lemon rice is in your cart!")
     reply, _, _ = turn(
@@ -718,3 +731,14 @@ def test_evals_can_pick_one_model(monkeypatch, only, models):
     monkeypatch.setattr(llm, "_resting_until", {})
     monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small"))
     assert llm.GeminiTurn("", [], [], only)._models == models
+
+
+def test_another_model_can_carry_on_with_the_tool_calls(monkeypatch):
+    """Without a signature on every tool call, the second Gemini model answered 400, and the rules had to take over."""
+    monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small"))
+    model = llm.GeminiTurn("", [("user", "dosa")], [])
+    call = types.FunctionCall(name="search_restaurants", args={})
+    parts = [types.Part(text="Let me look."), types.Part(function_call=call, thought_signature=b"from big")]
+    model._contents.append(types.Content(role="model", parts=parts))
+    model._hand_over()
+    assert [p.thought_signature for p in parts] == [None, b"skip_thought_signature_validator"]

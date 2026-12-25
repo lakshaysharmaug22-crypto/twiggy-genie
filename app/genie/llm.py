@@ -83,7 +83,8 @@ class Step:
 class GeminiTurn:
     """The model's side of one user turn: ask, hand back tool results, ask again.
 
-    `only` leaves out every other model, to compare them in evals. A name that is not in the chain leaves none.
+    `only` leaves out every other model, to compare them in evals. A name that is not in the chain leaves none, and
+    "relay" lets the models take turns, to test that one can carry on with what another has begun.
     """
 
     def __init__(
@@ -95,7 +96,8 @@ class GeminiTurn:
         self.usage = Usage()
         now = time.monotonic()
         self._models = []
-        for model in (m for m in settings.model_chain if only in (None, m)):
+        self._relay = only == "relay"
+        for model in (m for m in settings.model_chain if only in (None, "relay", m)):
             if _resting_until.get(model, 0) < now:
                 self._models.append(model)
             else:
@@ -129,13 +131,17 @@ class GeminiTurn:
             model = self._models[0]
             try:
                 async with asyncio.timeout(CALL_SECONDS):
-                    return await self._ask(model, on_text)
+                    step = await self._ask(model, on_text)
+                if self._relay:
+                    self._models.append(self._models.pop(0))
+                    self._hand_over()
+                return step
             except (APIError, TimeoutError, OSError) as error:
                 why = f"{model}: {str(error)[:200] or type(error).__name__}"
                 log.warning("No answer, trying the next model. %s", why)
                 self.usage.failed.append(why)
                 _rest(self._models.pop(0), error)
-                self._forget_signatures()
+                self._hand_over()
         raise NoModel("every model in the chain failed")
 
     def give_results(self, results: list[tuple[ToolCall, dict]]) -> None:
@@ -184,8 +190,11 @@ class GeminiTurn:
             ],
         )
 
-    def _forget_signatures(self) -> None:
-        """A signature only means something to the model that made it."""
+    def _hand_over(self) -> None:
+        """A signature only means something to the model that made it, but Gemini 3 refuses a tool call that has none.
+
+        Google's documentation gives this value for calls that come from another model.
+        """
         for content in self._contents:
             for part in content.parts or []:
-                part.thought_signature = None
+                part.thought_signature = b"skip_thought_signature_validator" if part.function_call else None
