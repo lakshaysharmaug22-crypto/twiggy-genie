@@ -53,6 +53,7 @@ _SAME_AS = (
 def tidy(message: str) -> str:
     """'🌶️ dosa, no penuts' -> 'spicy dosa, no peanuts'"""
     text = _typed_right(_in_latin(_without_pictures(message)))
+    text = re.sub(r"([A-Za-z])\1{2,}", r"\1", text)  # "yesss plsss"
     for said, meant in _SAME_AS:
         text = said.sub(meant, text)
     return text

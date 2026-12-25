@@ -48,7 +48,7 @@ _ANOTHER = re.compile(
     r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|"
     r"\bwhat else (?:can|could|should) (?:i|we)\b"
 )
-_EITHER = re.compile(r"\bor\b|\bya\b")
+_EITHER = re.compile(r"\b(?:or|ya|difference|vs|versus)\b")
 # Something to eat is wanted, and no dish is named: then the best dish that fits is an answer.
 _ANYTHING = re.compile(
     r"\b(?:something|anything|some|kuch|food|khana|eat|hungry|bhook\w*|meal|lunch|dinner|breakfast|snack|surprise|"
@@ -171,8 +171,8 @@ async def _do(desk: Desk, text: str) -> str:
             return said
     elif offered and many and points_back(text):
         return await _add(desk, offered[0], many)
-    if _SHOW.search(text) and not _wishes(text):
-        return await _show_choices(desk, " ".join(food_words(text)))
+    if (_SHOW.search(text) or (asks_about_it(text) and food_words(text))) and not _wishes(text):
+        return await _show_choices(desk, " ".join(food_words(text)))  # also for "is idli ok for me?"
     return await _order(desk, text, many)
 
 

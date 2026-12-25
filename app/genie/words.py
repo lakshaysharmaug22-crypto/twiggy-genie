@@ -294,19 +294,19 @@ def only_names_rules(message: str) -> bool:
 
 YES = set(
     """
-    yes yess yesss y yeah yea yep yup ya sure ok okay okey k confirm confirmed perfect done proceed great cool
+    yes yess y yeah yea yep yup ya sure ok okay okey k confirm confirmed perfect done proceed great cool
     fine alright absolutely definitely correct haan han haa ji bilkul pakka
     """.split()
 )
 _YES_PHRASES = re.compile(
     r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|order (?:it|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
-    r"(?:get|send|book|take) it|that's the one|^go(?: on)?$|^order(?: now)?$|"
+    r"(?:get|send|book|take) it|that's the one|^go(?: on)?$|^order(?: now)?$|^check ?out$|"
     r"(?:sounds|looks|all) good|(?:sounds|looks) great|please do|of course|that works|works for me|"
     r"(?:theek|thik|sahi) hai|kar ?do|de ?(?:do|dijiye)|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
 )
 AROUND_YES = set(
     """
-    please thanks thank you it the my this order place get send book take now go ahead for do sounds looks good theek thik sahi
+    please pls plz thanks thank you it the my this order place get send book take now go ahead for do sounds looks good theek thik sahi check checkout out
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
     also is let's mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice awesome lovely
     """.split()
@@ -325,8 +325,6 @@ def is_yes(message: str) -> bool:
     Every word has to be known here. A missed yes costs one more message; a wrong one would place an order.
     """
     words = re.findall(r"[a-z']+|\d+", message.lower())
-    if words == ["why", "not"]:
-        return True
     if not words or words[0] == "is" or "?" in message:  # "is it ok?" asks something
         return False
     agrees = bool(YES & set(words)) or bool(_YES_PHRASES.search(" ".join(words)))
@@ -352,7 +350,7 @@ def is_cancel(message: str) -> bool:
 _ASKS = re.compile(
     r"^(?:(?:so|and|but|wait|ok|okay|aur)\W+)*(?:"
     r"(?:is|are|does|will|can|has) (?:it|this|that|they|these|those|the|my)\b|"
-    r"(?:(?:is|are) (?:[a-z']+ ){1,4}?|how )(?:spicy|mild|hot|sweet|veg|vegetarian|vegan|jain|safe|good|big|enough|fresh|oily)\b|"
+    r"(?:(?:is|are) (?:[a-z']+ ){1,4}?|how )(?:spicy|mild|hot|sweet|veg|vegetarian|vegan|jain|safe|ok|okay|good|big|enough|fresh|oily)\b|"
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
     r"how [a-z]+ is (?:the|my)\b|what(?:'s| is) in (?:the|my)\b|"
     r"(?:kitn[aei]|kab)\b|kya (?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\b(?:kya|kitn[aei])\b)"
@@ -412,11 +410,18 @@ _YOUR_CALL = re.compile(
 )
 
 
+_ANY_WILL_DO = re.compile(
+    r"\W*(?:(?:ok(?:ay)?|fine|sure|yeah|well)\W+)*(?:any(?:thing|one| one| of them)?|whatever|koi bhi)\W*"
+)
+
+
+def any_will_do(message: str) -> bool:
+    """ "Any one", with dishes on screen. "Fine, whatever", with a bill."""
+    return bool(_ANY_WILL_DO.fullmatch(message.lower()))
+
+
 def leaves_it_to_you(message: str) -> bool:
-    """With dishes on screen, "any one" says the same."""
-    text = message.lower()
-    any_one = r"\W*(?:ok(?:ay)?\W+)?(?:any(?:thing|one| one| of them)?|whatever|koi bhi)\W*"
-    return bool(_YOUR_CALL.search(text) or re.fullmatch(any_one, text))
+    return bool(_YOUR_CALL.search(message.lower())) or any_will_do(message)
 
 
 _POINTS_BACK = re.compile(
