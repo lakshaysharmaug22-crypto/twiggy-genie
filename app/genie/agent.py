@@ -28,7 +28,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from app.genie import phrases, quick
-from app.genie.amounts import more, party, quantity
+from app.genie.amounts import more, quantity
 from app.genie.claims import (
     amounts_in,
     claims_removal,
@@ -44,7 +44,7 @@ from app.genie.desk import Desk, Memory
 from app.genie.faq import fixed_answers
 from app.genie.foods import dishes_named
 from app.genie.loop import ask_model
-from app.genie.planner import group, plan
+from app.genie.planner import group, meal_for, plan
 from app.genie.spelling import tidy
 from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
 from app.genie.words import (
@@ -104,7 +104,7 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
         (thanks, "welcome"),
         (quick.question(message, cart_lines, memory.on_screen, memory.place), "tell"),
         (before and past.dishes(before[0]), "repeat"),
-        (group(message), "work"),  # "we are five": that is enough to plan a meal
+        (group(message) and not cart_lines, "work"),  # "we are five": that is enough to plan a meal
         (is_greeting(message) and vague, bill_or_ask),
         (memory.asked, "work"),  # one question per request; after that, act on the best guess
         (before, "clarify"),  # an earlier order that is not there
@@ -131,11 +131,17 @@ async def hear(state: Turn, runtime: Node) -> dict:
     desk.hands.names |= {dish.dish_id: dish.name for dish in desk.past.last_order}
     desk.emit("heard", {k: v for k, v in memory.heard.items() if v})
     await desk.hands.look_at_cart()
+    chosen = quick.choice(message, memory.on_screen)
     turn = await _take_out_unsafe(desk) | {"message": message}
+    if turn.get("lost") and chosen is not None:  # "the one without nuts" has said already what comes instead
+        memory.waiting_for = "choice"
+        del turn["lost"]
     if not turn.get("lost"):
         if not memory.asked and only_names_rules(message):
             turn = {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
-        elif not state.get("pick") and quick.choice(message, memory.on_screen) is None:
+        elif meal_for(desk, message):  # "8 now, two more joined" is not eight of the last dish
+            pass
+        elif not state.get("pick") and chosen is None:
             turn = await _take_first(desk, message) or await _change_amounts(desk, message)
     if topics and is_yes(turn["message"]):  # "yes, get it sent to my office" is no yes to the bill as it is
         turn["message"] = ""
@@ -180,6 +186,7 @@ async def _take_out_unsafe(desk: Desk) -> dict:
         if found := problems(line, rule, avoid):
             await desk.hands.use("add_to_cart", {"dish_id": line["dish_id"], "quantity": 0, "mode": "set"})
             removed.append((line["name"], found[0].why))
+            desk.memory.many = line["quantity"]  # what comes in its place is for as many people
     if not removed:
         return {}
     desk.memory.waiting_for, desk.memory.confirmation_id = "nothing", None
@@ -336,10 +343,9 @@ async def work(state: Turn, runtime: Node) -> dict:
     desk.memory.waiting_for = "nothing"
     if not state.get("tries"):
         desk.hands.safe_point = desk.hands.cart
-    # A meal for a group is arithmetic. With a bill on screen, it is one only when they eat differently.
-    everybody = party(message) if desk.hands.cart["lines"] else group(message)
     say = None
-    if state.get("tries", 0) <= 1 and not everybody:  # after one more try the model had its chance
+    # A meal for a group is arithmetic. And after one more try, the model had its chance.
+    if state.get("tries", 0) <= 1 and not meal_for(desk, message):
         say = await ask_model(desk, message, state.get("aside"), state.get("fix"))
         if say is None:  # the app then says that the AI did not answer
             desk.usage.failed = desk.usage.failed or ["no model is set up"]

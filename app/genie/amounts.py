@@ -104,7 +104,7 @@ def quantity(message: str) -> int | None:
     return 2 if re.search(r"\bdouble (?:it|that)\b", text) or _DO_IS_TWO.search(text) else None
 
 
-_MORE = re.compile(rf"\b{COUNT} (?:[a-z]+ )?more\b|\b(?:another (?:one|plate)|ek aur)\b")
+_MORE = re.compile(rf"\b{COUNT} (?:[a-z]+ )?more\b|\banother(?: one| plate|(?= for\b)|\W*$)|\bek aur\b")
 _FEWER = re.compile(
     rf"\b{COUNT} (?:[a-z]+ )?(?:less|fewer|kam)\b|"
     rf"\b(?:remove|delete|drop|take out) {COUNT}(?: (?:of )?[a-z]+(?: [a-z]+)?)?\W*$"  # "remove one vada" of three
@@ -155,3 +155,29 @@ def party(message: str) -> Party | None:
         diets[kind] = diets.get(kind, 0) + _number(match[1])
     people = quantity(message) or 0
     return Party(people, diets) if diets and people > sum(diets.values()) else None
+
+
+_ONE_MORE_PERSON = (
+    r"(?:(?:vegetarian|veg|jain|eggetarian)s?|people|persons?|friends?|guests?|colleagues?|log)"
+)
+_THEY_COME = re.compile(
+    rf"\b{COUNT} more (?={_ONE_MORE_PERSON}\b|(?:is |are |has |have |just )*(?:join|com|came)\w*)(?:{_KIND})?"
+)
+_THEY_GO = re.compile(
+    rf"\b{COUNT} (?:(?:person|friend|guest|of (?:us|them)) )?(?:less|fewer|left|(?:can't|cannot|won't|isn't|not) (?:come|coming|join\w*|make it))\b"
+)
+
+
+def joined(message: str, before: Party) -> Party | None:
+    """'8 now, two more vegetarians joined', after a meal for 6 with 2 vegetarians -> 8 people, 4 of them vegetarian."""
+    text = message.lower().replace("’", "'")
+    people, diets = before.people, dict(before.diets)
+    for who in _THEY_COME.finditer(text):
+        people += _number(who[1])
+        if who[2]:
+            kind = who[2].replace("vegetarian", "veg")
+            diets[kind] = diets.get(kind, 0) + _number(who[1])
+    people -= sum(_number(who[1]) for who in _THEY_GO.finditer(text))
+    people = quantity(_THEY_COME.sub(" ", _THEY_GO.sub(" ", text))) or people
+    after = Party(people, diets)
+    return after if after != before and people >= max(2, sum(diets.values())) else None

@@ -37,7 +37,7 @@ _PAIRS = """
 # A typing mistake in one of these changes what happens: "no penuts", "chnge it".
 _IMPORTANT = """
     make change remove cancel order something without under allergic allergy vegetarian spicy peanut peanuts gluten dairy
-    cashew double swap instead
+    cashew double swap instead actually
 """.split()
 
 

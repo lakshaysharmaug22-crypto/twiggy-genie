@@ -13,6 +13,7 @@ from app.genie.foods import food_words
 from app.genie.llm import SIMPLE_FIRST_WORD, NoModel, ToolCall
 from app.genie.planner import (
     changes_asked_for,
+    cheaper,
     sort_by,
     wants_food,
     wants_other_dish,
@@ -107,6 +108,9 @@ def _first_calls(desk: Desk, message: str) -> list[ToolCall]:
     calls = []
     if cart["lines"] and (adds(message) or wants_other_dish(text)):
         calls.append(ToolCall("get_menu", {"restaurant_id": cart["restaurant_id"]}, "first_menu"))
+        if cheaper(message):
+            less = {"max_price": cart["lines"][-1]["unit_price"] - 1, "sort_by": "price"}
+            calls.append(ToolCall("search_restaurants", less, "first_cheaper"))
     if foods or (not calls and wants_food(text)):
         query = {"query": " and ".join(foods), "sort_by": sort_by(text)}
         calls.append(ToolCall("search_restaurants", {k: v for k, v in query.items() if v}, "first_search"))
@@ -157,10 +161,10 @@ async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
     """One tool call from the model, and what it gets to read about it."""
     leaves = _makes_room(desk, message)
     if call.name == SHOW_OPTIONS["name"]:
-        known = [desk.hands.seen[i] for i in call.arguments.get("dish_ids", []) if i in desk.hands.seen]
         # "I take the nuts out, how about these?", it once wrote, and the choice came on top of the dish with nuts
-        desk.offer([d for d in known if d["can_order"]][:3], call.arguments.get("instead_of") or leaves)
-        return {"shown": [d["dish_id"] for d in desk.memory.offered]}
+        return _show(
+            desk, call.arguments.get("dish_ids", []), call.arguments.get("instead_of") or leaves, message
+        )
     if no := await _stopped(desk, call, message):
         return no
     if call.name == "add_to_cart" and leaves and not food_words(message):
@@ -175,6 +179,27 @@ async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
         desk.edits += 1
         result["next"] = "If the cart now holds what the user asked for, stop calling tools and reply."
     return result
+
+
+def _show(desk: Desk, dish_ids: list[str], instead_of: str | None, message: str) -> dict:
+    """Cards have to meet the wish too: "anything cheaper?" once came with three dishes at the same price."""
+    known = [
+        desk.hands.seen[id] for id in dish_ids if id in desk.hands.seen and desk.hands.seen[id]["can_order"]
+    ]
+    old = next((line for line in desk.hands.cart["lines"] if line["dish_id"] == instead_of), None)
+    if old and wants_other_dish(message.lower()):
+        fits = [d for d in known if d["dish_id"] != instead_of and not wish_not_met(message, d, old)]
+        if not cheaper(message):  # a smaller portion of the same dish is fine then, and only then
+            fits = [d for d in fits if base_name(d["name"]) != base_name(old["name"])]
+        if known and not fits:
+            why = (
+                f"Not shown: the user wants something else than {old['name']} (Rs {old['unit_price']}, spice "
+            )
+            why += f"{old['spice_level']}), and none of these is what they asked for. Search again, or say there is none."
+            return _no("NOT_WHAT_WAS_ASKED", why)
+        known = fits
+    desk.offer(known[:3], instead_of)
+    return {"shown": [dish["dish_id"] for dish in desk.memory.offered]}
 
 
 def _makes_room(desk: Desk, message: str) -> str | None:

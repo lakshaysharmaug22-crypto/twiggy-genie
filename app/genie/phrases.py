@@ -161,6 +161,14 @@ def is_open(place: dict | None, name: str, city: str, hinglish: bool) -> str:
     return f"{place['name']} {now}. Its hours are {place['open_hours']}."
 
 
+def open_now(count: int, city: str, hinglish: bool) -> str:
+    if hinglish:
+        return (
+            f"Haan, {city} mein abhi {count} restaurant khule hain jahan aapke liye kuch hai. Kaunsa chahiye?"
+        )
+    return f"Yes, {count} restaurants in {city} are open now and have something for you. Which one would you like?"
+
+
 def nothing_else(hinglish: bool) -> str:
     return (
         "Wahan aapke liye aur kuch nahi hai." if hinglish else "They have nothing else that fits your rules."
@@ -272,27 +280,31 @@ def last_order(order: dict, hinglish: bool) -> str:
 
 def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str:
     """Never "it is safe": Twiggy only knows what the restaurant has put on the label."""
-    said = []
-    for allergen in allergens:
-        having = _and(line["name"] for line in lines if allergen in line["allergens"])
-        if hinglish:
-            said.append(
-                f"{having} mein {label(allergen)} hai."
-                if having
-                else f"Label par {label(allergen)} nahi hai."
-            )
-        else:
-            said.append(
-                f"{having} contains {label(allergen)}."
-                if having
-                else f"The restaurant lists no {label(allergen)} in {'any of these' if len(lines) > 1 else 'it'}."
-            )
-    care = (
-        "Zyada allergy ho toh restaurant se bhi pooch lijiye."
-        if hinglish
-        else "If the allergy is serious, please ask the restaurant too."
+    having = {a: [line["name"] for line in lines if a in line["allergens"]] for a in allergens}
+    said = [
+        f"{_and(names)} {'mein ' if hinglish else 'contains '}{label(a)}"
+        for a, names in having.items()
+        if names
+    ]
+    absent = " or ".join(label(a) for a, names in having.items() if not names)
+    if hinglish:
+        said = [f"{one} hai." for one in said]
+        said += [f"Label par {absent} nahi hai."] if absent else []
+        return f"{' '.join(said)} Zyada allergy ho toh restaurant se bhi pooch lijiye."
+    said = [f"{one}." for one in said]
+    said += (
+        [f"The restaurant lists no {absent} in {'any of these' if len(lines) > 1 else 'it'}."]
+        if absent
+        else []
     )
-    return f"{' '.join(said)} {care}"
+    return f"{' '.join(said)} If the allergy is serious, please ask the restaurant too."
+
+
+def how_far(place: dict, hinglish: bool) -> str:
+    km, minutes = place["distance_km"], place["travel_minutes"]
+    if hinglish:
+        return f"{place['name']} {km} km door hai, rider ko lagbhag {minutes} minute lagte hain."
+    return f"{place['name']} is {km} km away, about {minutes} minutes for the rider."
 
 
 def without_it(count: int, hinglish: bool) -> str:

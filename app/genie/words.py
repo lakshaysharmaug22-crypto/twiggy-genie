@@ -297,13 +297,13 @@ _YES_PHRASES = re.compile(
     r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|order (?:it|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
     r"(?:get|send|book|take) it|that's the one|^go(?: on)?$|"
     r"(?:sounds|looks|all) good|(?:sounds|looks) great|please do|of course|that works|works for me|"
-    r"(?:theek|thik|sahi) hai|kar ?do|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
+    r"(?:theek|thik|sahi) hai|kar ?do|de ?(?:do|dijiye)|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
 )
 AROUND_YES = set(
     """
     please thanks thank you it the my this order place get send book take now go ahead for do sounds looks good theek thik sahi
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
-    also is let's mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on
+    also is let's mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de
     """.split()
 )
 _NO = re.compile(

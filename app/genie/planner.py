@@ -7,9 +7,10 @@ each person inside one budget is arithmetic, and a small model gets that wrong.
 
 import re
 from collections.abc import Callable
+from dataclasses import asdict
 
 from app.genie import phrases
-from app.genie.amounts import Party, is_number, party, quantity
+from app.genie.amounts import Party, is_number, joined, party, quantity
 from app.genie.desk import Desk
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.quick import REMOVE, Scene, amounts, change_amounts, line_meant, something_else
@@ -45,6 +46,7 @@ _ANOTHER = re.compile(
     r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|"
     r"\bwhat else (?:can|could|should) (?:i|we)\b"
 )
+_EITHER = re.compile(r"\bor\b|\bya\b")
 # Something to eat is wanted, and no dish is named: then the best dish that fits is an answer.
 _ANYTHING = re.compile(
     r"\b(?:something|anything|some|kuch|food|khana|eat|hungry|bhook\w*|meal|lunch|dinner|breakfast|snack|surprise|"
@@ -105,6 +107,10 @@ def _wishes(text: str) -> list[str]:
     return [wish for wish, pattern, _ in _WISHES if pattern.search(text)]
 
 
+def cheaper(message: str) -> bool:
+    return _CHEAPER in _wishes(message.lower())
+
+
 def wish_not_met(message: str, new: dict, old: dict) -> str | None:
     """'cheaper' when someone asked for something cheaper than `old` and `new` is not."""
     return next(
@@ -125,6 +131,14 @@ def group(message: str) -> Party | None:
 # ------------------------------------------------------------ one message
 
 
+def meal_for(desk: Desk, message: str) -> Party | None:
+    """The people to plan a meal for. With one on the bill, "two more joined" counts from there."""
+    lines, table = desk.hands.cart["lines"], desk.memory.table
+    if table and sum(line["quantity"] for line in lines) == table["people"]:
+        return joined(message, Party(**table))
+    return party(message) if lines else group(message)
+
+
 async def plan(desk: Desk, message: str, lost: list[str]) -> str:
     """Do what the message asks with the tools, and return what to say about it.
 
@@ -132,7 +146,7 @@ async def plan(desk: Desk, message: str, lost: list[str]) -> str:
     """
     if lost:
         return await _replace_lost(desk, message, base_name(lost[0]))
-    if everybody := group(message):
+    if everybody := meal_for(desk, message):
         return await _serve(desk, everybody, food_words(message))
     # "Add a vada and swap the dosa" is two edits. With an empty cart it is one order, looked up together.
     parts = clauses(message) if desk.hands.cart["lines"] else [message.lower()]
@@ -172,6 +186,10 @@ async def _edit(desk: Desk, text: str) -> str | None:
         return await _swap(desk, "", text, text)
     if rather and food_words(rather[1]) and not adds(text):
         return await _swap(desk, "", rather[1], text)
+    if (
+        _ANOTHER.search(text) and (foods := food_words(text)) and not adds(text)
+    ):  # "not that one, another paneer"
+        return await _swap(desk, "", " ".join(foods), text)
     lines = desk.hands.cart["lines"]
     gone = [food for food in food_words(text) if REMOVE.search(text) and not line_meant(food, lines)]
     return phrases.not_in_cart(gone[0], desk.hands.cart, desk.memory.hinglish) if gone else None
@@ -179,7 +197,7 @@ async def _edit(desk: Desk, text: str) -> str | None:
 
 async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     """'Swap the paneer for something less spicy': find the line, then the best other dish on the same menu."""
-    hinglish, cheaper = desk.memory.hinglish, _CHEAPER in _wishes(text)
+    hinglish, less = desk.memory.hinglish, cheaper(text)
     line = line_meant(old, desk.hands.cart["lines"])
     if line is None:
         return phrases.not_in_cart(food_words(old)[0], desk.hands.cart, hinglish)
@@ -187,7 +205,7 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     wanted = " ".join(food_words(new))
     choices = _instead_of(line, menu.data["dishes"], wanted, text)
     if choices:
-        best = _closest_to(line, choices, cheaper)
+        best = _closest_to(line, choices, less)
         change = {
             "dish_id": best["dish_id"],
             "quantity": quantity(new) or line["quantity"],
@@ -201,13 +219,13 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     sorry = phrases.nothing_to_swap(line, menu.data["restaurant"]["name"], wanted, hinglish)
     if wanted:
         return await _offer_elsewhere(desk, {"query": wanted}, line, sorry)
-    less = {"max_price": line["unit_price"] - 1, "sort_by": "price"}
-    return await _offer_elsewhere(desk, less, line, sorry) if cheaper else sorry
+    want = {"max_price": line["unit_price"] - 1, "sort_by": "price"}
+    return await _offer_elsewhere(desk, want, line, sorry) if less else sorry
 
 
 def _instead_of(line: dict, menu: list[dict], wanted: str, text: str) -> list[dict]:
     """The dishes that may take its place. Something cheaper may also be a smaller portion of the same."""
-    same_is_fine = _CHEAPER in _wishes(text)
+    same_is_fine = cheaper(text)
     choices = [
         dish
         for dish in menu
@@ -221,9 +239,9 @@ def _instead_of(line: dict, menu: list[dict], wanted: str, text: str) -> list[di
     return [dish for dish in choices if words <= set(split_words(dish["name"]))]
 
 
-def _closest_to(line: dict, choices: list[dict], cheaper: bool) -> dict:
-    """The dearest of the same kind that is still cheaper, or else the best one that costs no more."""
-    if cheaper:
+def _closest_to(line: dict, choices: list[dict], cheapest: bool) -> dict:
+    """The cheapest one of the same kind, or else the best one that costs no more."""
+    if cheapest:
         same = set(split_words(line["name"]))
         return max(choices, key=lambda d: (len(same & set(split_words(d["name"]))), -d["price"]))
     if no_dearer := [d for d in choices if d["price"] <= line["unit_price"]]:
@@ -270,6 +288,8 @@ async def _get(desk: Desk, text: str, named: list[tuple[str, int | None]], many:
     lines = desk.hands.cart["lines"]
     if len(named) == 1 or all(amount is None for _, amount in named):
         named = [(food, many) for food, _ in named]  # "for four people" is about every dish
+    if len(named) > 1 and _EITHER.search(text):
+        return await _show_each(desk, [food for food, _ in named])
     if len(named) > 1 and not lines:
         return await _order_together(desk, named)
     said, keep_cart = [], bool(lines) and adds(text)
@@ -278,6 +298,19 @@ async def _get(desk: Desk, text: str, named: list[tuple[str, int | None]], many:
         said.append(await _find_and_add(desk, want, amount or 1, keep_cart))
         keep_cart = True  # the second dish joins the first one's cart
     return " ".join(said)
+
+
+async def _show_each(desk: Desk, foods: list[str]) -> str:
+    """ "Masala dosa or idli, which is better?": the best of each, the better one first."""
+    best = []
+    for food in foods:
+        found = (await desk.hands.use("search_restaurants", {"query": food}, desk.heard)).data
+        best += different_dishes(found["restaurants"], 1) if found["exact_match"] else []
+    best.sort(key=lambda dish: -dish["rating"])
+    desk.offer(best)
+    if len(best) < 2:
+        return phrases.choices(len(best), desk.memory.hinglish) if best else _reason(found)
+    return phrases.the_best(best[0], "rating", True, desk.memory.hinglish)
 
 
 async def _refine(desk: Desk, text: str) -> str:
@@ -398,6 +431,7 @@ async def _serve(desk: Desk, everybody: Party, foods: list[str]) -> str:
     plates = max(tables, key=_how_good)
     if no := await _fill_cart(desk, [(dish, many) for dish, many, _ in plates]):
         return no
+    desk.memory.table = asdict(everybody)
     place = desk.hands.cart["restaurant_name"]
     return phrases.for_everybody(plates, everybody.people, place, desk.memory.hinglish)
 

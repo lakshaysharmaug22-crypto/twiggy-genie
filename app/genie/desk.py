@@ -27,6 +27,7 @@ class Memory:
     asked: bool = False  # the one clarifying question for this request has been used
     place: str | None = None  # the restaurant that was talked about last, for "what's good there?"
     many: int | None = None
+    table: dict | None = None  # the people of a group meal and their diets, for "one more is coming"
     hinglish: bool = False
 
     @classmethod
@@ -66,7 +67,7 @@ class Memory:
         """After an order: forget this request's limits, keep what is about the person."""
         self.heard = asdict(Heard(diet=self.heard["diet"], avoid=self.heard["avoid"]))
         self.waiting_for, self.confirmation_id, self.over_budget = "nothing", None, False
-        self.offered, self.asked, self.many = [], False, None
+        self.offered, self.asked, self.many, self.table = [], False, None, None
 
 
 @dataclass

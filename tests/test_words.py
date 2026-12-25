@@ -655,16 +655,21 @@ def test_changes_that_need_no_model(message, changes):
         ("is the first one from a good place?", None),
         ("whats rasmalai", None),
         ("vada and rasmalai", None),
+        ("one without nuts please", 1),
+        ("the one that isn't spicy", 2),
+        ("without nuts", None),  # a rule for all of them
     ],
 )
 def test_which_dish_on_screen_is_meant(message, picked):
-    fields = ("name", "restaurant_name", "rating", "price", "eta_minutes", "spice_level")
+    fields = ("name", "restaurant_name", "rating", "price", "eta_minutes", "spice_level", "allergens")
     values = [
-        ("Pani Puri", "Urban Junction 109", 4.1, 300, 20, 2),
-        ("Medu Vada (Large)", "Sweet Corner 85", 4.9, 250, 30, 5),
-        ("Rasmalai", "Biryani Express 31", 4.5, 90, 40, 0),
+        ("Pani Puri", "Urban Junction 109", 4.1, 300, 20, 2, ["peanut"]),
+        ("Medu Vada (Large)", "Sweet Corner 85", 4.9, 250, 30, 5, []),
+        ("Rasmalai", "Biryani Express 31", 4.5, 90, 40, 0, ["tree_nut"]),
     ]
-    offered = [dict(zip(fields, row, strict=True)) for row in values]
+    offered = [
+        dict(zip(fields, row, strict=True)) | {"veg_type": "veg", "jain_friendly": True} for row in values
+    ]
     assert choice(message, offered) == picked
 
 

@@ -18,6 +18,7 @@ from app.genie.words import (
     AROUND_YES,
     SMALL_TALK,
     YES,
+    Heard,
     asks_about_it,
     asks_for_help,
     is_cancel,
@@ -27,7 +28,7 @@ from app.genie.words import (
     which_option,
     without_rules,
 )
-from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, read_allergens, unrecorded
+from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, problems, read_allergens, unrecorded
 from app.services.catalog import (
     CUISINE_WORDS,
     FILLER,
@@ -194,8 +195,25 @@ def choice(message: str, offered: list[dict]) -> int | None:
             if foods <= set(split_words(f"{dish['name']} {dish['restaurant_name']}"))
         ]
         return named[0] if len(named) == 1 and not _says_more(text, offered) else None
-    found = _best_by(text, offered) if _THE_ONE.search(text) else None
-    return found[0] if found else None
+    if found := _best_by(text, offered) if _THE_ONE.search(text) else None:
+        return found[0]
+    return _one_that_fits(text, offered) if re.search(r"\bone\b", text) else None
+
+
+def _one_that_fits(text: str, offered: list[dict]) -> int | None:
+    """'one without nuts please', 'the veg one' -> the first that is."""
+    heard = listen(text)
+    if heard == Heard() or _says_more(without_rules(text), offered):
+        return None
+    fits = (
+        n
+        for n, dish in enumerate(offered)
+        if not problems(dish, heard.diet or "nonveg", heard.avoid)
+        and dish["price"] <= (heard.max_price or heard.max_total or math.inf)
+        and (heard.min_spice or 0) <= dish["spice_level"]
+        and dish["spice_level"] <= (5 if heard.max_spice is None else heard.max_spice)
+    )
+    return next(fits, None)
 
 
 # ------------------------------------------------------------ questions with one right answer
@@ -308,6 +326,10 @@ async def track(desk: Desk, scene: Scene) -> str:
 
 _OPEN = re.compile(r"\b(?:open|closed|khul[aie]|band)\b")
 _PLACE = re.compile(r"\b[a-z]+ [a-z]+ \d{1,3}\b")  # every restaurant here has a name like Sweet Corner 85
+_ANYONE_OPEN = re.compile(
+    r"\b(?:any(?:thing|one|body|where)|(?:which|what|any) (?:restaurants?|places?|kitchens?))\b.*\b(?:open|closed)\b|"
+    r"\b(?:who|what)(?:'?s| is) (?:still )?open\b|\bkuch khul[aie]\b"
+)
 _THERE = re.compile(r"\b(?:there|their|they|wahan)\b")
 _MY_PROFILE = re.compile(
     r"\b(?:what|which|kya)\b.*\b(?:my|mera|meri) (?:address|budget|diet|allerg\w+|profile)\b|"
@@ -323,6 +345,13 @@ async def is_open(desk: Desk, scene: Scene) -> str:
     place = next((r for r in found["restaurants"] if r["name"].lower() == name), None)
     desk.memory.place = place and place["restaurant_id"]
     return phrases.is_open(place, name, desk.user.city, desk.memory.hinglish)
+
+
+@_when(lambda s: _ANYONE_OPEN.search(s.text))
+async def who_is_open(desk: Desk, scene: Scene) -> str:
+    found = (await desk.hands.use("search_restaurants", {"limit": 20}, desk.heard)).data
+    desk.offer(different_dishes(found["restaurants"]))
+    return phrases.open_now(found["total_restaurants"], found["city"], desk.memory.hinglish)
 
 
 @_when(lambda s: s.place and not s.lines and _THERE.search(s.text) and not food_words(s.text))
@@ -405,6 +434,9 @@ _WHY = re.compile(
     r"\bwhy (?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
     r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)"
 )
+_HOW_FAR = re.compile(
+    r"\bhow (?:far|close|near)\b|\bdistance\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b"
+)
 _IN_IT = re.compile(
     r"\b(?:it|this|that|these|they|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|(?:ok|okay|fine) for|"
     r"can (?:i|he|she|they|my \w+) (?:eat|have))\b"
@@ -432,6 +464,12 @@ async def whose(desk: Desk, scene: Scene) -> str:
 async def why(desk: Desk, scene: Scene) -> str:
     [dish] = await _on_menu(desk, [line_meant(scene.text, scene.lines) or scene.lines[-1]])
     return phrases.why(dish, desk.user, desk.heard, desk.memory.hinglish)
+
+
+@_when(lambda s: s.lines and _HOW_FAR.search(s.text))
+async def how_far(desk: Desk, scene: Scene) -> str:
+    menu = await desk.hands.use("get_menu", {"restaurant_id": desk.hands.cart_restaurant}, desk.heard)
+    return phrases.how_far(menu.data["restaurant"], desk.memory.hinglish)
 
 
 @_when(lambda s: s.about_cart and _ASKS.search(s.text) and _IN_IT.search(s.text) and s.not_labelled)

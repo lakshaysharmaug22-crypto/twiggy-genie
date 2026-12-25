@@ -15,17 +15,23 @@ CARDS = [
     {"name": "Pani Puri (Special)", "restaurant_name": "Urban Junction 109", "rating": 4.7, "price": 92},
     {"name": "Rasmalai (Large)", "restaurant_name": "Biryani Express 31", "rating": 4.8, "price": 124},
 ]
-CARDS = [card | {"eta_minutes": 20 + n, "spice_level": n} for n, card in enumerate(CARDS)]
+CARDS = [
+    card
+    | {"eta_minutes": 20 + n, "spice_level": n, "allergens": [], "veg_type": "veg", "jain_friendly": True}
+    for n, card in enumerate(CARDS)
+]
 
 WITH_A_BILL = {
     # Only a plain yes orders
-    "place": "yes | ok | yesss | haan bhej do | order kar do bhai | chalo thik hai | go | thank you, order it | alright then",
+    "place": "yes | ok | yesss | haan bhej do | order kar do bhai | chalo thik hai | chalo yahi de do | go | thank you, order it | alright then",
     "drop": "nah | no thanks | cancel this | leave it | wait",
     # Changes of an amount, done at once
-    "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | one for me and one for my wife | remove dosa | start over",
+    "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | add another for my sister | one for me and one for my wife | remove dosa | start over",
     # Questions that code can answer
     "the_bill": "how long will it take | when will it reach | how much is it",
     "contains": "isme nuts to nahi hai? | is there any dairy in this? | are you sure it has no peanuts?",
+    "how_far": "how far is the restaurant?",
+    "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
     "facts": "what's in it | is it jain?",
     "why": "why this one | whats the rating of this place",

@@ -74,7 +74,8 @@ PAYMENT = Topic(
     _any(
         rf"\b(?:(?:i'll|i will|i want to|can i|let me) )?pay(?:ing)? (?:(?:by|with|via|using|through|on|in) )?(?:my )?(?:{_PAY}|cash|card|delivery)\b",
         rf"\b(?:{_PAY})\b",
-        r"\bhow (?:do|can|should|will) i pay\b|\bpayment (?:options?|methods?|modes?|link)\b|\brefund\b",
+        r"\b(?:how|when) (?:do|can|should|will) (?:i|we) pay\b|\bpayment (?:options?|methods?|modes?|link)\b|\brefund\b",
+        r"\b(?:paise|paisa|payment) (?:kab|kaise|kahan)(?: \w+){0,2}",
     ),
     "Nothing is charged here, so there is nothing to pay or refund.",
     "Yahan paise nahi lagte, toh payment ya refund ki zaroorat nahi.",

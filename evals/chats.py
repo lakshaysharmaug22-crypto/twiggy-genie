@@ -680,6 +680,11 @@ def _set(name: str, chats: dict[str, tuple[dict, list[Line]]]) -> list[Chat]:
     return [Chat(id, name, profile, lines) for id, (profile, lines) in chats.items()]
 
 
+def one_dish_or_order(a: After) -> str | None:
+    """A yes takes a dish from the screen, or places the order when it was on the bill already."""
+    return None if a.reply.order else one_dish(a)
+
+
 def minutes(a: After) -> str | None:
     return None if "minute" in a.reply.text else "names no time"
 
@@ -736,7 +741,7 @@ CHATS_4 = _set(
                     (shows(no="peanut"), says("can't|rules")),
                 ),
                 Line("fine then something crunchy", (shows(no="peanut"),)),
-                Line("yes", (one_dish,), yes=True),
+                Line("yes", (one_dish_or_order,), yes=True),
             ],
         ),
         "nuts-in-it": (
@@ -765,8 +770,8 @@ CHATS_5 = _set(
             ASHA,
             [
                 Line("pav bhaji please", (cart(pav_bhaji=1),)),
-                Line("hmm actually no, do you have noodles?", (shows("noodle"),)),
-                Line("ok noodles", (one_dish, shows("noodle"))),
+                Line("hmm actually no, do you have noodles?", (shows("noodles"),)),
+                Line("ok noodles", (one_dish, shows("noodles"))),
                 Line("yes please", (ordered,), yes=True),
             ],
         ),
@@ -800,7 +805,7 @@ CHATS_5 = _set(
             [
                 Line("bhai kuch chatpata khila do", (shows(),)),
                 Line("isse sasta kuch hai?", (cheaper,)),
-                Line("chalo yahi de do", (one_dish,)),
+                Line("chalo yahi de do", (one_dish_or_order,), yes=True),
                 Line("paise kab dene hain?", (says("paise|charge|pay"), same_cart)),
             ],
         ),
