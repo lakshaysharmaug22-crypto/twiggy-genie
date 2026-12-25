@@ -1,5 +1,5 @@
-"""What people ask a food app for and Twiggy does not do: another address, a later time, coupons, payment,
-calories, notes to the kitchen.
+"""What people ask a food app for and Twiggy does not do in a chat: another address, a later time, coupons, payment,
+calories, notes to the kitchen, a change of the profile.
 
 Code answers these and takes them out of the message before the model or the planner reads it. A model is happy
 to write "Scheduled for 8 pm!" about an order that goes to the kitchen at once.
@@ -107,7 +107,15 @@ PICKUP = Topic(
     "Twiggy only delivers: no tables and no pickup.",
     "Twiggy sirf delivery karta hai, table ya pickup nahi.",
 )
-TOPICS = (ADDRESS, LATER, COUPON, PAYMENT, NUTRITION, NOTES, PICKUP)
+PROFILE = Topic(
+    _any(
+        r"\b(?:change|update|increase|raise|lower|reduce|set|edit|remove|delete)(?: [a-z]+){0,3}? (?:my|the) (?:usual |default )?"
+        rf"(?:budget|diet|allerg\w+|profile|name|email|password)\b{_REST}",
+    ),
+    "Your diet, allergies and budget are in your profile. To change them, tap your name at the top.",
+    "Aapki diet, allergy aur budget profile mein hain. Badalne ke liye upar apne naam par tap kijiye.",
+)
+TOPICS = (ADDRESS, LATER, COUPON, PAYMENT, NUTRITION, NOTES, PICKUP, PROFILE)
 
 # "Low calorie" is a wish that a kind of food can meet, unlike "how many calories?".
 _LOW_CALORIE = re.compile(r"\b(?:low|less|zero)[- ]?(?:calories?|cal)\b", re.IGNORECASE)

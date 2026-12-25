@@ -49,6 +49,25 @@ def test_a_restaurant_name_does_not_count_as_a_dish(run, make_user):
     assert {d.name.split(" (")[0] for d in every_dish(found)} == {"Hyderabadi Chicken Biryani"}
 
 
+@pytest.mark.parametrize(
+    ("query", "exact", "restaurants", "dish"),
+    [
+        # "sweet" was read as a wish for a dessert, so none of the ten places with it in their name could be found
+        ("Sweet Corner 85", True, {"Sweet Corner 85"}, None),
+        ("masala dosa from sweet corner", True, {"Sweet Corner 85"}, "Masala Dosa"),
+        ("dosa junction", True, {"Dosa Junction 7", "Dosa Junction 97"}, None),
+        ("pizza at Sweet Corner 85", False, {"Sweet Corner 85"}, None),
+        ("Sweet Corner 99", False, {"Sweet Corner 85"}, None),
+    ],
+)
+def test_a_restaurant_is_found_by_its_name(run, make_user, query, exact, restaurants, dish):
+    found = run(catalog.search, make_user("veg", city="Bengaluru"), query=query)
+    assert found.exact_match is exact
+    assert {r.name for r in found.restaurants} == restaurants
+    if dish:
+        assert all(d.name.startswith(dish) for d in every_dish(found))
+
+
 def test_an_allergen_that_hides_everything_is_explained(run, make_user):
     found = run(catalog.search, make_user(allergens=["shellfish"], city="Chennai"), query="prawn curry")
     assert not found.exact_match

@@ -16,6 +16,7 @@ from app.genie.words import (
     Heard,
     adds,
     asks_about_it,
+    asks_for_help,
     clauses,
     is_cancel,
     is_number,
@@ -26,6 +27,7 @@ from app.genie.words import (
     without_rules,
 )
 from app.rules.food import read_allergens, unrecorded
+from app.services.accounts import User
 from app.services.catalog import CUISINE_WORDS, FILLER, base_name, closest_spelling, split_words
 
 _REMOVE = re.compile(r"\b(?:remove|delete|drop|take out|hata ?o|hata do|nikal do)\b")
@@ -35,6 +37,14 @@ _EVERYTHING = re.compile(
 )
 _SWAP = re.compile(
     r"\b(?:swap|replace|change|badal do|badlo)\b(?:\s+(?:the|my))?\s*(.*?)\s*\b(?:for|with|to|se)\b\s*(.*)"
+)
+_MAKE_IT = re.compile(r"\bmake (?:it|that|this) (?:an? |the )?(.+)|^(.+) instead\b")  # "make it mutton"
+_CHEAPER = re.compile(r"\b(?:cheaper|cheapest|less expensive|sasta)\b")
+_SHOW = re.compile(
+    r"\b(?:show|dikhao|list|options|choices|menu|which (?:restaurants?|places?|dish(?:es)?)|what (?:else )?do (?:they|you))\b"
+)
+_ABOUT_ME = re.compile(
+    r"\b(?:what|which|kya)\b.*\b(?:my|mera|meri) (?:address|budget|diet|allerg\w+|profile)\b"
 )
 # "Something milder": what the new dish must be, next to the one it replaces.
 _WISHES: list[tuple[re.Pattern, Callable[[dict, dict], bool]]] = [
@@ -46,10 +56,7 @@ _WISHES: list[tuple[re.Pattern, Callable[[dict, dict], bool]]] = [
         re.compile(r"\b(?:spicier|more spicy|(?:aur|zyada) (?:teekha|tikha))\b"),
         lambda new, old: new["spice_level"] > old["spice_level"],
     ),
-    (
-        re.compile(r"\b(?:cheaper|less expensive|sasta)\b"),
-        lambda new, old: new["price"] < old["unit_price"],
-    ),
+    (_CHEAPER, lambda new, old: new["price"] < old["unit_price"]),
 ]
 _TRACK = re.compile(r"\b(?:track|where is|where's|status|kahan|kaha)\b.*\b(?:order|food|khana)\b|\btrack\b")
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
@@ -67,16 +74,17 @@ _TIMES = re.compile(r"x\d{0,2}|\d{1,2}x")  # "x3", "3x"
 _NOT_FOOD = (SMALL_TALK - {"special", "specials"} | NUMBER_WORDS.keys()) | set(
     """
     less spicy more extra mild teekha tikha kam zyada vegetarian veg jain vegan eggless eggetarian
-    add also make it them those these this double plate portion serving arrive arrives that they he she ka ki aur bhi theek thik jaldi isko
-    usko iska main mai please usual rupaye rupee today surprise fine show find search look get but so
-    actually instead then than only quick fast within each remove delete drop take out hata hatao nikal
-    swap replace change badal badlo cart oh wait sorry forgot btw by way yes yeah okay ok no not nahi
-    colleague wants wanted needs needed best top rated highest lowest price bucks money pay cheapest
-    cheap sasta sabse fastest quickest asap last time previous again repeat yesterday kal wahi
-    mil sakta sakte milega milta koi jo mere paas sirf batao dikhao within s re ve ll m same
-    how much many long when will does did cost costs total bill cheaper expensive there other option
-    start over afresh clear empty everything all sab spicier spiciest most least very deliver delivery home
-    kid kids child mom dad wife husband friend friends boss office family guests people party team
+    add also make it them those these this double plate portion serving arrive arrives that they he she ka ki
+    aur bhi theek thik jaldi isko usko iska main mai please usual rupaye rupee today surprise fine show find
+    search look get but so actually instead then than only quick fast within each remove delete drop take out
+    hata hatao nikal swap replace change badal badlo cart oh wait sorry forgot btw by way yes yeah okay ok no
+    not nahi colleague wants wanted needs needed best top rated highest lowest price bucks money pay cheapest
+    cheap sasta sabse fastest quickest asap last time previous again repeat yesterday kal wahi mil sakta sakte
+    milega milta koi jo mere paas sirf batao dikhao within s re ve ll m same how much many long when will does
+    did cost costs total bill cheaper expensive there other option start over afresh clear empty everything all
+    sab spicier spiciest most least very deliver delivery home another too small big little bit open near nearby
+    who which restaurants place places choice list their kid kids child mom dad wife husband friend friends
+    boss office family guests people party team
     """.split()
 )
 
@@ -115,6 +123,7 @@ def food_words(message: str) -> list[str]:
 class Planner:
     """Handles one message. Every method does something with the tools and returns what to say about it."""
 
+    user: User
     hands: Hands
     heard: Heard
     hinglish: bool
@@ -143,6 +152,12 @@ class Planner:
                 {"order_id": order_id[0].upper()} if order_id else {},
             )
             return phrases.for_people(outcome.data["message"])
+        if asks_for_help(text):
+            return phrases.help_text(self.hinglish)
+        if _ABOUT_ME.search(text):
+            return phrases.about_you(self.user, self.hinglish)
+        if _SHOW.search(text) and not _wishes(text):
+            return await self._show_choices(text)
         if self.lines and asks_about_it(text) and not _wishes(text) and self._in_cart(text):
             return phrases.about_cart(self.hands.cart, self.hinglish)
         if self.lines and (said := await self._edit(text)):
@@ -169,10 +184,12 @@ class Planner:
         swap = _SWAP.search(text)
         if swap and not is_number(swap[2]):
             return await self._swap(swap[1], swap[2], text)
+        if (new := _MAKE_IT.search(text)) and food_words(wanted := new[1] or new[2]):
+            return await self._swap("", wanted, text)
         if _wishes(text) and not foods:
             return await self._swap("", text, text)
         if (extra := more(text)) and (line := self._line(text)):
-            return await self._set_amount(line, line["quantity"] + extra)
+            return await self._set_amount(line, max(line["quantity"] + extra, 0))
         only_a_number = not foods and listen(text) == Heard()  # "do plate kar do"
         new_amount = 0 if _REMOVE.search(text) else many
         if new_amount == 0 or (many and (points_back(text) or _AMOUNT_OF.search(text) or only_a_number)):
@@ -204,10 +221,13 @@ class Planner:
         if line is None:
             return phrases.not_in_cart(food_words(old)[0], self.hands.cart, self.hinglish)
         menu = await self.hands.use("get_menu", {"restaurant_id": self.hands.cart_restaurant}, self.heard)
+        cheaper = bool(_CHEAPER.search(text))  # then a smaller portion of the same dish is fine as well
         choices = [
             d
             for d in menu.data["dishes"]
-            if d["can_order"] and base_name(d["name"]) != base_name(line["name"])
+            if d["can_order"]
+            and (cheaper or base_name(d["name"]) != base_name(line["name"]))
+            and d["dish_id"] != line["dish_id"]
         ]
         choices = [d for d in choices if all(fits(d, line) for fits in _wishes(text))]
         if wanted := set(closest_spelling(split_words(" ".join(food_words(new))), _words_in(choices))):
@@ -216,9 +236,13 @@ class Planner:
             place = menu.data["restaurant"]["name"]
             return phrases.nothing_to_swap(line, place, " ".join(sorted(wanted)), self.hinglish)
         no_dearer = [d for d in choices if d["price"] <= line["unit_price"]]
-        best = (
-            max(no_dearer, key=lambda d: d["rating"]) if no_dearer else min(choices, key=lambda d: d["price"])
-        )
+        if cheaper:
+            same = set(split_words(line["name"]))
+            best = max(choices, key=lambda d: (len(same & set(split_words(d["name"]))), -d["price"]))
+        elif no_dearer:
+            best = max(no_dearer, key=lambda d: d["rating"])
+        else:
+            best = min(choices, key=lambda d: d["price"])
         outcome = await self.hands.use(
             "add_to_cart",
             {
@@ -234,6 +258,25 @@ class Planner:
         return phrases.swapped(line, best, self.hinglish)
 
     # ------------------------------------------------------------ finding dishes
+
+    async def _show_choices(self, text: str) -> str:
+        """'What else do they have?' shows dishes from the cart's restaurant, 'show me dosas' from any."""
+        foods = " ".join(food_words(text))
+        if self.lines and not foods:
+            menu = await self.hands.use("get_menu", {"restaurant_id": self.hands.cart_restaurant}, self.heard)
+            in_cart = {base_name(line["name"]) for line in self.lines}
+            new = [d for d in menu.data["dishes"] if d["can_order"] and base_name(d["name"]) not in in_cart]
+            places = [menu.data["restaurant"] | {"dishes": sorted(new, key=lambda d: -d["rating"])}]
+        else:
+            found = (await self.hands.use("search_restaurants", {"query": foods or None}, self.heard)).data
+            if not found["exact_match"]:
+                return await self._offer(found, _reason(found), 1)
+            places = found["restaurants"]
+        options = _different_dishes(places)
+        self.show(options)
+        return (
+            phrases.choices(len(options), self.hinglish) if options else phrases.nothing_else(self.hinglish)
+        )
 
     async def _order(self, text: str, many: int | None) -> str:
         named = dishes_named(text)[:4] or [("", None)]
@@ -358,7 +401,7 @@ def _words_in(dishes: list[dict]) -> set[str]:
 def _different_dishes(restaurants: list[dict], count: int = 3) -> list[dict]:
     """Options worth choosing between: no two with the same name."""
     options: dict[str, dict] = {}
-    for rank in range(3):
+    for rank in range(max((len(r["dishes"]) for r in restaurants), default=0)):
         for r in restaurants:
             for d in r["dishes"][rank : rank + 1]:
                 place = {"restaurant_id": r["restaurant_id"], "restaurant_name": r["name"]}

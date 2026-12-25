@@ -210,6 +210,8 @@ def listen(message: str, now: datetime | None = None) -> Heard:
     ]
     things += _allergic_to(everything)[0]
     heard.avoid.extend(a for a in read_allergens(things) if a not in heard.avoid)
+    if heard.diet == "jain":  # Jain friendly dishes have neither, so there is nothing left to warn about
+        heard.avoid = [a for a in heard.avoid if a not in ("onion", "garlic")]
     return heard
 
 
@@ -237,6 +239,28 @@ def without_rules(message: str) -> str:
     ):
         text = pattern.sub(" , ", text)
     return text
+
+
+# Words around "I am vegetarian and allergic to nuts" that ask for nothing.
+_ABOUT_A_PERSON = set(
+    split_words(
+        """
+        i'm im am we're are is has have having had been a an the my our me and or but with to of from please also too btw
+        by way fyi note that just only strictly pure severe severely mild slight very really allergy allergies
+        allergic allergen intolerant intolerance person family wife husband kid son daughter child mom mum dad friend
+        guest vegetarian veg jain vegan eggetarian eggless eat don't can't cannot do not never any all no hi hello hey
+        main mai mujhe hum hoon hu hun hain hai se bhi ko sirf
+        """
+    )
+)
+
+
+def only_names_rules(message: str) -> bool:
+    """ "I'm vegetarian and allergic to nuts": something to remember, and no food asked for yet."""
+    heard = listen(message)
+    if heard != Heard(diet=heard.diet, avoid=heard.avoid) or heard == Heard():
+        return False
+    return set(split_words(without_rules(message))) <= _ABOUT_A_PERSON
 
 
 # ------------------------------------------------------------ yes and no
@@ -308,6 +332,15 @@ def asks_about_it(message: str) -> bool:
     """ "Is it spicy?", "will this take long?", "kitna hua?": about a dish or bill they see, not a wish for one."""
     text = message.strip().lower()
     return bool(_ASKS.search(text)) and not _ANYTHING_LIKE_IT.search(text)
+
+
+def asks_for_help(message: str) -> bool:
+    return bool(
+        re.search(
+            r"\b(?:what can you do|(?:who|what) are you|how (?:does (?:this|it)|do you) work)\b|^help(?: me)?\W*$",
+            message.strip().lower(),
+        )
+    )
 
 
 def is_greeting(message: str) -> bool:
@@ -430,14 +463,19 @@ def clauses(message: str) -> list[str]:
 
 
 _MORE = re.compile(rf"\b{_COUNT} more\b|\b(?:another (?:one|plate)|ek aur)\b")
+_FEWER = re.compile(rf"\b{_COUNT} (?:less|fewer|kam)\b|\bremove {_COUNT}(?: of (?:it|them))?\W*$")
 
 
 def more(message: str) -> int | None:
-    """How many to add to what is there: "add two more" -> 2, "one more" -> 1."""
-    match = _MORE.search(message.lower())
+    """How many to add to what is there: "add two more" -> 2, "one more" -> 1, "one less" -> -1."""
+    text = message.lower()
+    match, sign = _MORE.search(text), 1
+    if not match:
+        match, sign = _FEWER.search(text), -1
     if not match:
         return None
-    return (NUMBER_WORDS.get(match[1]) or int(match[1])) if match[1] else 1
+    count = next(filter(None, match.groups()), "one")
+    return sign * (NUMBER_WORDS.get(count) or int(count))
 
 
 _ADDS = re.compile(

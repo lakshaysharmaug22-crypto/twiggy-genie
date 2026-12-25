@@ -33,6 +33,7 @@ from app.genie.loop import ask_model
 from app.genie.planner import Planner, dishes_named
 from app.genie.tools import KEPT_FROM_MODEL
 from app.genie.words import (
+    asks_for_help,
     in_hinglish,
     is_cancel,
     is_greeting,
@@ -43,6 +44,7 @@ from app.genie.words import (
     lifts_diet,
     listen,
     more,
+    only_names_rules,
     past_order,
     points_back,
     quantity,
@@ -73,7 +75,9 @@ Node = Runtime[Desk]
 
 def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
     """Ask, act or place. Plain rules, so the answer to "why did it do that?" is always in this function."""
-    if not message:  # "yes, but to my office": answered by `hear`, and it is not a yes to the bill as it is
+    if (
+        not message
+    ):  # `hear` has answered all of it: "yes, but to my office" is not a yes to the bill as it is
         return "again" if cart_lines else "clarify"
     if memory.waiting_for in ("yes", "second_yes"):
         if is_yes(message):
@@ -99,6 +103,8 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
     nothing_to_point_at = not cart_lines and not memory.offered
     if points_back(message) and nothing_to_point_at:
         return "clarify"
+    if asks_for_help(message):
+        return "work"
     if is_vague(message) or is_yes(message) or is_no(message):
         return "clarify"
     return "work"
@@ -110,7 +116,8 @@ async def hear(state: Turn, runtime: Node) -> dict:
     desk.bill_was_waiting = memory.waiting_for in ("yes", "second_yes")
     if lifts_diet(message):
         memory.heard["diet"] = None
-    memory.add(listen(message))
+    new = listen(message)
+    memory.add(new)
     memory.many = quantity(message) or memory.many
     memory.hinglish = in_hinglish(state["message"]) or (memory.hinglish and len(message.split()) <= 3)
     desk.hands.names |= {dish["dish_id"]: dish["name"] for dish in memory.offered}
@@ -118,6 +125,8 @@ async def hear(state: Turn, runtime: Node) -> dict:
     desk.emit("heard", {k: v for k, v in memory.heard.items() if v})
     await desk.hands.look_at_cart()
     turn = await _take_out_unsafe(desk) | {"message": message}
+    if not memory.asked and not turn.get("lost") and only_names_rules(message):
+        turn = {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
     if topics:
         said = " ".join(topic.say(desk.user.address_line, memory.hinglish) for topic in topics)
         turn["note"] = " ".join(filter(None, [said, turn.get("note")]))
@@ -286,7 +295,9 @@ async def _take_back(desk: Desk) -> None:
 async def _with_rules(desk: Desk, state: Turn) -> str:
     """No model: the planner reads the message with patterns and uses the same tools."""
     desk.model = None
-    planner = Planner(desk.hands, desk.heard, desk.memory.hinglish, desk.memory.offered, show=desk.offer)
+    planner = Planner(
+        desk.user, desk.hands, desk.heard, desk.memory.hinglish, desk.memory.offered, desk.offer
+    )
     return await planner.work(state["message"], state.get("lost", []))
 
 

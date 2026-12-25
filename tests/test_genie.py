@@ -86,6 +86,30 @@ def test_a_question_does_not_change_the_cart(talk, question):
     assert answer.preview["cart"] == dosa.preview["cart"]
 
 
+def test_a_rule_alone_is_noted_and_kept(talk):
+    noted, dish = talk(VEG, "I'm allergic to gluten too", "aloo paratha")
+    assert noted.text.startswith("Noted: no gluten.")
+    assert noted.text.endswith("?")
+    assert noted.preview is None
+    assert dish.preview is None, "aloo paratha contains gluten"
+    assert not any("gluten" in option["allergens"] for option in dish.options)
+
+
+def test_choices_are_shown_when_asked_for(talk):
+    dosa, others = talk(VEG, "masala dosa", "what else do they have?")
+    place = dosa.preview["cart"]["restaurant_name"]
+    assert len(others.options) == 3
+    assert {option["restaurant_name"] for option in others.options} == {place}
+
+
+def test_make_it_something_else(talk):
+    profile = {"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 800}
+    _, mutton, cheapest = talk(profile, "chicken biryani", "actually make it mutton", "the cheapest one")
+    assert [line["name"].split(" (")[0] for line in mutton.preview["cart"]["lines"]] == ["Mutton Biryani"]
+    assert ["Biryani" in line["name"] for line in cheapest.preview["cart"]["lines"]] == [True]
+    assert cheapest.preview["total"] < mutton.preview["total"]
+
+
 def test_yes_to_another_address_is_not_a_yes(talk):
     _, reply = talk(VEG, "masala dosa", "yes, but deliver it to my office")
     assert reply.order is None

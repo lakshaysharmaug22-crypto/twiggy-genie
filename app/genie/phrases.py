@@ -4,6 +4,7 @@ import re
 from collections.abc import Sequence
 
 from app.rules.limits import SECOND_YES_ABOVE
+from app.services.accounts import User
 from app.services.catalog import base_name
 from app.services.memory import PastDish, Usual
 from app.services.suggestions import Idea
@@ -105,6 +106,44 @@ def which_one(quantity: int | None, hinglish: bool) -> str:
 def hello(name: str, hinglish: bool) -> str:
     first = name.split()[0]
     return f"Namaste {first}!" if hinglish else f"Hi {first}!"
+
+
+def noted(diet: str | None, avoid: Sequence[str], hinglish: bool) -> str:
+    """ "I'm vegetarian and allergic to nuts": it is remembered, and nothing was asked for yet."""
+    kinds = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "eggs but no meat", "nonveg": "anything"}
+    foods = [a.replace("_", " ") for a in avoid]
+    if hinglish:
+        return f"Theek hai, yaad rakhunga: {', '.join(filter(None, [kinds.get(diet), *(f'{f} nahi' for f in foods)]))}."
+    return f"Noted: {', '.join(filter(None, [kinds.get(diet), *(f'no {f}' for f in foods)]))}."
+
+
+def about_you(user: User, hinglish: bool) -> str:
+    """What the profile says, for "what is my budget?" when no model is there to answer."""
+    facts = [user.diet, *(f"no {a.replace('_', ' ')}" for a in user.allergens)]
+    facts.append(f"{rupees(user.default_budget)} budget" if user.default_budget else "no budget")
+    if hinglish:
+        return f"Aapki profile: {', '.join(facts)}. Delivery {user.address_line} par."
+    return f"Your profile says: {', '.join(facts)}. I deliver to {user.address_line}."
+
+
+def nothing_else(hinglish: bool) -> str:
+    return (
+        "Wahan aapke liye aur kuch nahi hai." if hinglish else "They have nothing else that fits your rules."
+    )
+
+
+def choices(count: int, hinglish: bool) -> str:
+    if hinglish:
+        return (
+            "Yeh aapke liye theek hai. Chalega?"
+            if count == 1
+            else "Yeh aapke liye theek hain. Kaunsa chahiye?"
+        )
+    return (
+        "This fits your rules. Would you like it?"
+        if count == 1
+        else "These fit your rules. Which one would you like?"
+    )
 
 
 def no_past_order(hinglish: bool) -> str:

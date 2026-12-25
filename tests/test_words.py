@@ -19,6 +19,7 @@ from app.genie.words import (
     lifts_diet,
     listen,
     more,
+    only_names_rules,
     past_order,
     points_back,
     quantity,
@@ -70,11 +71,12 @@ INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_t
         ("I have 200 rupees. feed me", Heard(max_total=200)),
         ("not more than 250 bucks", Heard(max_total=250)),
         ("nothing above ₹500 rating", Heard()),
-        ("no onion no garlic food please", Heard(diet="jain", avoid=["onion", "garlic"])),
+        ("no onion no garlic food please", Heard(diet="jain")),
+        ("I am allergic to onion and garlic", Heard(avoid=["onion", "garlic"])),
         ("bina pyaz lehsun", Heard(diet="jain")),
         ("I'm lactose intolerant", Heard(avoid=["dairy"])),
         ("something without mushroom", Heard(avoid=["mushroom"])),
-        ("vegan, and no onion or garlic", Heard(diet="jain", avoid=["dairy", "onion", "garlic"])),
+        ("vegan, and no onion or garlic", Heard(diet="jain", avoid=["dairy"])),
         ("i can't eat gluten", Heard(avoid=["gluten"])),
         ("vegan dinner", Heard(diet="veg", avoid=["dairy"])),
         # Things that look like rules but are not
@@ -275,7 +277,7 @@ def test_edits_are_split_where_a_new_one_starts(message, parts):
             Heard(max_total=300, min_spice=4),
         ),
         ("मुझे मूँगफली से एलर्जी है", "mujhe peanut se allergy hai", Heard(avoid=["peanut"])),
-        ("बिना प्याज़ लहसुन", "bina onion garlic", Heard(diet="jain", avoid=["onion"])),
+        ("बिना प्याज़ लहसुन", "bina onion garlic", Heard(diet="jain")),
         ("two dosas please", "two dosas please", Heard()),
     ],
 )
@@ -383,3 +385,30 @@ def test_what_twiggy_cannot_do_is_taken_out(message, topics, rest):
 )
 def test_a_question_is_not_a_wish(message, heard):
     assert listen(message) == heard
+
+
+@pytest.mark.parametrize(
+    ("message", "nothing_else"),
+    [
+        ("I'm allergic to gluten too", True),
+        ("I am vegetarian and I don't eat eggs", True),
+        ("my wife has a severe nut allergy", True),
+        ("mujhe dairy se allergy hai", True),
+        # A meal is asked for here, or a limit is given
+        ("jain food, gluten free", False),
+        ("get me a light jain lunch", False),
+        ("I'm vegetarian, under 300", False),
+        ("I'm allergic to peanuts, get me a dosa", False),
+        ("masala dosa", False),
+    ],
+)
+def test_a_rule_alone_is_not_a_request(message, nothing_else):
+    assert only_names_rules(message) is nothing_else
+
+
+@pytest.mark.parametrize(
+    ("message", "change"),
+    [("add another one", 1), ("two more", 2), ("one less please", -1), ("remove one", -1)],
+)
+def test_one_more_and_one_less(message, change):
+    assert more(message) == change

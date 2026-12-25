@@ -166,6 +166,11 @@ def split_words(text: str) -> list[str]:
     return [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words]
 
 
+def _words_in(rows: list[dict]) -> set[str]:
+    """Every word that means something in this city: dishes, cuisines and restaurants."""
+    return {w for r in rows for w in split_words(f"{r['name']} {r['cuisine']} {r['restaurant_name']}")}
+
+
 # Everyday spellings that are too short, or too far off, for the closest-word check below.
 _SPELLINGS = {"idly": "idli", "wada": "vada", "panir": "paneer", "poori": "puri", "chowmein": "noodle"}
 
@@ -199,6 +204,21 @@ def _read_want(user: User, query, cuisine, diet, avoid_allergens, min_spice, **f
         kept.insert(0, "veg")
     avoid = list(dict.fromkeys([*user.allergens, *user.extra_avoid, *read_allergens(avoid_allergens)]))
     return Want(query or cuisine or "that", kept, cuisine, rule, avoid, min_spice=min_spice, **filters)
+
+
+def _restaurant_named(text: str, rows: list[dict]) -> tuple[list[dict], str]:
+    """'masala dosa from Sweet Corner 85' -> that restaurant's dishes, and 'masala dosa from'.
+
+    Looked at before the words are read one by one: "sweet" is part of a name here, not a wish for a dessert.
+    """
+    said = " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+    full = {r["restaurant_name"]: r["restaurant_name"].lower() for r in rows}
+    no_number = {name: re.sub(r" \d+$", r"(?! \\d)", words) for name, words in full.items()}
+    for ways in (full, no_number):  # the number may be missing, but not wrong
+        if named := {name: words for name, words in ways.items() if re.search(rf"\b{words}\b", said)}:
+            rest = re.sub(rf"\b(?:{'|'.join(named.values())})\b", " ", said)
+            return [r for r in rows if r["restaurant_name"] in named], rest
+    return rows, text
 
 
 def _match_words(rows: list[dict], want: Want) -> tuple[list[dict], bool]:
@@ -256,9 +276,11 @@ def search(
 
     Filters run one after another, so an empty result can say exactly which one ruled everything out.
     """
+    in_city = _city_rows(conn, user.city)
+    rows, rest = _restaurant_named(query or "", in_city)
     want = _read_want(
         user,
-        query,
+        rest,
         cuisine,
         diet,
         avoid_allergens,
@@ -269,29 +291,16 @@ def search(
         max_spice=max_spice,
         include_closed=include_closed,
     )
-    rows = _city_rows(conn, user.city)
-    here = {w for r in rows for w in split_words(f"{r['name']} {r['cuisine']} {r['restaurant_name']}")}
-    want.words = closest_spelling(want.words, here)
-    asked, exact = _match_words(rows, want)
+    want.text = query or want.text
+    want.words = closest_spelling(want.words, _words_in(in_city))
     elsewhere = bool(city) and (city_name(city) or city).lower() != user.city.lower()
-    if elsewhere:
-        asked = []
+    asked, exact = ([], False) if elsewhere else _match_words(rows, want)
 
     safe, unsafe = _split_by_safety(asked, want)
     instead = ""
-    if asked and not safe:
-        # Everything that matches is unsafe: look for safe dishes from the same kind of kitchen.
-        kitchens = {r["cuisine"] for r in asked}
-        safe, _ = _split_by_safety([r for r in rows if r["cuisine"] in kitchens], want)
-        instead = f"Every match for {want.text!r} was left out for this user's safety: {_count(unsafe)}."
+    if rows and not safe and not elsewhere:
+        safe, instead = _come_close(user, rows, want, asked, unsafe, named=len(rows) < len(in_city))
         exact = False
-    elif rows and not asked and not elsewhere:
-        similar = difflib.get_close_matches(
-            want.text.title(), {r["restaurant_name"] for r in rows}, n=2, cutoff=0.6
-        )
-        if similar:
-            safe, _ = _split_by_safety([r for r in rows if r["restaurant_name"] in similar], want)
-            instead = f"There is no {want.text!r} in {user.city}. The closest name is {' or '.join(similar)}."
 
     left, stopped_at, before = safe, None, safe
     for name, keep in _filters(user, want):
@@ -300,18 +309,8 @@ def search(
             stopped_at = name
             break
 
-    by = _sort_key(user, want, sort_by)
-    words = set(want.words)
-
-    def order(row: dict) -> tuple:
-        """The dish with exactly this name, then the closest names, then the chosen order.
-
-        So "masala dosa" finds Masala Dosa before a Mysore Masala Dosa with a better rating."""
-        name = set(split_words(base_name(row["name"])))
-        return (name != words, -len(words & name), *by(row))
-
     groups: dict[str, list[dict]] = {}
-    for row in sorted(left, key=order):
+    for row in sorted(left, key=_order(user, want, sort_by)):
         groups.setdefault(row["restaurant_id"], []).append(row)
 
     if elsewhere:
@@ -335,12 +334,31 @@ def search(
         city=user.city,
         diet=want.diet,
         avoid_allergens=want.avoid,
-        exact_match=exact and bool(asked),
+        exact_match=exact,
         total_restaurants=len(groups),
         restaurants=[_match(user, want, dishes, dishes_each) for dishes in list(groups.values())[:limit]],
         hidden_for_safety=sum(unsafe.values()),
         message=message,
     )
+
+
+def _come_close(
+    user: User, rows: list[dict], want: Want, asked: list[dict], unsafe: Counter[str], named: bool
+) -> tuple[list[dict], str]:
+    """Nothing that was asked for can be offered: safe dishes that come close, and why it is those."""
+    if asked:
+        kitchens = {r["cuisine"] for r in asked}
+        near = [r for r in rows if r["cuisine"] in kitchens]
+        why = f"Every match for {want.text!r} was left out for this user's safety: {_count(unsafe)}."
+    elif named:  # the restaurant was found, the dish was not
+        near, why = rows, f"{rows[0]['restaurant_name']} has no {' '.join(want.words)}."
+    else:
+        names = {r["restaurant_name"] for r in rows}
+        similar = difflib.get_close_matches(want.text.title(), names, n=2, cutoff=0.6)
+        near = [r for r in rows if r["restaurant_name"] in similar]
+        why = f"There is no {want.text!r} in {user.city}. The closest name is {' or '.join(similar)}."
+        why = why if similar else ""
+    return _split_by_safety(near, want)[0], why
 
 
 def _split_by_safety(rows: list[dict], want: Want) -> tuple[list[dict], Counter[str]]:
@@ -369,6 +387,20 @@ def _filters(user: User, want: Want) -> list[tuple[str, Callable[[dict], bool]]]
         ("price", lambda r: want.max_price is None or r["price"] <= want.max_price),
         ("time", lambda r: want.max_eta is None or minutes_to(user, r) <= want.max_eta),
     ]
+
+
+def _order(user: User, want: Want, sort_by: SortBy) -> Callable[[dict], tuple]:
+    """The dish with exactly this name first, then the closest names, then the chosen order.
+
+    So "masala dosa" finds Masala Dosa before a Mysore Masala Dosa with a better rating.
+    """
+    words, chosen = set(want.words), _sort_key(user, want, sort_by)
+
+    def order(row: dict) -> tuple:
+        name = set(split_words(base_name(row["name"])))
+        return (name != words, -len(words & name), *chosen(row))
+
+    return order
 
 
 def _sort_key(user: User, want: Want, sort_by: SortBy) -> Callable[[dict], tuple]:

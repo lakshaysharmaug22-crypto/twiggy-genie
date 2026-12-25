@@ -62,7 +62,7 @@ sequenceDiagram
     M->>T: search_restaurants("spicy")
     Note over G,T: code adds max_price 300, min_spice 4, avoid peanut
     T-->>M: dishes that pass every rule
-    M->>T: add_to_cart(D2121)
+    M->>T: add_to_cart(D2121), and a sentence for the user
     T->>D: check rules again, cart version 7
     G->>T: preview_order
     T->>D: insert confirmation id for user, version 7, ₹272
@@ -81,6 +81,7 @@ sequenceDiagram
 | Which dish fits "something light for a rainy evening" | the model | Language and taste are what it is good at |
 | Limits, allergies, diet in a message | code, `genie/words.py` | A misread "no peanuts" can hurt someone. A pattern gives the same answer every time and has tests |
 | Ask a question, act, or place the order | code, `decide()` in `genie/agent.py` | One function to read when someone asks "why did it do that?" |
+| What to say about "deliver it to my office", "at 8 pm", "coupon SAVE50" | code, `genie/cannot.py` | Twiggy has none of these, and a model likes to promise them |
 | Whether a dish may go in the cart | the tools, `rules/food.py` | It must hold for every client, not only for Genie |
 | Whether an order may be placed | the database row behind the confirmation id | See below |
 | The price in a sentence | code, `genie/claims.py` | A model's sentence may only name amounts that a tool returned |
@@ -97,7 +98,8 @@ sequenceDiagram
 6. Everything else: **act**. A limit such as "under 300" is enough to act on, because it narrows the search.
 
 "Yes but make it two" is not a plain yes. It is an edit, and it gets a new preview. A question such as "is it spicy?" is
-answered, and then the same bill is asked about again.
+answered, and then the same bill is asked about again. So is "yes, but to my office": `cannot_do()` answers that part
+first, and what is left of the message is not a yes to the bill as it is.
 
 A wrong guess costs one message, because nothing is ordered before the preview. That is why the default is to act.
 
@@ -111,8 +113,10 @@ flowchart LR
     check --> done([preview on screen])
 ```
 
-`work` is the only box with a model in it (`genie/loop.py`). `check` runs `preview_order` after every change, so the user always sees the bill before the question. If the tools
-refuse the cart, the model gets the reason and one more try. After that plain rules choose.
+`work` is the only box with a model in it (`genie/loop.py`). It is a loop: the model asks for tools, code runs them and
+hands back the results. Its sentence for the user travels with the last `add_to_cart`, so "make it two" takes one model
+call instead of two. `check` runs `preview_order` after every change, so the user always sees the bill before the
+question. If the tools refuse the cart, the model gets the reason and one more try. After that plain rules choose.
 
 ## Why the confirmation id lives in code
 
@@ -144,6 +148,7 @@ A model that is tricked can still *try* to order. It cannot invent a row in that
 | Above the user's budget | The preview says by how much, and `place_order` needs `accept_over_budget` | `test_orders` |
 | A made-up price or "your order is placed" | The sentence is replaced if it names an amount no tool returned, or an order nobody placed | `test_genie` |
 | Something similar passed off as what was asked for | A dish that only came close to a search cannot go in the cart. It has to be offered as a choice | `test_genie` |
+| "Add a gulab jamun too", when only another restaurant has it | The model may not start a new cart then. It has to say so and ask | `test_genie` |
 | A "yes" that could mean two things | While a preview waits, every question in the model's text is dropped. Only code asks | `test_genie` |
 | A friend's name in a group order that reads like an instruction | Names are letters only | `test_groups` |
 
@@ -225,7 +230,8 @@ Neon sleeps when nobody uses it, so the first request after a quiet spell takes 
 | Limits and allergies are read by patterns, not by the model | Same answer every time, 0 tokens, tests | New ways of saying something need a new pattern. The model can still add an allergy that code missed, never remove one |
 | Rules can only get stricter in chat | "Ignore my diet" does nothing | Someone cooking for a guest has to change the profile |
 | A small, fast model | Two to three seconds per reply, inside a free quota | It sometimes needs a second try. `check` catches it |
-| LangGraph for seven small steps | The flow can be read, drawn and tested step by step | A dependency that a chain of ifs would not need |
+| The reply travels with the last tool call | A third fewer model calls for an order, half as many for an edit | The sentence is written before the tool has answered, so it is dropped if the tool refuses. It appears at once instead of word by word |
+| LangGraph for ten small steps | The flow can be read, drawn and tested step by step | A dependency that a chain of ifs would not need |
 | Status from a clock | No worker, no queue, no missed updates | A real shop would need events from the kitchen |
 | Stateless MCP | Works on serverless, no sessions to lose | The server cannot push to a client. `track_order` has to be called |
 | Friends have no account | One tap to join | A friend is known only by the name they type, so two people called Rahul share their lines |
