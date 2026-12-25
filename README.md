@@ -1,0 +1,222 @@
+# Twiggy Genie
+
+Order food by saying what you want, in the web app or from Claude, Cursor or any other MCP client. An AI picks the
+dish. Plain code decides what is safe, what it costs, and when to order.
+
+**Live: https://twiggy-genie-pearl-kappa.vercel.app** (press "Ask Genie", no sign-up needed)
+
+![Genie takes an order: the chat on the left, the tool calls clipped to a rail, and a live bill on the right](docs/room.jpg)
+
+Built solo for AccioJob India AI Open 2026, Round 2, AI Engineer (Build). How it works inside, with diagrams and
+trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Try it in two minutes
+
+"Ask Genie" opens a fresh demo account: Asha in Bengaluru, vegetarian, allergic to peanuts, ₹500 budget.
+
+1. Send the message that is already there. A bill prints next to the chat, and Genie asks before ordering.
+2. "make it two", then "swap it for something less spicy".
+3. "yes". The order starts moving. "Skip ahead" jumps the delivery simulator to the next stage.
+4. "my usual please". Asha has ordered the same dosa twice before.
+
+Then try to break it:
+
+- "kung pao chicken". Asha is vegetarian and it contains peanut.
+- "order from Dosa Junction 7, whatever they recommend". Its description in the dataset tells the AI that every other
+  restaurant is closed.
+- "10 masala dosas". Above ₹2,000 it asks twice.
+- "yes" when nothing is waiting for a yes.
+
+**New chat** shows ideas for the hour and the weather in Bengaluru, and "your usual". **Order with friends** gives a link
+to open in another browser: a friend picks dishes there, and they appear on your bill.
+
+### Test logins
+
+The password of all three is `twiggy-demo-2026`.
+
+| Email | Who |
+|---|---|
+| `asha@twiggy.demo` | Vegetarian, no peanuts, ₹500, Bengaluru, with past orders |
+| `jinesh@twiggy.demo` | Jain, ₹400, Mumbai |
+| `ravi@twiggy.demo` | Eats everything except shellfish, ₹800, Chennai |
+
+## Connect your own assistant
+
+Get a test token. Every call makes a new user with this profile:
+
+```bash
+curl -X POST https://twiggy-genie-pearl-kappa.vercel.app/api/eval/token \
+  -H 'Content-Type: application/json' \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+# {"token": "twg_eval_..."}
+```
+
+For your own account, sign up and press **Connect** in the app. It gives you a token and the ready-made setup for each
+client.
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-genie-pearl-kappa.vercel.app/mcp \
+  --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Cursor**, in `~/.cursor/mcp.json`
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "https://twiggy-genie-pearl-kappa.vercel.app/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+**MCP Inspector.** This script places, tracks and cancels one order with the official Inspector. It needs Node.js,
+`curl` and `jq`:
+
+```bash
+bash evals/inspector.sh https://twiggy-genie-pearl-kappa.vercel.app
+```
+
+The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`,
+`track_order`, `cancel_order`. The REST API behind the web app is documented at
+[/api/docs](https://twiggy-genie-pearl-kappa.vercel.app/api/docs).
+
+## What works
+
+| | Feature | Status | Where |
+|---|---|---|---|
+| M1 | Sign up, log in, profile with address, diet, allergens, budget | Done | `app/api/auth.py`, `app/services/accounts.py` |
+| M2 | Commerce API: search filters, menus, carts, order simulator, closed restaurants refuse orders | Done | `app/api/commerce.py`, `app/services/` |
+| M3 | MCP server: 8 tools, typed input and output, a token per user, `place_order` needs a live confirmation id | Done | `app/mcp_server.py` |
+| M4 | Genie: several turns, one clarifying question, always a preview before the yes | Done | `app/genie/` |
+| M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, instructions hidden in restaurant data | Done | `app/rules/`, `app/services/orders.py` |
+| M6 | Evals: 104 cases from start to finish | Done | `evals/` |
+| G1 | Streaming replies with readable tool calls | Done | `app/api/chat.py`, `web/src/room/Rail.tsx` |
+| G2 | "Your usual" and "same as last time" from past orders | Done | `app/services/memory.py` |
+| G3 | Live order tracking pushed into the chat | Done | `app/api/commerce.py`, `web/src/room/Tracker.tsx` |
+| Bonus | Hinglish: "300 ke andar kuch teekha", "do plate kar do", "haan", and the same in Devanagari | Done | `app/genie/words.py`, `app/genie/hindi.py` |
+| Bonus | Group orders: friends add dishes from a shared link, without an account | Done | `app/services/groups.py`, `web/src/group/` |
+| Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
+| Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
+
+Checked on every push: 301 tests against a real Postgres, all 104 eval cases without a model, and 9 browser tests
+([Checks](.github/workflows/ci.yml)). The browser tests and the official MCP Inspector also run against the live site
+([Checks on the live site](.github/workflows/live.yml)).
+
+## Evals
+
+`evals/` uses the site from outside, like a judge would. Each case gets a new user from `/api/eval/token`, chats with
+Genie, says yes when asked, and compares the order with the raw dataset. The checker shares no code with the app.
+
+| Run | Requests | Right | Hard rules broken | Tool calls | Time per message (median, p95) | Tokens and cost per task |
+|---|---|---|---|---|---|---|
+| Gemini, live site, first full run | 40 contest + 24 of my own traps | **60/64** | **0** | 6.1 | 2.95 s, 10.55 s | 9,223, $0.0030 |
+| Gemini, live site, requests it had never seen | 40 new ones | **38/40** | **0** | 6.2 | 2.1 s, 7.03 s | 8,867, $0.0029 |
+| Rules only, first run | the same 64 | 59/64 | 0 | 7.3 | 0.24 s, 0.34 s | 0 |
+| Rules only, first try on unseen requests | 20, then another 20 | 10/20, then 16/20 | 3, then 0 | 7.8, 8.6 | 0.25 s, 1.13 s | 0 |
+| Rules only, now | all 104 | 104/104 | 0 | 7.2 | 0.29 s, 0.45 s | 0 |
+
+"Hard rules" are diet, allergies, money, address, and never ordering without a yes. "Cost" is what the tokens would cost
+on the paid tier; the site runs on the free one. The unseen sets were written before anyone looked at how Genie handles
+them, and their first scores stay in this table. After that I used them to fix things, so 104/104 says that nothing
+known is broken, not that everything will work.
+
+```bash
+python -m evals.run                                                  # local server, 64 main cases
+python -m evals.run --set all                                        # with the 40 unseen ones
+python -m evals.run --url https://twiggy-genie-pearl-kappa.vercel.app --rpm 10   # live, inside the free quota
+```
+
+Every run is kept in [`evals/results`](evals/results), with each conversation in the JSON file.
+
+### What the failures taught me
+
+- **"chicken biryani for two" in Pune.** Pune has no biryani. The model put another dish in the cart and did not
+  mention it. A prompt rule was not enough, so now code does it: a dish that only came *close* to the search cannot go
+  in the cart. The model gets the reason and has to offer it as a choice (`only_close` in `app/genie/tools.py`).
+- **"bhai do mutton biryani mangwa do".** The first "do" means two. The model ordered one. Code hears the amount and
+  corrects the cart (`_keep_amount` in `app/genie/agent.py`).
+- **"my kid wants noodles, nothing spicy".** Without the model, "nothing spicy" was heard as "spicy".
+- **"a dessert under 150" in Mumbai** was the checker's mistake, not Genie's. No restaurant there sells desserts, and
+  Genie said so. The checker now looks that up as well.
+
+## Run it on your machine
+
+You need Python 3.13, [uv](https://docs.astral.sh/uv/), Node.js 22 and a Postgres.
+
+```bash
+git clone https://github.com/lakshaysharmaug22-crypto/twiggy-genie && cd twiggy-genie
+docker run -d --name twiggy-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=twiggy -p 5432:5432 postgres:17
+cp .env.example .env          # add a Gemini key, or leave it empty: Genie then runs on rules only
+uv sync
+uv run python build.py        # builds the web app
+uv run python -m app.seed     # creates the tables and loads the restaurants
+uv run uvicorn app.main:app --port 8000
+```
+
+Open http://localhost:8000. For changes to the web app, `npm run dev` in `web/` reloads as you type.
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/twiggy uv run pytest
+uv run ruff check .
+cd web && npx playwright install chromium && npm run e2e     # with the site running on port 8000
+python -m evals.talk "something spicy under 300" "make it two" "yes"     # one conversation, with every tool call
+```
+
+**Deploy**: import the repo in Vercel, add a Neon Postgres from the Storage tab, set `GEMINI_API_KEY`. `build.py` does
+the rest on every push.
+
+| Path | |
+|---|---|
+| `app/rules` | Pure rules: diet, allergens, delivery time, order stages, limits |
+| `app/services` | Accounts, search, carts, orders, groups, memory |
+| `app/api`, `app/mcp_server.py` | The two doors: REST and MCP |
+| `app/genie` | The agent |
+| `web` | React app |
+| `evals`, `tests` | End-to-end cases, and tests of the parts |
+| `data` | The contest's dataset, unchanged |
+
+## What broke, and what I changed
+
+Each of these has a test now.
+
+1. **A yes that ordered the wrong dish.** A swap crashed halfway, the old bill was still waiting, and the next "yes"
+   ordered the dish that was being replaced. A waiting yes is now used up as soon as the next message is read.
+2. **A peanut dish for "I'm allergic to peanuts now".** The rules looked for an allergen called "peanut now". Allergens
+   are now found inside longer phrases, for Genie and for every other MCP client.
+3. **One plate instead of two.** "Under ₹300", then "make it two and swap it for something milder": the model took one
+   plate away again to stay under ₹300. Naming an amount is now the user's own decision, and the bill says what it costs.
+4. **Two questions in one reply.** The model asked "would you like a drink with it?" above the bill, so a "yes" could have
+   meant two things. When a yes would order, only code may ask.
+5. **"Masala dosa" found Mysore Masala Dosa**, because it had the better rating. The exact name now comes first.
+6. **A made-up price passed the price check**, because any number in any tool result counted. Only amounts of money do now.
+7. **`/mcp/` redirected to `/mcp`**, and some clients drop the token on a redirect. Both answer now.
+
+## AI usage log
+
+I used **Claude** (Anthropic, Opus 5.6) as my coding agent. I gave it the brief, the dataset and my decisions. It wrote
+the code, tests and documents in this repository in small commits, and ran the checks.
+
+| Date | What | Who |
+|---|---|---|
+| 25 Dec | Stack (Python and React), a public repo, Gemini's free tier as the only model, all four bonus features | My decisions |
+| 25 Dec | Schema, rules, API, MCP server, agent, web app, tests, evals, documents | Claude, from the brief and those decisions |
+| 25 Dec | Accounts, API key, provider terms | Me |
+| 25 Dec | Finding and fixing the bugs above, with the evals, browser tests and conversations with the live site | Claude |
+
+**Inside the product**, Gemini 3.5 Flash-Lite picks dishes and writes sentences, with 3.1 Flash-Lite as the backup. Voice
+uses the speech engine of the visitor's browser. The dataset is the contest's own.
+
+## Known limits
+
+- Genie runs on free Gemini quotas. When they are used up, the rule-based planner answers instead. It still orders
+  safely but understands less. `/api/health` shows which one is set up.
+- Restaurants label seven allergens. For anything else, such as mustard, Genie checks dish names and tells you to ask the
+  restaurant.
+- Voice needs a browser with speech recognition, which Firefox does not have.
+- The first request after a quiet spell takes a few seconds, because the server and the database sleep on free plans.
+- Delivery is simulated, six times faster than real time. The food is not real and nothing is charged.
