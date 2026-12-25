@@ -1,5 +1,5 @@
 """Questions with one fixed answer: what Twiggy does not do, such as another address, a later time, coupons or health
-advice, and what Genie is.
+advice, what Genie is, and where a feature is on the page.
 
 Code answers these and takes them out of the message before the model or the planner reads it. A model is happy
 to write "Scheduled for 8 pm!" about an order that goes to the kitchen at once.
@@ -17,6 +17,7 @@ _REST = r"[^,.!?;]*?(?=\s+(?:and|but|please|instead|aur)\b|[,.!?;]|$)"
 _ADDRESS = r"[^.!?;]*?(?=\s+(?:and|but)\b|[.!?;]|$)"  # has commas in it: "12, MG Road"
 _CLOCK = r"\d{1,2}(?:[:.]\d{2})? ?(?:am|pm|o'?clock|baje)\b"
 _PAY = r"cod|cash on delivery|upi|g ?pay|google ?pay|phone ?pe|paytm|(?:credit|debit) cards?|net ?banking"
+_FRIENDS = r"friends?|roommates?|flatmates?|colleagues?|family|others|wife|husband|brother|sister|people"
 _RIDER = r"chef|cook|kitchen|restaurant|rider|driver|delivery (?:guy|boy|person|partner|man)"
 _END = r"(?=\s*(?:$|[,.!?;]|and\b|please\b|but\b|on\b|in\b|with\b|for\b|aur\b))"
 
@@ -44,8 +45,8 @@ ADDRESS = Topic(
         r"\b(?:mere |meri )?(?:office|hostel) (?:pe|par|mein|me) (?:bhej|deliver|mangwa)\w*(?: (?:do|dena|dijiye))?",
         r"\b(?:address|pata) (?:change|badal)\w*(?: (?:karo|kar ?do))?",
     ),
-    "Orders go to the address in your profile: {address}. To change it, tap your name at the top.",
-    "Order aapki profile wale address par jata hai: {address}. Badalne ke liye upar apne naam par tap kijiye.",
+    "Orders go to the address in your profile: {address}. To change it, open your profile at the top.",
+    "Order aapki profile wale address par jata hai: {address}. Badalne ke liye upar apni profile kholiye.",
 )
 LATER = Topic(
     _any(
@@ -144,8 +145,8 @@ PROFILE = Topic(
         r"\b(?:change|update|increase|raise|lower|reduce|set|edit|remove|delete)(?: [a-z]+){0,3}? (?:my|the) (?:usual |default )?"
         rf"(?:budget|diet|allerg\w+|profile|name|email|password)\b{_REST}",
     ),
-    "Your diet, allergies and budget are in your profile. To change them, tap your name at the top.",
-    "Aapki diet, allergy aur budget profile mein hain. Badalne ke liye upar apne naam par tap kijiye.",
+    "Your diet, allergies and budget are in your profile. To change them, open your profile at the top.",
+    "Aapki diet, allergy aur budget profile mein hain. Badalne ke liye upar apni profile kholiye.",
 )
 _SERVED = " and ".join([", ".join([*CITY_CENTRES][:-1]), [*CITY_CENTRES][-1]])
 WHERE = Topic(
@@ -162,6 +163,57 @@ KITCHENS = Topic(
     ),
     "One order comes from one restaurant. Place this one first, then ask me for the rest.",
     "Ek order ek hi restaurant se aata hai. Pehle yeh order kar lijiye, phir baaki bataiye.",
+)
+FRIENDS = Topic(
+    _any(
+        r"\b(?:(?:start|make|create|open|begin|do|place) )?(?:an? |the )?group (?:order|cart|link)\b(?: with (?:my )?[a-z]+)?",
+        rf"\b(?:share|send)(?: [a-z]+){{0,3}}? (?:cart|link)\b(?: (?:with|to) (?:my )?(?:{_FRIENDS}))?|"
+        rf"\b(?:give me |send me |get )?(?:an? |the )?link (?:for|to) (?:my )?(?:{_FRIENDS})\b",
+        rf"\b(?:can|could|let|how (?:do|can)) (?:my |our )?(?:{_FRIENDS})\b[^.!?]*\b(?:add|join|pick|choose)\b[^.!?]*",
+        rf"\border together\b|\border with (?:my )?friends\b|\binvite (?:my )?(?:{_FRIENDS})\b",
+    ),
+    "To order together, put one dish in your cart and tap 'Order with friends', the people icon at the top. They add theirs from their own phones.",
+    "Saath order karne ke liye ek dish cart mein daaliye aur upar logon wale icon, 'Order with friends', par tap kijiye. Sab apne phone se jod sakte hain.",
+)
+ASSISTANTS = Topic(
+    _any(
+        r"\b(?:how (?:do|can) (?:i|we) |can (?:i|we) |do you )?(?:use|connect|add|order|work|install|get)\b[^.!?]*\b(?:in|from|with|to|on|inside|via) "
+        r"(?:claude|chat ?gpt|cursor|copilot|(?:an)?other (?:apps?|assistants?|ai))\b[^.!?]*",
+        r"[^.!?]*\bmcp\b[^.!?]*",
+    ),
+    "Tap 'Connect', the plug icon at the top: it has the address for Claude, ChatGPT and other assistants. Your cart and your rules are the same there.",
+    "Upar plug wale icon, 'Connect', par tap kijiye: Claude, ChatGPT aur doosre assistants ka address wahan hai. Cart aur rules wahi rehte hain.",
+)
+VOICE = Topic(
+    _any(
+        r"\b(?:by|with|using|use) (?:my )?(?:voice|mic(?:rophone)?)\b[^.!?]*|\bvoice (?:order\w*|mode|input|commands?)\b",
+        r"\b(?:can|could) i (?:talk|speak)(?: to you| my order| instead)?(?: by voice)?\s*(?:\?|$)",
+    ),
+    "Yes: tap the microphone beside the message box and say what you want. If it isn't there, your browser can't listen.",
+    "Haan: message box ke paas microphone par tap karke boliye. Woh na dikhe toh aapka browser sun nahi sakta.",
+)
+LANGUAGES = Topic(
+    _any(
+        r"\b(?:which|what|how many) languages?\b[^.!?]*|\b(?:do|can) you (?:speak|understand|know|reply in|talk in) "
+        r"(?:hindi|english|hinglish|tamil|telugu|kannada|marathi|bengali|gujarati|punjabi|malayalam)\b",
+    ),
+    "Write the way you talk: English, Hindi or a mix of both. Other languages often work too.",
+    "Jaise bolte hain waise likhiye: English, Hindi ya dono. Doosri bhashayein bhi aksar chalti hain.",
+)
+MEMORY = Topic(
+    _any(
+        r"\b(?:do|can|will) you (?:remember|know) (?:me|us|what (?:i|we) [a-z]+|my (?:orders?|tastes?|preferences?|name))\b",
+    ),
+    "I know your profile and your orders, so 'my usual' and 'same as last time' work.",
+    "Aapki profile aur orders mujhe pata hain, isliye 'mera usual' aur 'last time wala' chalta hai.",
+)
+DATA = Topic(
+    _any(
+        r"\b(?:do|will|are) you (?:storing|store|save|saving|keep|sell|selling|collect|share|sharing) (?:my|our|any) (?:data|info\w*|chats?|messages?|details)\b[^.!?]*",
+        r"\bis my data (?:safe|private|secure)\b|\bprivacy(?: policy)?\b|\bwho (?:can )?(?:sees?|reads?) my (?:chats?|messages?|data)\b",
+    ),
+    "Twiggy stores your profile, chats and orders. When the AI helps, Google's Gemini reads your messages too.",
+    "Twiggy aapki profile, chats aur orders rakhta hai. AI madad kare toh Google ka Gemini bhi aapke messages padhta hai.",
 )
 ME = Topic(
     _any(
@@ -267,6 +319,8 @@ TOPICS = (
     PROFILE,
     WHERE,
     KITCHENS,
+    FRIENDS,
+    ASSISTANTS,
     ME,
     HOW,
     ONLY_THE_MENU,
@@ -274,6 +328,10 @@ TOPICS = (
     NOT_ME,
     REAL,
     HUMAN,
+    VOICE,
+    LANGUAGES,
+    MEMORY,
+    DATA,
 )
 
 # "Low calorie" is a wish that a kind of kitchen can meet, unlike "how many calories?".

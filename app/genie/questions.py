@@ -96,7 +96,7 @@ _ABOUT_CANCELLING = re.compile(
 )
 _LAST = re.compile(
     r"\bwhat (?:did|have) (?:i|we) (?:just |last )?order(?:ed)?\b|\bwhat was (?:my|our|the) (?:last |previous )?order\b|"
-    r"\bdid (?:i|we) (?:spend|pay|have|get|eat) last time\b|\bwhat did (?:i|we) spend\b|\b(?:order history|(?:my|past|previous) orders)\b"
+    r"\bdid (?:i|we) (?:spend|pay|have|get|eat) last time\b|\bwhat do (?:i|we) (?:usually|normally|always) (?:order|get|eat|have)\b|\bwhat did (?:i|we) spend\b|\b(?:order history|(?:my|past|previous) orders)\b"
 )
 _TRACK = re.compile(
     r"\b(?:track|where is|where's|wheres|status|kahan|kaha)\b.*\b(?:order|food|khana|rider|delivery)\b|\btrack\b|"
