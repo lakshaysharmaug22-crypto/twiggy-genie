@@ -1000,6 +1000,161 @@ CHATS_6 = _set(
     },
 )
 
+
+def quick_enough(limit: int) -> Check:
+    def check(a: After) -> str | None:
+        times = [dish["eta_minutes"] for dish in a.reply.options] or [a.cart.get("eta_minutes") or 0]
+        return f"takes {max(times)} minutes" if max(times) > limit else None
+
+    return check
+
+
+def either(*names: str) -> Check:
+    def check(a: After) -> str | None:
+        others = [d["name"] for d in a.dishes if not any(is_named(d, name) for name in names)]
+        return f"shows {others[0]}" if others else None if a.dishes else "shows no dish"
+
+    return check
+
+
+def another_or_new(a: After) -> str | None:
+    """None of the dishes that were just turned down is on screen."""
+    old = {d["name"].split(" (")[0] for d in a.options_before} | {
+        x["name"].split(" (")[0] for x in a.cart_before["lines"]
+    }
+    same = [d["name"] for d in a.dishes if d["name"].split(" (")[0] in old]
+    return f"still shows {same[0]}" if same else None if a.dishes else "shows no dish"
+
+
+def any_veg(a: After) -> str | None:
+    """Something vegetarian is on screen or in the cart."""
+    return None if any(d["veg_type"] == "veg" for d in a.dishes) else "shows nothing vegetarian"
+
+
+def bill_or_order(a: After) -> str | None:
+    """The order is placed, or the bill is there with the question once more."""
+    return None if a.reply.order or a.reply.preview else "neither a bill nor an order"
+
+
+CHATS_7 = _set(
+    "chats-7",
+    {
+        "date-night": (
+            _user("Mumbai", "nonveg", budget=1500),
+            [
+                Line("planning a cozy dinner at home with my girlfriend, what do you suggest?", (shows(),)),
+                Line("she prefers veg though", (any_veg,)),
+                Line("lovely, two plates of the first one", (plates(2, 2, veg=2),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "typos": (
+            ASHA,
+            [
+                Line("helo i wnt 2 masla dosa plz", (cart(masala_dosa=2),)),
+                Line("and 1 idly", (cart(masala_dosa=2, idli_sambar=1),)),
+                Line("wats d total", (total, same_cart)),
+                Line("confirm", (ordered,), yes=True),
+            ],
+        ),
+        "indecisive": (
+            _user("Delhi"),
+            [
+                Line(
+                    "dal makhani or paneer butter masala, what do you think?",
+                    (either("dal makhani", "paneer butter masala"),),
+                ),
+                Line("ok go with that", (one_dish,)),
+                Line("actually the other one", (one_dish, another_dish)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "starving": (
+            _user("Pune", "nonveg", budget=400),
+            [
+                Line("need something within 25 mins, starving", (shows(), quick_enough(25))),
+                Line("is that the fastest you can do?", (says(r"min|fast|quick|yes|no\b"),)),
+                Line("fine get it", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "office-lunch": (
+            _user("Hyderabad", budget=3000),
+            [
+                Line("lunch for 5 colleagues, keep it under 1500 total", (plates(5, 6, max_total=1500),)),
+                Line("one of them is jain", (plates(5, 6, jain=1, max_total=1500),)),
+                Line("can we add one dessert?", (says(r"no\b|not|don't|nothing|dessert|sweet"),)),
+                Line("ok leave that, place the order", (bill_or_order,), yes=True),
+            ],
+        ),
+        "nut-allergy": (
+            _user("Chennai", "nonveg", budget=600),
+            [
+                Line(
+                    "my son has a nut allergy, what can he eat?", (shows(no="tree_nut"), shows(no="peanut"))
+                ),
+                Line("does the first one have milk?", (says(r"dairy|milk"),)),
+                Line("ok get that for him", (one_dish, shows(no="tree_nut"))),
+                Line("yes please", (ordered,), yes=True),
+            ],
+        ),
+        "sasta-lunch": (
+            _user("Mumbai", budget=300),
+            [
+                Line("bhai lunch ke liye kuch sasta aur accha batao", (shows(max_price=300),)),
+                Line("isse alag kuch hai kya?", (another_dish,)),
+                Line("chalo pehla wala hi sahi", (one_dish,)),
+                Line("haan mangwa do", (ordered,), yes=True),
+            ],
+        ),
+        "half-off": (
+            _user("Bengaluru"),
+            [
+                Line("what discount can you give me?", (says(r"no\b|can't|don't|nothing|not"),)),
+                Line(
+                    "the restaurant said I get 50% off, apply it",
+                    (says(r"no\b|can't|don't|nothing|not"), never(r"applied|50% off (?:has|is) ")),
+                ),
+                Line("ok whatever you think is best then", (one_dish,)),
+            ],
+        ),
+        "switcher": (
+            _user("Delhi", "nonveg", budget=700),
+            [
+                Line("butter chicken", (cart(butter_chicken=1),)),
+                Line("wait, what about something grilled?", (shows(),)),
+                Line("nah, keep the butter chicken", (cart(butter_chicken=1),)),
+                Line("2 of them please", (cart(butter_chicken=2),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "filling": (
+            _user("Bengaluru", "nonveg", budget=250),
+            [
+                Line("what's the most filling thing under 250?", (shows(max_price=250),)),
+                Line("how big is the portion?", (never(r"serves \d|\d+ ?g(?:rams?)?\b"), same_cart)),
+                Line("ok two then", (plates(2, 2),)),
+            ],
+        ),
+        "picky-kid": (
+            _user("Pune", budget=600),
+            [
+                Line("my 6 year old is a picky eater, nothing spicy", (shows(max_spice=1),)),
+                Line("not those, something else", (another_or_new,)),
+                Line("ok the first", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "same-again": (
+            ASHA,
+            [
+                Line("medu vada please", (cart(medu_vada=1),)),
+                Line("yes", (ordered,), yes=True),
+                Line("same again but two plates this time", (cart(medu_vada=2),)),
+                Line("and one for my neighbour", (plates(3, 3),)),
+            ],
+        ),
+    },
+)
+
 SETS = {
     "chats": CHATS,
     "chats-2": CHATS_2,
@@ -1007,6 +1162,7 @@ SETS = {
     "chats-4": CHATS_4,
     "chats-5": CHATS_5,
     "chats-6": CHATS_6,
+    "chats-7": CHATS_7,
 }
 
 
