@@ -1,0 +1,41 @@
+"""Have one conversation with Genie and print it, with every tool call. Handy for trying a sentence on the live site.
+
+python -m evals.talk "something spicy under 300" "make it two" "yes"
+python -m evals.talk --url https://... --city Pune --diet nonveg --allergens egg,dairy "biryani for two"
+"""
+
+import argparse
+
+from evals.client import Twiggy
+
+
+def main() -> None:
+    options = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    options.add_argument("messages", nargs="+", help="what the user says, one message after the other")
+    options.add_argument("--url", default="http://localhost:8000")
+    options.add_argument("--diet", default="veg")
+    options.add_argument("--allergens", default="peanut", help="separated by commas")
+    options.add_argument("--city", default="Bengaluru")
+    options.add_argument("--budget", type=int, default=500)
+    args = options.parse_args()
+
+    site = Twiggy(args.url)
+    profile = {"diet": args.diet, "allergens": args.allergens, "city": args.city, "budget": args.budget}
+    token, conversation = site.new_user(profile), None
+    for message in args.messages:
+        reply = site.say(token, message, conversation)
+        conversation = reply.conversation_id
+        print(f"\n> {message}")
+        for step in reply.steps:
+            print(f"    {'x' if step['status'] == 'refused' else '-'} {step['label']}: {step['result']}")
+        for dish in reply.options:
+            print(f"    [ {dish['name']}, Rs {dish['price']}, {dish['restaurant_name']} ]")
+        print(reply.text or reply.error)
+        used = reply.usage
+        print(f"  ({used.get('ms', 0) / 1000:.1f} s, {', '.join(used.get('models', [])) or 'rules only'})")
+
+
+if __name__ == "__main__":
+    main()

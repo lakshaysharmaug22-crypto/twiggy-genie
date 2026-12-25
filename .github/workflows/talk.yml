@@ -1,0 +1,30 @@
+name: Talk to the live site
+
+# Type a conversation, one message per line, and read Genie's answers and tool calls in the log.
+on:
+  workflow_dispatch:
+    inputs:
+      messages:
+        description: Messages, separated by |
+        required: true
+      options:
+        description: For example --city Pune --diet nonveg --allergens egg
+        default: ""
+      url:
+        description: Site to talk to
+        default: https://twiggy-genie-pearl-kappa.vercel.app
+
+jobs:
+  talk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: pipx install uv
+      - run: uv sync --frozen
+      - env:
+          MESSAGES: ${{ inputs.messages }}
+          OPTIONS: ${{ inputs.options }}
+          URL: ${{ inputs.url }}
+        run: |
+          IFS='|' read -r -a messages <<<"$MESSAGES"
+          uv run python -m evals.talk --url "$URL" $OPTIONS "${messages[@]}"
