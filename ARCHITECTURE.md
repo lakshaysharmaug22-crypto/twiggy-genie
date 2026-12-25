@@ -3,29 +3,32 @@
 Three pieces, one process, one database:
 
 - **Commerce API**: restaurants, menus, carts, orders and a delivery simulator.
-- **MCP server** at `/mcp`: the same services as eight tools, for any AI assistant.
+- **MCP server** at `/mcp`: the same services as eight tools, for any AI assistant. Claude, ChatGPT and Cursor log in
+  with nothing but this address.
 - **Genie**: a chat agent in the web app. It has no private way in. It is an ordinary client of the MCP server.
 
 ```mermaid
 flowchart LR
     subgraph clients [Who can order]
         web[Web app<br/>React]
-        other[Claude, Cursor,<br/>MCP Inspector]
+        other[Claude, ChatGPT,<br/>Cursor, Inspector]
         friend[A friend with<br/>a group link]
     end
     subgraph app [One FastAPI app]
         rest[REST API<br/>/api]
+        login[Login for apps<br/>/authorize, /allow]
         genie[Genie<br/>LangGraph]
         mcp[MCP server<br/>/mcp, 8 tools]
         services[services<br/>carts, orders, search, groups]
         rules[rules<br/>diet, allergens, ETA, limits]
     end
-    gemini[Gemini Flash-Lite]
+    gemini[Gemini Flash-Lite,<br/>then Gemma]
     db[(Postgres)]
 
     web -->|clicks| rest
     web -->|chat, server-sent events| genie
     friend --> rest
+    other -->|once| login
     other -->|bearer token| mcp
     genie -->|same bearer token| mcp
     genie <-->|which dish fits?| gemini
@@ -33,6 +36,7 @@ flowchart LR
     mcp --> services
     services --> rules
     services --> db
+    login --> db
 ```
 
 The arrows that matter are the two into **services**. REST and MCP are thin layers over the same functions, so
@@ -43,6 +47,7 @@ there is no second path around a check.
 | `app/rules` | Pure functions: may this person eat this dish, how long is delivery, which stage is an order in | nothing |
 | `app/services` | What the shop does. Each function takes a connection and a user | rules |
 | `app/api`, `app/mcp_server.py` | Turn HTTP and MCP calls into service calls | services |
+| `app/oauth.py` | Lets other assistants log in, on top of the MCP SDK's protocol checks | services |
 | `app/genie` | The agent | the MCP server, as a client |
 | `web` | The React app | the REST API and the chat stream |
 
@@ -52,18 +57,17 @@ there is no second path around a check.
 sequenceDiagram
     actor U as User
     participant G as Genie (code)
-    participant M as Gemini
+    participant M as The model
     participant T as MCP tools
     participant D as Postgres
 
     U->>G: something spicy under ₹300, no peanuts
     G->>G: listen(): max 300, spice 4+, avoid peanut
-    G->>M: message, tools without place_order
-    M->>T: search_restaurants("spicy")
-    Note over G,T: code adds max_price 300, min_spice 4, avoid peanut
-    T-->>M: dishes that pass every rule
-    M->>T: add_to_cart(D2121), and a sentence for the user
-    T->>D: check rules again, cart version 7
+    G->>T: search_restaurants(max_price 300, min_spice 4, avoid peanut)
+    T-->>G: dishes that pass every rule
+    G->>M: the message, what was found, and the tools without place_order
+    M->>T: add_to_cart(D2114), and a sentence for the user
+    T->>D: check the rules again, cart version 7
     G->>T: preview_order
     T->>D: insert confirmation id for user, version 7, ₹272
     G-->>U: the bill, "Shall I place this order?"
@@ -81,42 +85,59 @@ sequenceDiagram
 | Which dish fits "something light for a rainy evening" | the model | Language and taste are what it is good at |
 | Limits, allergies, diet in a message | code, `genie/words.py` | A misread "no peanuts" can hurt someone. A pattern gives the same answer every time and has tests |
 | Ask a question, act, or place the order | code, `decide()` in `genie/agent.py` | One function to read when someone asks "why did it do that?" |
-| What to say about "deliver it to my office", "at 8 pm", "coupon SAVE50" | code, `genie/cannot.py` | Twiggy has none of these, and a model likes to promise them |
+| What leaves nothing to choose: "make it two", "remove the vada", "kitna hua?", "cancel it" | code, `genie/quick.py` | It takes 0.2 seconds, no quota, and is right every time |
+| What to say about "deliver it to my office", "at 8 pm", "coupon SAVE50", "is it good for diabetes?" | code, `genie/faq.py` | Twiggy has or knows none of these, and a model likes to promise them |
 | Whether a dish may go in the cart | the tools, `rules/food.py` | It must hold for every client, not only for Genie |
 | Whether an order may be placed | the database row behind the confirmation id | See below |
 | The price in a sentence | code, `genie/claims.py` | A model's sentence may only name amounts that a tool returned |
 
 ### Ask or act
 
-`decide()` is the whole policy, in this order:
+Before anything else, `hear()` does what needs no decision: it answers what has a fixed answer, and changes amounts. What
+is left of the message goes to `decide()`, which is the whole policy, in this order:
 
 1. A preview is waiting and the message is a plain yes: **place**. A plain no: **drop** it.
-2. Dishes were offered and the message is "yes" or "the second one": put that one in the cart.
-3. "My usual" or "same as last time": **repeat** it, if there is something to repeat.
-4. One question was asked already: **act** on the best guess. Genie asks one question per request.
-5. "Make it two" with nothing to make two of, or nothing about food at all ("something nice"): **ask**.
-6. Everything else: **act**. A limit such as "under 300" is enough to act on, because it narrows the search.
+2. Dishes are on screen and the message is "yes", "the second one" or "the cheaper one": put that one in the cart.
+3. A question about the bill, the dish or the order that code can answer: **tell**.
+4. "My usual" or "same as last time": **repeat** it, if there is something to repeat.
+5. One question was asked already: **act** on the best guess. Genie asks one question per request.
+6. "Make it two" with nothing to make two of, or nothing about food at all ("something nice"): **ask**, with three ideas
+   to tap.
+7. Everything else: **act**. A limit such as "under 300" is enough to act on, because it narrows the search.
 
 "Yes but make it two" is not a plain yes. It is an edit, and it gets a new preview. A question such as "is it spicy?" is
-answered, and then the same bill is asked about again. So is "yes, but to my office": `cannot_do()` answers that part
+answered, and then the same bill is asked about again. So is "yes, but to my office": `fixed_answers()` answers that part
 first, and what is left of the message is not a yes to the bill as it is.
 
 A wrong guess costs one message, because nothing is ordered before the preview. That is why the default is to act.
 
 ```mermaid
 flowchart LR
-    hear --> place & again & drop & accept & repeat & clarify & welcome & work
-    place & again & accept & work --> check
+    hear --> place & again & drop & accept & tell & repeat & clarify & welcome & work
+    place & again & accept & tell & work --> check
     repeat --> check
     repeat -->|more to do| work
     check -->|a rule refused the cart| work
     check --> done([preview on screen])
 ```
 
-`work` is the only box with a model in it (`genie/loop.py`). It is a loop: the model asks for tools, code runs them and
-hands back the results. Its sentence for the user travels with the last `add_to_cart`, so "make it two" takes one model
-call instead of two. `check` runs `preview_order` after every change, so the user always sees the bill before the
-question. If the tools refuse the cart, the model gets the reason and one more try. After that plain rules choose.
+`work` is the only box with a model in it (`genie/loop.py`). Code makes the first search itself and writes it into the
+conversation as if the model had asked for it. The model then only has to choose, and its sentence for the user travels
+with the `add_to_cart`. So an order takes one model call. It took two when the model searched, and three in the first
+version. `check` runs `preview_order` after every change, so the user always sees the bill before the question. If the
+tools refuse the cart, the model gets the reason and one more try. After that plain rules choose.
+
+### Three free models, and none
+
+Each model has its own free daily quota on the same key: Gemini 3.5 Flash-Lite, then 3.1 Flash-Lite, then Gemma 4. A free
+model answers in about a second, or not for ten. So `genie/llm.py` does not wait politely:
+
+- When a model has said nothing for 3.5 seconds, the next one is asked **as well**. Whoever speaks first is listened to.
+- When nobody has spoken after 7 seconds, `genie/planner.py` answers. It reads the message with patterns and uses the same
+  tools. Whatever a model had put in the cart is taken back first.
+- A model that failed is left alone for a while, so the next message does not wait for it.
+
+The planner understands less than a model does and says so. It cannot break a rule, because the rules are in the tools.
 
 ## Why the confirmation id lives in code
 
@@ -133,6 +154,40 @@ to do something else. So the promise is kept by a row in the database:
 - A waiting yes is used up when the next message is read. If a turn crashes halfway, a later "yes" confirms nothing.
 
 A model that is tricked can still *try* to order. It cannot invent a row in that table.
+
+## Logging in from Claude, ChatGPT or Cursor
+
+Someone pastes the address of `/mcp` into their assistant, and nothing else. This is OAuth 2.1. The MCP SDK checks the
+protocol; `app/oauth.py` keeps the state, and its function `allow()` is the only place that hands out a code.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant C as Claude
+    participant T as Twiggy
+
+    C->>T: POST /mcp, without a token
+    T-->>C: 401, and where the login is described
+    C->>T: POST /register: my name, and the address I want the user back at
+    C->>U: opens /authorize in the browser
+    T-->>U: our page /allow/{id}: "Claude wants to order food for you"
+    U->>T: logs in, presses Allow
+    T-->>C: back at that address with a code: one use, two minutes
+    C->>T: POST /token: the code, and the secret behind the PKCE challenge
+    T-->>C: a token for a day, and one for getting the next
+    C->>T: POST /mcp, with the token
+```
+
+| What could go wrong | What stops it |
+|---|---|
+| The app does more than order food | Its token opens `/mcp` and nothing else. It cannot read or change the profile through the REST API |
+| Someone registers an app called "Claude" | Names cannot be checked, so the page also shows the host that the answer goes to |
+| An app registers `javascript:...` as its address, and our page would run it | Only https, the user's own computer, and the links of four known programs can be registered |
+| A stolen code | It works once, only for the app it was made for, and only with that app's PKCE secret |
+| Another site presses Allow for the user | The button needs the session cookie and a header that other sites cannot send. The page cannot be put in a frame |
+| A stolen refresh token | It works once. Using it a second time fails. "Disconnect" in the Connect panel ends every token of that app |
+
+Tokens from `/api/eval/token` and from the Connect panel still work, for tests and scripts.
 
 ## Guardrails
 
@@ -161,7 +216,9 @@ game. Detection only marks them for the record; the defence is that the text nev
 ```mermaid
 erDiagram
     users ||--|| profiles : "diet, allergens, budget, address"
-    users ||--o{ access_tokens : "hashed, web / mcp / eval"
+    users ||--o{ access_tokens : "hashed: web, mcp, eval, app, refresh"
+    oauth_clients ||--o{ oauth_logins : "apps, and who let them in"
+    users ||--o{ oauth_logins : "pressed Allow"
     users ||--|| carts : "one open cart, with a version"
     carts ||--o{ cart_items : "added_by: '' or a friend"
     restaurants ||--o{ dishes : ""
@@ -206,24 +263,21 @@ that it "does not fit Asha's food rules", not what Asha is allergic to.
 **Voice** uses the browser's own speech recognition and speech output, so no audio goes through this server. It listens
 as Indian English, because that returns Hinglish in Latin letters, which the safety rules can read.
 
-**Without a model** Genie still works. `genie/planner.py` handles a message with patterns and the same tools. It takes
-over when both Gemini models are out of quota, slow or down, also in the middle of a turn: whatever the model had put in
-the cart is taken back first. A model that failed is left alone for a while, so the next message does not wait for it.
-The planner understands less, but it cannot break a rule.
-
 **Languages.** Hinglish is read by the same patterns as English. Hindi in Devanagari is first brought to Latin letters
 (`genie/hindi.py`), for the words that matter in an order. Code detects the language and tells the model which one to
 answer in.
 
 **Evals** (`evals/`) use the site from outside, like a judge would: a token from `/api/eval/token`, the chat endpoint,
 and a check of each order against the raw dataset. `evals/oracle.py` imports nothing from the app, so a mistake in the
-app's rules cannot hide itself.
+app's rules cannot hide itself. `evals/cases.py` has single orders. `evals/chats.py` has whole conversations as people
+have them, where every message is checked, also the ones that do not order anything.
 
 ## Hosting
 
 One Vercel function in Singapore, next to a Neon Postgres. `build.py` runs on each deployment: it builds the web app,
 creates missing tables and loads the dataset. The MCP server is stateless, so any instance can answer any request.
-Neon sleeps when nobody uses it, so the first request after a quiet spell takes a second or two longer.
+The first page comes from Vercel's edge in about 0.1 seconds. The function and Neon sleep when nobody uses them, so the
+first request after a quiet spell takes a few seconds. It starts while the visitor is still reading.
 
 ## Trade-offs
 
@@ -232,9 +286,12 @@ Neon sleeps when nobody uses it, so the first request after a quiet spell takes 
 | Genie calls its own MCP server instead of the services | One set of rules, tested by every chat. What works for Genie works for Claude | About 3 ms per tool call, measured locally: 4.1 ms through MCP, 0.7 ms direct |
 | Limits and allergies are read by patterns, not by the model | Same answer every time, 0 tokens, tests | New ways of saying something need a new pattern. The model can still add an allergy that code missed, never remove one |
 | Rules can only get stricter in chat | "Ignore my diet" does nothing | Someone cooking for a guest has to change the profile |
-| A small, fast model | Two to three seconds per reply, inside a free quota | It sometimes needs a second try. `check` catches it |
-| The reply travels with the last tool call | A third fewer model calls for an order, half as many for an edit | The sentence is written before the tool has answered, so it is dropped if the tool refuses. It appears at once instead of word by word |
-| LangGraph for ten small steps | The flow can be read, drawn and tested step by step | A dependency that a chain of ifs would not need |
+| Small, free models | One to four seconds per reply, no bill | They are sometimes busy or out of quota, and sometimes need a second try |
+| Code searches before the model is asked, and the reply travels with the last tool call | One model call per order instead of three | Sometimes the model searches again in its own words. Its sentence is written before the tool has answered, so it is dropped if the tool refuses |
+| Asking a second model when the first is silent | A reply in 7 seconds at the latest, from a model or from the rules | Now and then two answers are paid for and one is thrown away |
+| Much of the language is read by patterns | Edits, questions and rules work without a model, in 0.2 seconds, the same way every time | A lot of patterns. `evals/chats.py` is there to show what they still get wrong |
+| Apps register themselves | Works in Claude, ChatGPT and Cursor without a developer account anywhere | The table of apps grows. Client ID metadata documents would avoid that, but the SDK does not support them on the server yet |
+| LangGraph for eleven small steps | The flow can be read, drawn and tested step by step | A dependency that a chain of ifs would not need |
 | Status from a clock | No worker, no queue, no missed updates | A real shop would need events from the kitchen |
 | Stateless MCP | Works on serverless, no sessions to lose | The server cannot push to a client. `track_order` has to be called |
 | Friends have no account | One tap to join | A friend is known only by the name they type, so two people called Rahul share their lines |

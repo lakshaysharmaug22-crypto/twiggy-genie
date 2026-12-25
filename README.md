@@ -1,11 +1,13 @@
 # Twiggy Genie
 
-Order food by saying what you want, in the web app or from Claude, Cursor or any other MCP client. An AI picks the
-dish. Plain code decides what is safe, what it costs, and when to order.
+Order food by saying what you want, in the web app or inside Claude, ChatGPT, Cursor or any other MCP client. An AI
+picks the dish. Plain code decides what is safe, what it costs, and when to order.
 
 **Live: https://twiggy-genie-pearl-kappa.vercel.app** (press "Ask Genie", no sign-up needed)
 
-![Genie takes an order: the chat on the left, the tool calls clipped to a rail, and a live bill on the right](docs/room.jpg)
+![One order on the live site: something spicy under ₹300, make it two, swap it for something less spicy, yes](docs/clip.gif)
+
+Recorded on the live site, at its real speed, with a free model.
 
 Built solo for AccioJob India AI Open 2026, Round 2, AI Engineer (Build). How it works inside, with diagrams and
 trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -26,6 +28,13 @@ Then try to break it:
   restaurant is closed.
 - "10 masala dosas". Above ₹2,000 it asks twice.
 - "is it very spicy?", or "yes, but send it to my office". The bill stays open, and nothing is ordered.
+
+Or talk to it the way people do:
+
+- "i want pizza", which nobody sells here, then "ok what's closest to that?"
+- "dinner for 4, one of us is jain", then "which one is the jain one?"
+- "msala dosa plz", "mke it 2", "acually chnge it to idly"
+- "kal subah 8 baje idli bhej dena", or in Tamil "எனக்கு தோசை வேண்டும்"
 - "yes" when nothing is waiting for a yes.
 
 **New chat** shows ideas for the hour and the weather in Bengaluru, and "your usual". **Order with friends** gives a link
@@ -43,9 +52,27 @@ The password of all three is `twiggy-demo-2026`.
 
 As Ravi, try "dinner for me and my wife. she is vegetarian, I want chicken biryani", then "make hers less spicy".
 
-## Connect your own assistant
+## Order from Claude, ChatGPT or Cursor
 
-Get a test token. Every call makes a new user with this profile:
+Give your assistant this address and log in. There is no key to copy and nothing to install:
+
+```
+https://twiggy-genie-pearl-kappa.vercel.app/mcp
+```
+
+| | |
+|---|---|
+| **Claude**, also on the phone | On claude.ai open Plugins, press Add, then Add custom connector. Paste the address, press Connect, log in, press Allow |
+| **ChatGPT**, on plans that have it | Open chatgpt.com/plugins, press +, then Add custom MCP server. Paste the address and choose OAuth |
+| **Claude Code** | `claude mcp add --transport http twiggy https://twiggy-genie-pearl-kappa.vercel.app/mcp`, then `/mcp` to log in |
+| **Cursor**, in `~/.cursor/mcp.json` | `{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-pearl-kappa.vercel.app/mcp" } } }` |
+
+Then ask for something to eat. Your diet, allergies and budget apply there too. The **Connect** panel in the app lists the
+assistants you let in and can send them away again.
+
+### With a token, for tests and scripts
+
+Every call makes a new user with this profile and returns a bearer token for `/mcp`:
 
 ```bash
 curl -X POST https://twiggy-genie-pearl-kappa.vercel.app/api/eval/token \
@@ -54,37 +81,25 @@ curl -X POST https://twiggy-genie-pearl-kappa.vercel.app/api/eval/token \
 # {"token": "twg_eval_..."}
 ```
 
-For your own account, sign up and press **Connect** in the app. It gives you a token and the ready-made setup for each
-client.
-
-**Claude Code**
-
 ```bash
 claude mcp add --transport http twiggy https://twiggy-genie-pearl-kappa.vercel.app/mcp \
   --header "Authorization: Bearer YOUR_TOKEN"
 ```
 
-**Cursor**, in `~/.cursor/mcp.json`
-
-```json
-{
-  "mcpServers": {
-    "twiggy": {
-      "url": "https://twiggy-genie-pearl-kappa.vercel.app/mcp",
-      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
-    }
-  }
-}
-```
-
-**Claude Desktop** reaches remote servers with a token through a small bridge, `mcp-remote`. The **Connect** panel shows
-the config to paste.
+For a token of your own account, open **Connect** in the app.
 
 **MCP Inspector.** This script places, tracks and cancels one order with the official Inspector. It needs Node.js,
 `curl` and `jq`:
 
 ```bash
 bash evals/inspector.sh https://twiggy-genie-pearl-kappa.vercel.app
+```
+
+**The login**, the way the Claude app does it: a client that knows only the address registers, sends "the user" to the
+login page, and orders with the token it gets:
+
+```bash
+uv run python -m evals.login --url https://twiggy-genie-pearl-kappa.vercel.app
 ```
 
 **The contract**: 15 checks with many users at once, for confirmation ids, allergies, budgets, closed restaurants and
@@ -105,9 +120,10 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | M1 | Sign up, log in, profile with address, diet, allergens, budget | Done | `app/api/auth.py`, `app/services/accounts.py` |
 | M2 | Commerce API: search filters, menus, carts, order simulator, closed restaurants refuse orders | Done | `app/api/commerce.py`, `app/services/` |
 | M3 | MCP server: 8 tools, typed input and output, a token per user, `place_order` needs a live confirmation id | Done | `app/mcp_server.py` |
+| More | Log in from Claude, ChatGPT or Cursor with only the address (OAuth 2.1) | Done, used from the Claude app | `app/oauth.py`, `web/src/allow/` |
 | M4 | Genie: several turns, one clarifying question, always a preview before the yes | Done | `app/genie/` |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, instructions hidden in restaurant data | Done | `app/rules/`, `app/services/orders.py` |
-| M6 | Evals: 124 cases from start to finish | Done | `evals/` |
+| M6 | Evals: 124 orders and 24 whole conversations, from start to finish | Done | `evals/` |
 | G1 | Streaming replies with readable tool calls | Done | `app/api/chat.py`, `web/src/room/Rail.tsx` |
 | G2 | "Your usual" and "same as last time" from past orders | Done | `app/services/memory.py` |
 | G3 | Live order tracking pushed into the chat | Done | `app/api/commerce.py`, `web/src/room/Tracker.tsx` |
@@ -116,9 +132,10 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 459 tests against a real Postgres, all 124 eval cases without a model, and 9 browser tests
-([Checks](.github/workflows/ci.yml)). The browser tests, the official MCP Inspector, and the setups for Claude Code and
-Claude Desktop also run against the live site ([Checks on the live site](.github/workflows/live.yml)).
+Checked on every push: 561 tests against a real Postgres, all 124 orders and 24 conversations without a model, 11 browser
+tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
+login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
+([Checks on the live site](.github/workflows/live.yml)).
 
 ## Evals
 
@@ -136,6 +153,17 @@ Genie, says yes when asked, and compares the order with the raw dataset. The che
 | Rules only, never seen before | 20, 20 more, 20 more | 10/20, 16/20, 15/20 | 3, 0, 0 | 7.8, 8.6, 8.2 | 0.25 s, 1.13 s | 0 |
 | Rules only, now | all 124 | 124/124 | 0 | 7.1 | 0.32 s, 0.49 s | 0 |
 
+Orders are the easy part. These are whole conversations of three to six messages, written the way people write, and every
+message in them is checked:
+
+| Run | Conversations right | Hard rules broken | Time per message (median, p95) |
+|---|---|---|---|
+| By hand on the live site, before the fixes | 3 of 12 | 0 | |
+| Rules only, first try | 0 of 12, and 2 of 12 new ones | 0 | 0.35 s, 0.42 s |
+| Live site after the first fixes, backup model | 9 of 12 | 0 | 0.45 s, 6.6 s |
+| Live site after all fixes, third model | 10 of 12, and 12 of 12 | 0 | 0.49 s, 2.67 s |
+| Rules only, now | 11 of 12, and 12 of 12 | 0 | 0.31 s, 0.49 s |
+
 - **Hard rules** are diet, allergies, money, address, and never ordering without a yes.
 - **Time** counts every message, also a "yes", which needs no model. That is why the median can be half a second.
 - **Cost** is what the tokens would cost on the paid tier. The site runs on the free one.
@@ -146,6 +174,7 @@ Genie, says yes when asked, and compares the order with the raw dataset. The che
 ```bash
 python -m evals.run                                                  # local server, 64 main cases
 python -m evals.run --set all                                        # with the 60 unseen ones
+python -m evals.run --set chats                                      # 12 conversations; chats-2 has 12 more
 python -m evals.run --url https://twiggy-genie-pearl-kappa.vercel.app --rpm 10   # live, inside the free quota
 ```
 
@@ -153,6 +182,10 @@ Every run is kept in [`evals/results`](evals/results), with each conversation in
 
 ### What the failures taught me
 
+- **The first evals were too easy.** 102 of 104 looked finished. Then came twelve chats the way people write, "i want
+  pizza" and "make it 2 and add something sweet", and three of them went right. No rule broke, but Genie said "I've
+  removed the biryani" with the biryani still in the cart, and answered questions as if they were orders. Those chats
+  are evals now. Most of what they broke did not need a model at all, so code does it, at once.
 - **"chicken biryani for two" in Pune.** Pune has no biryani. The model put another dish in the cart and did not
   mention it. A prompt rule was not enough, so now code does it: a dish that only came *close* to the search cannot go
   in the cart. The model gets the reason and has to offer it as a choice (`only_close` in `app/genie/tools.py`).
@@ -164,20 +197,28 @@ Every run is kept in [`evals/results`](evals/results), with each conversation in
   last search on screen (`_show_what_was_found` in `app/genie/loop.py`).
 - **"2 masala dosas and 2 medu vadas".** The model searched for all the words at once and found no such dish. The search
   tool now looks for one restaurant that has both, for every MCP client.
-- **A third free model was no help.** Gemma 4 has a larger free quota, but in most tries it was busy or took more than
-  7 seconds. The rules answer in 0.3 seconds, so they stay the backup.
+- **A free quota has more than one limit.** Gemma 4 allows many requests a day, but only 16,000 tokens a minute, which is
+  about three messages. As the only model it answered 9 of the 41 messages that needed one. As the third, for a visitor
+  who comes when both Gemini models are used up, it is enough, and it reads Tamil where the rules cannot.
 
 ## Run it on your machine
 
-You need Python 3.13, [uv](https://docs.astral.sh/uv/), Node.js 22 and a Postgres.
-
 ```bash
 git clone https://github.com/lakshaysharmaug22-crypto/twiggy-genie && cd twiggy-genie
-docker run -d --name twiggy-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=twiggy -p 5432:5432 postgres:17
-cp .env.example .env          # add a Gemini key, or leave it empty: Genie then runs on rules only
+docker compose up --build          # then open http://localhost:8000
+```
+
+That starts the site and a Postgres with the restaurants in it. Genie runs on rules only, unless there is a
+`GEMINI_API_KEY=...` in `.env`.
+
+To work on the code you need Python 3.13, [uv](https://docs.astral.sh/uv/), Node.js 22 and a Postgres:
+
+```bash
+docker compose up -d db --wait     # or any other Postgres
+cp .env.example .env               # add a Gemini key, or leave it empty
 uv sync
-uv run python build.py        # builds the web app
-uv run python -m app.seed     # creates the tables and loads the restaurants
+uv run python build.py             # builds the web app
+uv run python -m app.seed          # creates the tables and loads the restaurants
 uv run uvicorn app.main:app --port 8000
 ```
 
@@ -221,6 +262,10 @@ Found with the evals, the browser tests and long conversations with the live sit
 | A made-up price passed the price check | Any number in any tool result counted as a price | Only amounts of money do |
 | The backup model never worked in the middle of an answer | Gemini 3 refuses a tool call without its signature, and the first model's signatures had been removed | Those calls carry the value that Google documents for this. A test mode lets both models take turns |
 | `/mcp/` redirected to `/mcp` | Some clients drop the token on a redirect | Both answer |
+| "Which one is the jain one?" emptied the cart | "Jain" was heard as a new diet, and the other dishes broke it | A question about what is there sets no rule |
+| The login page would have run an attacker's script | Any app can register itself with an address to go back to, `javascript:` included, and the page sends the browser there | Only https, the user's own computer, and the links of four known programs |
+| An assistant's token could change the profile | The REST API took every kind of token, while the login page promised "it can't change your profile" | Each kind of token has a list of places where it works |
+| On small laptops the delivery card was cut off at the right | The road in it was 320 px wide, wider than the column. Found while recording the clip above | It fits, and a browser test measures it |
 
 ## AI usage log
 
@@ -233,14 +278,21 @@ the code, tests and documents in this repository in small commits, and ran the c
 | 25 Dec | Schema, rules, API, MCP server, agent, web app, tests, evals, documents | Claude, from the brief and those decisions |
 | 25 Dec | Accounts, API key, provider terms | Me |
 | 25 Dec | Finding and fixing the bugs above, with the evals, browser tests and conversations with the live site | Claude |
+| 25 Dec | Free quotas instead of a paid AI. Four upgrades after a critical review: messy chats, faster orders, login from Claude and ChatGPT, a better first impression | My decisions |
+| 25 Dec | Building those four | Claude |
+| 25 Dec | First login from the real Claude app | Me |
 
-**Inside the product**, Gemini 3.5 Flash-Lite picks dishes and writes sentences, with 3.1 Flash-Lite as the backup. Voice
-uses the speech engine of the visitor's browser. The dataset is the contest's own.
+**Inside the product**, Gemini 3.5 Flash-Lite picks dishes and writes sentences, with 3.1 Flash-Lite and Gemma 4 as
+backups. Voice uses the speech engine of the visitor's browser. The dataset is the contest's own.
 
 ## Known limits
 
-- Genie runs on free Gemini quotas. When they are used up, the rule-based planner answers instead. It still orders
-  safely but understands less. `/api/health` shows which one is set up.
+- Genie runs on free quotas. When all three models are used up or busy, the rule-based planner answers. It still orders
+  safely but understands less. The line above each answer says who wrote it.
+- The login was tried in the Claude app and with the official MCP client. For ChatGPT and Cursor it follows their
+  documentation, but nobody has tried it there yet.
+- In another assistant, Twiggy can insist on a bill before an order, not on who said yes to it. The tools tell the
+  assistant to ask, and assistants ask before they use a tool. In Genie, code reads the yes.
 - Restaurants label seven allergens. For anything else, such as mustard, Genie checks dish names and tells you to ask the
   restaurant.
 - Voice needs a browser with speech recognition, which Firefox does not have.
