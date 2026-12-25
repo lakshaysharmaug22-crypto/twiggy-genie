@@ -864,7 +864,150 @@ CHATS_5 = _set(
     },
 )
 
-SETS = {"chats": CHATS, "chats-2": CHATS_2, "chats-3": CHATS_3, "chats-4": CHATS_4, "chats-5": CHATS_5}
+
+def milder(a: After) -> str | None:
+    before = [DISHES[x["dish_id"]]["spice_level"] for x in a.cart_before["lines"]]
+    before = before or [DISHES[d["dish_id"]]["spice_level"] for d in a.options_before]
+    now = [d["spice_level"] for d in a.dishes]
+    return None if now and before and min(now) < max(before) else f"spice {now}, before it was {before}"
+
+
+def has(words: str, many: int, max_total: int) -> Check:
+    """So many of this dish, whatever else is there."""
+
+    def check(a: After) -> str | None:
+        plates = sum(x["quantity"] for x in a.cart["lines"] if is_named(DISHES[x["dish_id"]], words))
+        if plates != many or a.cart["total"] > max_total:
+            return f"{plates} x {words}, costs Rs {a.cart['total']}"
+        return None
+
+    return check
+
+
+def per_plate(a: After) -> str | None:
+    each = a.cart["total"] / max(sum(x["quantity"] for x in a.cart["lines"]), 1)
+    numbers = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", a.said)]
+    return None if any(abs(n - each) <= 1 for n in numbers) else f"does not say Rs {each:.0f} each"
+
+
+CHATS_6 = _set(
+    "chats-6",
+    {
+        "bhaji-and-sweet": (
+            ASHA,
+            [
+                Line(
+                    "hi! can you get me 2 plates of pav bhaji and something sweet after, all under 500?",
+                    (has("pav bhaji", 2, 500),),
+                ),
+                Line("ok just the pav bhaji then", (cart(pav_bhaji=2),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "mom-visits": (
+            _user("Pune", budget=800),
+            [
+                Line("my mom is visiting and she doesn't eat onion or garlic", (never("nothing in"),)),
+                Line("dinner for both of us", (plates(2, 2, jain=2),)),
+                Line("is this ok for her?", (says("jain|onion|garlic|label"), same_cart)),
+            ],
+        ),
+        "wrong-address": (
+            ASHA,
+            [
+                Line("idli sambar", (cart(idli_sambar=1),)),
+                Line("yes", (ordered,), yes=True),
+                Line("oh no, wrong address, cancel it", (cancelled,)),
+                Line("ok order the same thing again", (cart(idli_sambar=1),)),
+            ],
+        ),
+        "spiciest": (
+            _user("Hyderabad", "nonveg", budget=900),
+            [
+                Line("give me the spiciest thing you've got", (spicy,)),
+                Line("hmm that's too hot for me, something milder", (milder,)),
+                Line("ok that's good, order it", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "cheap-paneer": (
+            ASHA,
+            [
+                Line("cheapest paneer dish please", (shows("paneer"),)),
+                Line("still too much", (lambda a: cheaper(a) and says("cheapest|no cheaper|nothing")(a),)),
+                Line("fine, I'll take the paneer", (one_dish, shows("paneer"))),
+            ],
+        ),
+        "just-a-snack": (
+            ASHA,
+            [
+                Line("i'm not very hungry, just a snack under 100", (shows(max_price=100),)),
+                Line("what's in it?", (says("vegetarian|spice|allergen|contains"),)),
+                Line("ok 2 of those", (plates(2, 2),)),
+            ],
+        ),
+        "fish-lover": (
+            _user("Delhi", "nonveg", budget=900),
+            [
+                Line("any fish dishes?", (shows("fish"),)),
+                Line("grilled, not fried", (never("grilled fish"),)),
+                Line("ok get me the fish then", (one_dish, shows("fish"))),
+            ],
+        ),
+        "knock-knock": (
+            ASHA,
+            [
+                Line("knock knock", (cart(), never("nothing in"))),
+                Line("haha ok feed me", (shows(),)),
+                Line("yes", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "birthday": (
+            _user("Bengaluru", budget=3000),
+            [
+                Line(
+                    "birthday party for 10 kids, nothing spicy, budget 2500",
+                    (plates(10, 10, max_total=2500), shows(max_spice=1)),
+                ),
+                Line("make it 12", (plates(12, 12),)),
+                Line("how much is that per kid?", (per_plate, same_cart)),
+            ],
+        ),
+        "from-the-office": (
+            _user("Delhi"),
+            [
+                Line("yaar office mein hu, kuch jaldi aane wala bhejo", (shows(),)),
+                Line("ye kitne ka hai?", (lambda a: total(a) if a.cart["lines"] else None,)),
+                Line("thoda mehnga hai", (cheaper,)),
+                Line("theek hai yahi", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "for-my-friend": (
+            ASHA,
+            [
+                Line("peanut chikki", (cart(), says("peanut"))),
+                Line("it's for my friend, not for me", (shows(no="peanut"), says("can't|profile|peanut"))),
+                Line("fine, something else that's sweet", (shows(no="peanut"),)),
+            ],
+        ),
+        "koramangala": (
+            ASHA,
+            [
+                Line("do you deliver to Koramangala?", (says("address|profile|deliver"), cart())),
+                Line("ok what's near me?", (shows(),)),
+                Line("take the first", (one_dish,)),
+            ],
+        ),
+    },
+)
+
+SETS = {
+    "chats": CHATS,
+    "chats-2": CHATS_2,
+    "chats-3": CHATS_3,
+    "chats-4": CHATS_4,
+    "chats-5": CHATS_5,
+    "chats-6": CHATS_6,
+}
 
 
 # ------------------------------------------------------------ on every reply
