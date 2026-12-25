@@ -17,6 +17,7 @@ Who decides what:
 - the tools decide what is allowed.
 """
 
+import json
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -125,6 +126,7 @@ class Desk:
     usage: Usage = field(default_factory=Usage)
     model: object | None = None
     changes: Counter = field(default_factory=Counter)  # how often the model changed each dish this turn
+    searched: set[str] = field(default_factory=set)  # the searches it has tried this turn
     said: str = ""  # the reply without the parts that code writes, for the model to read next time
 
     @property
@@ -374,23 +376,13 @@ async def _with_model(desk: Desk, state: Turn) -> str:
 
 
 async def _run(desk: Desk, call) -> dict:
-    """One tool call from the model. Unknown names and place_order never get further than here."""
+    """One tool call from the model, and what it gets to read about it."""
     if call.name == SHOW_OPTIONS["name"]:
         known = [desk.hands.seen[i] for i in call.arguments.get("dish_ids", []) if i in desk.hands.seen]
         _show(desk, [d for d in known if d["can_order"]][:3])
         return {"shown": [d["dish_id"] for d in desk.memory.offered]}
-    if call.name not in {t["name"] for t in await desk.hands.for_model()}:
-        return {
-            "error": "NO_SUCH_TOOL",
-            "message": f"There is no tool called {call.name}. The user places the order by saying yes.",
-        }
-    if call.name == "add_to_cart":
-        dish_id = call.arguments.get("dish_id")
-        if dish_id in desk.hands.only_close:
-            return {"error": "ONLY_CLOSE", "message": ONLY_CLOSE}
-        desk.changes[dish_id] += 1
-        if desk.changes[dish_id] > 2:  # it can go back and forth between "make it two" and "under 300"
-            return {"error": "ALREADY_DONE", "message": "The cart is settled. Reply to the user now."}
+    if no := await _stopped(desk, call):
+        return no
     outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
     # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
     desk.memory.add(Heard(avoid=read_allergens(call.arguments.get("avoid_allergens") or [])))
@@ -398,6 +390,26 @@ async def _run(desk: Desk, call) -> dict:
     if call.name == "add_to_cart" and outcome.ok:
         result["next"] = "If the cart now holds what the user asked for, stop calling tools and reply."
     return result
+
+
+async def _stopped(desk: Desk, call) -> dict | None:
+    """Calls that go no further than here, with the reason. Everything else is for the tools to judge."""
+    if call.name not in {t["name"] for t in await desk.hands.for_model()}:
+        why = f"There is no tool called {call.name}. The user places the order by saying yes."
+        return {"error": "NO_SUCH_TOOL", "message": why}
+    if call.name == "add_to_cart":
+        dish_id = call.arguments.get("dish_id")
+        if dish_id in desk.hands.only_close:
+            return {"error": "ONLY_CLOSE", "message": ONLY_CLOSE}
+        desk.changes[dish_id] += 1
+        if desk.changes[dish_id] > 2:  # it can go back and forth between "make it two" and "under 300"
+            return {"error": "ALREADY_DONE", "message": "The cart is settled. Reply to the user now."}
+    if call.name == "search_restaurants":
+        words = json.dumps(call.arguments, sort_keys=True)
+        if words in desk.searched:
+            return {"error": "SAME_SEARCH", "message": "You just searched for exactly this. Drop a filter."}
+        desk.searched.add(words)
+    return None
 
 
 def _show(desk: Desk, dishes: list[dict]) -> None:

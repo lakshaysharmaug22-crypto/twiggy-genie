@@ -186,7 +186,10 @@ def search_restaurants(
     conn,
     user,
     query: Annotated[str | None, Field(description="Dish or restaurant words, e.g. 'masala dosa'")] = None,
-    cuisine: Annotated[str | None, Field(description="One of: " + ", ".join(catalog.CUISINES))] = None,
+    cuisine: Annotated[
+        str | None,
+        Field(description="Only if the user named one. One of: " + ", ".join(catalog.CUISINES)),
+    ] = None,
     veg_only: Annotated[bool, Field(description="Only vegetarian dishes")] = False,
     max_price: Annotated[int | None, Field(ge=1, description="Highest price of one dish, in rupees")] = None,
     min_rating: Annotated[float | None, Field(ge=0, le=5, description="Lowest restaurant rating")] = None,

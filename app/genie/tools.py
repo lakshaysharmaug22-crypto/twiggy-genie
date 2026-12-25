@@ -67,6 +67,7 @@ class Hands:
         self._token = token
         self._emit = emit
         self._stack = AsyncExitStack()
+        self._tools: list[dict] = []
         self.calls = 0
         self.seen: dict[str, dict] = {}  # every dish a tool returned this turn, by id
         self.names: dict[str, str] = {}  # dish and restaurant names by id, so the trace is readable
@@ -98,12 +99,14 @@ class Hands:
 
     async def for_model(self) -> list[dict]:
         """The server's own tool list, minus place_order, in the plain JSON Schema that models accept."""
-        listed = await self._client.list_tools()
-        return [
-            {"name": t.name, "description": t.description, "parameters": _simple(t.input_schema)}
-            for t in listed.tools
-            if t.name != KEPT_FROM_MODEL
-        ]
+        if not self._tools:
+            listed = await self._client.list_tools()
+            self._tools = [
+                {"name": t.name, "description": t.description, "parameters": _simple(t.input_schema)}
+                for t in listed.tools
+                if t.name != KEPT_FROM_MODEL
+            ]
+        return self._tools
 
     async def use(
         self, tool: str, arguments: dict | None = None, heard: Heard | None = None, quantity: int = 1
