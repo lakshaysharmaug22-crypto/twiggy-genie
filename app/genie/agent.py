@@ -123,7 +123,7 @@ async def hear(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
     desk.bill_was_waiting = memory.waiting_for in ("yes", "second_yes")
     await desk.hands.look_at_cart()
-    topics, message = fixed_answers(state["message"])
+    topics, message = fixed_answers(state["message"], memory.refused)
     message = _what_it_points_to(desk, message)
     new = _remember(desk, message, state["message"])
     turn = await _at_once(desk, message, new, bool(state.get("pick")))
@@ -158,7 +158,7 @@ def _what_it_points_to(desk: Desk, message: str) -> str:
 def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     """Limits, allergies and amounts for the rest of the chat. Returns what is new."""
     memory, hands = desk.memory, desk.hands
-    if lifts_diet(message):
+    if lifts_diet(as_typed):
         memory.heard["diet"] = None
     new = listen(message, first=not hands.cart["lines"] and not memory.offered)
     if meal_for(desk, message):  # "one of them is jain" is about one plate
@@ -528,6 +528,8 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     desk.said = say
     parts = [part for part in (result.get("note"), say, result.get("question")) if part]
     reply = " ".join(parts) or phrases.help_text(hinglish)
+    if desk.hands.last_message:  # it searched
+        desk.memory.refused = "for this user's safety" in desk.hands.last_message
     desk.emit("replace", {"text": reply})
     return reply
 

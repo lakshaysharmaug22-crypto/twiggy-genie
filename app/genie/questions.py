@@ -147,7 +147,9 @@ async def track(desk: Desk, scene: Scene) -> str:
 
 # ---- about a restaurant, Genie, or the profile
 
-_OPEN = re.compile(r"\b(?:open|closed|khul[aie]|band)\b")
+_OPEN = re.compile(
+    r"\b(?:open|closed|khul[aie]|band|tell me about|what kind of|how (?:is|good)|details|describe|description)\b"
+)
 _PLACE = re.compile(r"\b[a-z]+ [a-z]+ \d{1,3}\b")  # every restaurant here has a name like Sweet Corner 85
 _ANYONE_OPEN = re.compile(
     r"\b(?:any(?:thing|one|body|where)|(?:which|what|any) (?:restaurants?|places?|kitchens?))\b.*\b(?:open|closed)\b|"

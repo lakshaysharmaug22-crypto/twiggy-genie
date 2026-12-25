@@ -160,11 +160,12 @@ def is_open(place: dict | None, name: str, city: str, hinglish: bool) -> str:
             if hinglish
             else f"I can't find {name.title()} in {city}."
         )
+    what = f"{place['name']} ({place['cuisine']}, rated {place['rating']})"
     if hinglish:
         now = "abhi khula hai" if place["is_open"] else "abhi band hai, isliye order nahi ho sakta"
-        return f"{place['name']} {now}. Timing: {place['open_hours']}."
+        return f"{what} {now}. Timing: {place['open_hours']}."
     now = "is open now" if place["is_open"] else "is closed now and can't take orders"
-    return f"{place['name']} {now}. Its hours are {place['open_hours']}."
+    return f"{what} {now}. Its hours are {place['open_hours']}."
 
 
 def open_now(count: int, city: str, hinglish: bool) -> str:

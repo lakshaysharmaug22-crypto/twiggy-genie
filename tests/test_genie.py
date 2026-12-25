@@ -416,6 +416,20 @@ def test_a_rating_is_a_limit_and_no_amount(talk):
     assert all(line["quantity"] == 1 for line in better.cart["lines"])
 
 
+def test_insisting_does_not_help_against_an_allergy(talk):
+    """ "Order it anyway" once put a vada in the cart, as if it were about that."""
+    _, anyway, risk = talk(VEG, "peanut chikki", "order it anyway", "just this once, I take the risk")
+    for reply in (anyway, risk):
+        assert "never order what breaks your diet or an allergy" in reply.text
+        assert not reply.cart["lines"]
+
+
+def test_insisting_on_a_dish_above_the_budget_is_a_yes(talk):
+    dear, placed = talk(VEG | {"budget": 100}, "masala dosa", "order it anyway")
+    assert "above your usual ₹100 budget" in dear.text
+    assert placed.order
+
+
 def test_something_veg_next_to_the_chicken(talk):
     [two] = talk(VEG | {"diet": "nonveg", "city": "Mumbai"}, "chicken biryani and something veg")
     assert sorted(line["veg_type"] for line in two.cart["lines"]) == ["nonveg", "veg"]

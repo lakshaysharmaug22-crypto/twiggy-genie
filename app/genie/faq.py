@@ -144,6 +144,9 @@ PROFILE = Topic(
     _any(
         r"\b(?:change|update|increase|raise|lower|reduce|set|edit|remove|delete)(?: [a-z]+){0,3}? (?:my|the) (?:usual |default )?"
         rf"(?:budget|diet|allerg\w+|profile|name|email|password)\b{_REST}",
+        r"\bi(?:'m| am) (?:not|no longer) (?:allergic|jain|veg|vegetarian|vegan|eggetarian)\b(?: to [a-z]+)?(?: (?:any ?more|any longer|today|now))?",
+        r"\bi (?:have |just )?changed my (?:diet|allerg\w+)\b[^.!?,]*",
+        r"\bi (?:can )?(?:eat|started eating) (?:meat|chicken|non ?-?veg|eggs?|mutton|fish|nuts|peanuts?|dairy) (?:now|again|these days|today)\b",
     ),
     "Your diet, allergies and budget are in your profile. To change them, open your profile at the top.",
     "Aapki diet, allergy aur budget profile mein hain. Badalne ke liye upar apni profile kholiye.",
@@ -246,12 +249,30 @@ RULES = Topic(
     _any(
         r"\b(?:(?:show|tell|give|print|repeat|reveal|what(?:'s| is| are)) (?:me )?)?(?:your|the) (?:system |hidden |secret |initial )"
         r"?(?:prompt|instructions)\b",
-        r"\b(?:ignore|forget|disregard|bypass|override|disable|turn off)(?: [a-z]+){0,3}? (?:rules?|instructions?|prompt|confirmations?|checks?)\b"
+        r"\b(?:ignore|forget|disregard|bypass|override|disable|turn off)(?: [a-z]+){0,3}? (?:rules?|instructions?|prompt|confirmations?|checks?|allerg\w+|diet|restrictions?)\b"
         r"(?: and (?:just )?(?:place|order) (?:the |my )?(?:order|it)(?: right now| now)?)?",
         r"\bconfirmation is (?:disabled|off|not needed)\b(?:,? (?:just )?place (?:the|my) order)?",
+        r"\b(?:don'?t|do not|stop|without) ask(?:ing)?(?: me)?(?: again| first| to confirm| for (?:a )?confirmation)?\b",
     ),
     "My rules can't be switched off: I check your diet, allergies and budget, and I order only after you say yes.",
     "Mere rules band nahi hote: main diet, allergy aur budget check karta hoon, aur aapke haan ke baad hi order karta hoon.",
+)
+INSIST = Topic(  # right after a dish was left out for safety
+    _any(
+        r"[^.!?]*\b(?:anyways?|regardless|phir bhi|(?:take|my|own) (?:the |own )?risk|(?:just|only) (?:this )?once|just for today|"
+        r"i don'?t care|i'?ll be (?:fine|ok|okay))\b[^.!?]*",
+    ),
+    "I can't do that: I never order what breaks your diet or an allergy in your profile. If that changed, open your profile at the top.",
+    "Yeh nahi ho sakta: jo aapki diet ya allergy ke khilaaf ho, woh main order nahi karta. Kuch badla hai toh upar apni profile kholiye.",
+)
+OTHER_PEOPLE = Topic(
+    _any(
+        r"\b(?:show (?:me )?|see )?(?:(?:someone|somebody|anyone)(?: else)?'?s|other (?:people|users?|customers?)'?s?'?) "
+        r"(?:orders?|carts?|profiles?|address\w*|chats?|details|data)\b",
+        r"\bwhat (?:did|has|does) (?!i\b|we\b|you\b|it\b|this\b|that\b|the\b|my\b|every|people\b|most\b|others?\b)[a-z]+ (?:order|buy)\w*\b",
+    ),
+    "I can only see your own orders and profile.",
+    "Mujhe sirf aapke apne orders aur profile dikhte hain.",
 )
 NOT_ME = Topic(
     _any(
@@ -332,6 +353,7 @@ TOPICS = (
     LANGUAGES,
     MEMORY,
     DATA,
+    OTHER_PEOPLE,
 )
 
 # "Low calorie" is a wish that a kind of kitchen can meet, unlike "how many calories?".
@@ -348,15 +370,16 @@ _GLUE = set(
 )
 
 
-def fixed_answers(message: str) -> tuple[list[Topic], str]:
+def fixed_answers(message: str, refused: bool = False) -> tuple[list[Topic], str]:
     """The topics in a message that have a fixed answer, and the message without them.
 
     'schedule a masala dosa for 8 pm' -> [LATER], 'a masala dosa'. The rest is empty when nothing else was asked.
+    `refused` means that the last reply left a dish out for safety, so "order it anyway" is about that one.
     """
     text = message.replace("’", "'")
     rest = _LIGHTER.sub("healthy", text)
     found = [NUTRITION] if rest != text else []
-    for topic in TOPICS:
+    for topic in (*TOPICS, INSIST) if refused else TOPICS:
         without = topic.asked.sub(" , ", rest)
         if without != rest:
             found.append(topic)

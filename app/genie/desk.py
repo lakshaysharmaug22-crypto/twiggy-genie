@@ -28,6 +28,7 @@ class Memory:
     others: list[dict] = field(default_factory=list)  # what was on screen beside the one that was chosen
     asked: bool = False  # the one clarifying question for this request has been used
     place: str | None = None  # the restaurant that was talked about last, for "what's good there?"
+    refused: bool = False  # the last reply left out what they asked for, for safety: "order it anyway!"
     many: int | None = None
     table: dict | None = None  # the people of a group meal and their diets, for "one more is coming"
     hinglish: bool = False
