@@ -26,7 +26,7 @@ from langgraph.runtime import Runtime
 
 from app.genie import phrases
 from app.genie.cannot import cannot_do
-from app.genie.claims import amounts_in, is_supported, without_questions
+from app.genie.claims import amounts_in, dishes_claimed, is_supported, without_questions
 from app.genie.desk import Desk, Memory
 from app.genie.hindi import to_latin
 from app.genie.loop import ask_model
@@ -52,6 +52,7 @@ from app.genie.words import (
 )
 from app.rules.food import problems, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
+from app.services.catalog import base_name
 from app.services.memory import Past
 
 
@@ -398,8 +399,13 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     said_before = [text for who, text in desk.history if who == "user"]
     facts = desk.hands.facts | amounts_in([message, *said_before])
     facts |= {SECOND_YES_ABOVE, desk.user.default_budget or 0}
-    if desk.model is not None and not is_supported(say, facts, desk.hands.order_seen):
-        say = phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+    if desk.model is not None:
+        supported = is_supported(say, facts, desk.hands.order_seen)
+        if desk.edits:  # it changed the cart, so what it says about the cart has to be true
+            there = {base_name(line["name"]) for line in desk.hands.cart["lines"]}
+            supported = supported and dishes_claimed(say, desk.hands.dishes_seen) <= there
+        if not supported:
+            say = phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
     if desk.memory.waiting_for in ("yes", "second_yes"):
         say = without_questions(say)
     desk.said = say

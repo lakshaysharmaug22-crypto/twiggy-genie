@@ -68,6 +68,28 @@ def test_a_restaurant_is_found_by_its_name(run, make_user, query, exact, restaur
         assert all(d.name.startswith(dish) for d in every_dish(found))
 
 
+@pytest.mark.parametrize(
+    "query", ["dal makhani and jeera rice", "dal makhani jeera rice", "2 dal makhani, 1 jeera rice"]
+)
+def test_two_dishes_come_from_one_restaurant(run, make_user, query):
+    found = run(catalog.search, make_user("veg", city="Bengaluru"), query=query)
+    assert found.message == "5 restaurants have all of these."
+    for r in found.restaurants:
+        assert [d.name.split(" (")[0] for d in r.dishes] == ["Dal Makhani", "Jeera Rice"]
+
+
+def test_the_part_that_nobody_sells_is_named(run, make_user):
+    found = run(catalog.search, make_user("veg", city="Bengaluru"), query="masala dosa and coffee")
+    assert {d.name.split(" (")[0] for d in every_dish(found)} == {"Masala Dosa"}
+    assert "Nothing in Bengaluru matches 'coffee'" in found.message
+
+
+def test_a_wrong_cuisine_does_not_hide_a_named_restaurant(run, make_user):
+    """A model saw "Biryani Corner 118", also filtered by Biryani, and told the user it does not exist."""
+    found = run(catalog.search, make_user(city="Hyderabad"), query="Biryani Corner 118", cuisine="Biryani")
+    assert [(r.name, r.cuisine) for r in found.restaurants] == [("Biryani Corner 118", "Healthy")]
+
+
 def test_an_allergen_that_hides_everything_is_explained(run, make_user):
     found = run(catalog.search, make_user(allergens=["shellfish"], city="Chennai"), query="prawn curry")
     assert not found.exact_match

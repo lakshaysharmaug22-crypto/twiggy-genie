@@ -56,6 +56,7 @@ _ROWS = """select d.id as dish_id, d.name, d.price, d.veg_type, d.jain_friendly,
                   r.open_hours, r.is_open, r.lat, r.lng
            from dishes d join restaurants r on r.id = d.restaurant_id"""
 
+_AND = re.compile(r",|&|\+|\band\b|\baur\b|\bwith\b")
 CACHE_SECONDS = 30
 _cache: dict[str, tuple[float, list[dict]]] = {}
 
@@ -173,7 +174,14 @@ def _words_in(rows: list[dict]) -> set[str]:
 
 
 # Everyday spellings that are too short, or too far off, for the closest-word check below.
-_SPELLINGS = {"idly": "idli", "wada": "vada", "panir": "paneer", "poori": "puri", "chowmein": "noodle"}
+_SPELLINGS = {
+    "idly": "idli",
+    "wada": "vada",
+    "panir": "paneer",
+    "pannir": "paneer",
+    "poori": "puri",
+    "chowmein": "noodle",
+}
 
 
 def closest_spelling(words: Iterable[str], known: set[str]) -> list[str]:
@@ -188,6 +196,8 @@ def closest_spelling(words: Iterable[str], known: set[str]) -> list[str]:
 
 def _read_want(user: User, query, cuisine, diet, avoid_allergens, min_spice, **filters) -> Want:
     words = [w for w in split_words(query or "") if w not in FILLER]
+    if len(words) > 1 and words[0].isdigit():  # "2 dal makhani": an amount; "Spice House 7" keeps its number
+        words = words[1:]
     rule = stricter(user.diet, diet)
     kept = []
     for word in words:
@@ -255,6 +265,74 @@ def _names_restaurant(words: set[str], row: dict) -> bool:
 
 
 def search(
+    conn: Connection, user: User, *, query: str | None = None, limit: int = 5, dishes_each: int = 3, **filters
+) -> SearchResult:
+    """Find restaurants with dishes this user can eat. The filters are the arguments of `_search_one`.
+
+    'dal makhani and jeera rice' looks for one restaurant that has both, because one order comes from one place.
+    """
+    in_city = _city_rows(conn, user.city)
+    rows, rest = _restaurant_named(query or "", in_city)
+    places = {r["restaurant_name"] for r in rows} if len(rows) < len(in_city) else set()
+    dishes = [f"{dish} {' '.join(places)}".strip() for dish in _dishes_in(rest, in_city)]
+    if (
+        len(dishes) > 1
+        and len(places) < 2
+        and (found := _search_together(conn, user, dishes, limit, filters))
+    ):
+        return found
+    return _search_one(conn, user, query=query, limit=limit, dishes_each=dishes_each, **filters)
+
+
+def _dishes_in(text: str, rows: list[dict]) -> list[str]:
+    """'dal makhani and jeera rice', with or without the "and" -> the two dishes."""
+    parts = [part.strip() for part in _AND.split(text) if set(split_words(part)) - FILLER - SPICY_WORDS]
+    if len(parts) > 1:
+        return parts
+    said = set(split_words(text))
+    names = {name: set(split_words(name)) for name in {base_name(r["name"]) for r in rows}}
+    inside = {name: words for name, words in names.items() if words <= said}
+    # "Masala Dosa" is inside "mysore masala dosa" too, but that is one dish
+    return [name for name, words in inside.items() if not any(words < other for other in inside.values())]
+
+
+def _search_together(
+    conn: Connection, user: User, parts: list[str], limit: int, filters: dict
+) -> SearchResult | None:
+    """The restaurants that have the most of these dishes, each with its best match for every one of them."""
+    found = {part: _search_one(conn, user, query=part, limit=100, dishes_each=1, **filters) for part in parts}
+    places: dict[str, RestaurantMatch] = {}
+    has: dict[str, list[Dish]] = {}
+    for result in found.values():
+        for place in result.restaurants if result.exact_match else []:
+            places.setdefault(place.restaurant_id, place)
+            has.setdefault(place.restaurant_id, []).append(place.dishes[0])
+    if not has:
+        return None
+    most = max(len(dishes) for dishes in has.values())
+    best = [i for i in has if len(has[i]) == most]
+    best.sort(key=lambda i: -sum(dish.rating for dish in has[i]))
+    count = f"{len(best)} restaurant{'s have' if len(best) > 1 else ' has'}"
+    if most == len(parts):
+        message = f"{count} all of these."
+    else:
+        message = f"No restaurant has all of these, and one order comes from one restaurant. {count} {most} of them."
+        message += "".join(f" {r.message}" for r in found.values() if not r.exact_match)
+    first = next(iter(found.values()))
+    return first.model_copy(
+        update={
+            "exact_match": True,
+            "total_restaurants": len(best),
+            "restaurants": [
+                places[i].model_copy(update={"dishes": has[i], "matching_dishes": most}) for i in best[:limit]
+            ],
+            "hidden_for_safety": sum(r.hidden_for_safety for r in found.values()),
+            "message": message,
+        }
+    )
+
+
+def _search_one(
     conn: Connection,
     user: User,
     *,
@@ -273,16 +351,16 @@ def search(
     limit: int = 5,
     dishes_each: int = 3,
 ) -> SearchResult:
-    """Find restaurants with dishes this user can eat.
-
-    Filters run one after another, so an empty result can say exactly which one ruled everything out.
-    """
+    """Filters run one after another, so an empty result can say exactly which one ruled everything out."""
     in_city = _city_rows(conn, user.city)
     rows, rest = _restaurant_named(query or "", in_city)
+    named = len(rows) < len(in_city)
     want = _read_want(
         user,
         rest,
-        cuisine,
+        None
+        if named
+        else cuisine,  # assistants guess one from the name, and Biryani Corner 118 is a salad place
         diet,
         avoid_allergens,
         min_spice,
@@ -300,7 +378,7 @@ def search(
     safe, unsafe = _split_by_safety(asked, want)
     instead = ""
     if rows and not safe and not elsewhere:
-        safe, instead = _come_close(user, rows, want, asked, unsafe, named=len(rows) < len(in_city))
+        safe, instead = _come_close(user, rows, want, asked, unsafe, named)
         exact = False
 
     left, stopped_at, before = safe, None, safe
@@ -325,7 +403,9 @@ def search(
     elif stopped_at:
         message = _too_narrow(user, want, stopped_at, before)
     else:
-        message = f"{len(groups)} restaurant{'s' * (len(groups) != 1)} in {user.city} match."
+        message = f"{len(groups)} restaurants in {user.city} match."
+        if len(groups) == 1:
+            message = f"1 restaurant in {user.city} matches."
         if unsafe:
             message += f" Left out for safety: {_count(unsafe)}."
     if asked and not exact and not instead:
@@ -352,7 +432,10 @@ def _come_close(
         near = [r for r in rows if r["cuisine"] in kitchens]
         why = f"Every match for {want.text!r} was left out for this user's safety: {_count(unsafe)}."
     elif named:  # the restaurant was found, the dish was not
-        near, why = rows, f"{rows[0]['restaurant_name']} has no {' '.join(want.words)}."
+        near, why = (
+            rows,
+            f"{rows[0]['restaurant_name']} has no {' '.join(want.words) or str(want.cuisine).lower()}.",
+        )
     else:
         names = {r["restaurant_name"] for r in rows}
         similar = difflib.get_close_matches(want.text.title(), names, n=2, cutoff=0.6)

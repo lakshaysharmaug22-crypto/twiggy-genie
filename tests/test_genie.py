@@ -14,7 +14,7 @@ from app import db
 from app.config import Settings
 from app.genie import llm, loop
 from app.genie.agent import answer
-from app.genie.claims import is_supported
+from app.genie.claims import dishes_claimed, is_supported
 from app.genie.desk import Desk, Memory
 from app.genie.llm import NoModel, Step, ToolCall, Usage
 from app.genie.planner import Planner
@@ -577,6 +577,42 @@ def test_a_made_up_price_or_order_never_reaches_the_user(site, make_user):
         )
         assert lie not in reply
         assert "Shall I place this order" in reply
+
+
+@pytest.mark.parametrize(
+    ("text", "claimed"),
+    [
+        ("I've added one masala dosa and two medu vadas for you.", {"Masala Dosa", "Medu Vada"}),
+        ("Here is a hot Mysore Masala Dosa from Dosa Point.", {"Mysore Masala Dosa"}),
+        ("I picked Idli Sambar, because medu vada takes too long.", {"Idli Sambar"}),
+        ("Medu vada is sold out.", set()),
+        ("I've added it to your cart!", set()),
+    ],
+)
+def test_what_a_sentence_says_about_the_cart(text, claimed):
+    menu = ["Masala Dosa (Large)", "Mysore Masala Dosa", "Medu Vada", "Idli Sambar (Combo)"]
+    assert dishes_claimed(text, menu) == claimed
+
+
+def test_a_dish_that_is_not_in_the_cart_is_not_claimed(site, make_user):
+    menu = call("get_menu", restaurant_id="R001")
+    lie = call("add_to_cart", dish_id="D0005", reply="I've added idli sambar and two medu vadas.")
+    reply, _, _ = turn(site, make_user(), "idli sambar", menu, lie)
+    assert "vada" not in reply
+    assert "1 x Idli Sambar" in reply
+
+
+def test_something_cheaper_has_to_be_cheaper(site, make_user, run):
+    """The model once "swapped" a biryani for one at the same price."""
+    user = make_user()
+    run(carts.add, user, "D0001")  # Rs 343, spice 4
+    menu = call("get_menu", restaurant_id="R001")
+    same_price = call("add_to_cart", dish_id="D0018", replace_dish_id="D0001", reply="A cheaper dosa!")
+    cheaper = call("add_to_cart", dish_id="D0020", replace_dish_id="D0001", reply="This one costs less.")
+    reply, script, _ = turn(site, user, "got anything cheaper?", menu, same_price, cheaper)
+    assert script.results[1]["error"] == "NOT_WHAT_WAS_ASKED"
+    assert [line.dish_id for line in run(carts.view, user).lines] == ["D0020"]
+    assert reply.startswith("This one costs less.")
 
 
 def test_a_model_that_ignores_the_limit_twice_is_overruled(site, make_user, run):

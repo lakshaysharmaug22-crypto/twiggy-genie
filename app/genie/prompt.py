@@ -77,7 +77,7 @@ def system_prompt(desk: "Desk") -> str:
     user, memory = desk.user, desk.memory
     not_labelled = unrecorded([*user.allergens, *memory.heard["avoid"]])
     warning = (
-        f" Restaurants do not label {', '.join(not_labelled)}, so tell {user.name} to check with the restaurant."
+        f" Restaurants do not label {', '.join(not_labelled)}. Twiggy says so at the bill, so you need not."
         if not_labelled
         else ""
     )

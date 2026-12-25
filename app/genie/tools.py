@@ -140,6 +140,10 @@ class Hands:
         return outcome
 
     @property
+    def dishes_seen(self) -> set[str]:
+        return {dish["name"] for dish in self.seen.values()}
+
+    @property
     def cart_restaurant(self) -> str | None:
         return self.cart["restaurant_id"]
 

@@ -54,16 +54,18 @@ _ABOUT_ME = re.compile(
     r"\b(?:what|which|kya)\b.*\b(?:my|mera|meri) (?:address|budget|diet|allerg\w+|profile)\b"
 )
 # "Something milder": what the new dish must be, next to the one it replaces.
-_WISHES: list[tuple[re.Pattern, Callable[[dict, dict], bool]]] = [
+_WISHES: list[tuple[str, re.Pattern, Callable[[dict, dict], bool]]] = [
     (
+        "milder",
         re.compile(r"\b(?:less spicy|milder|kam teekha|kam tikha|not (?:so |too )?spicy)\b"),
         lambda new, old: new["spice_level"] < old["spice_level"],
     ),
     (
+        "spicier",
         re.compile(r"\b(?:spicier|more spicy|(?:aur|zyada) (?:teekha|tikha))\b"),
         lambda new, old: new["spice_level"] > old["spice_level"],
     ),
-    (_CHEAPER, lambda new, old: new["price"] < old["unit_price"]),
+    ("cheaper", _CHEAPER, lambda new, old: new["price"] < old["unit_price"]),
 ]
 _TRACK = re.compile(r"\b(?:track|where is|where's|status|kahan|kaha)\b.*\b(?:order|food|khana)\b|\btrack\b")
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
@@ -92,7 +94,7 @@ _NOT_FOOD = (SMALL_TALK - {"special", "specials"} | NUMBER_WORDS.keys()) | set(
     everything all sab spicier spiciest most least very deliver delivery home another too small big little
     bit open near nearby who which restaurants place places choice list their hurry rush filling different
     half couple mood till until kid kids child mom dad wife husband friend friends boss office family guests
-    people party team
+    people party team toddler baby mein chalega chalo
     """.split()
 )
 
@@ -244,7 +246,7 @@ class Planner:
             and (cheaper or base_name(d["name"]) != base_name(line["name"]))
             and d["dish_id"] != line["dish_id"]
         ]
-        choices = [d for d in choices if all(fits(d, line) for fits in _wishes(text))]
+        choices = [d for d in choices if not wish_not_met(text, d, line)]
         if wanted := set(closest_spelling(split_words(" ".join(food_words(new))), _words_in(choices))):
             choices = [d for d in choices if wanted <= set(split_words(d["name"]))]
         if not choices:
@@ -415,8 +417,15 @@ class Planner:
         return phrases.cart_now(outcome.data, self.hinglish)
 
 
-def _wishes(text: str) -> list[Callable[[dict, dict], bool]]:
-    return [fits for pattern, fits in _WISHES if pattern.search(text)]
+def _wishes(text: str) -> list[str]:
+    return [wish for wish, pattern, _ in _WISHES if pattern.search(text)]
+
+
+def wish_not_met(message: str, new: dict, old: dict) -> str | None:
+    """'cheaper' when someone asked for something cheaper than `old` and `new` is not."""
+    return next(
+        (w for w, pattern, fits in _WISHES if pattern.search(message.lower()) and not fits(new, old)), None
+    )
 
 
 def _reason(found: dict) -> str:

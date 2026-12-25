@@ -11,6 +11,7 @@ import argparse
 import json
 import statistics
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -170,9 +171,17 @@ def check(result: Result, address: str) -> None:
 # ------------------------------------------------------------ the report
 
 
+def _who_answered(reply: Reply) -> str:
+    """The model, code alone (a yes, say, needs no model), or the rules that take over when no model answers."""
+    if reply.usage.get("failed") and not reply.usage.get("models"):
+        return "rules, because no model answered"
+    return "the model" if reply.usage.get("models") else "code alone"
+
+
 def summary(results: list[Result], label: str, url: str) -> dict:
     seconds = sorted(s for r in results for s in r.seconds)
     models = sorted({m for r in results for _, reply in r.talk for m in reply.usage.get("models", [])})
+    answered = Counter(_who_answered(reply) for r in results for _, reply in r.talk)
     groups = {}
     for r in results:
         passed, total = groups.get(r.case.group, (0, 0))
@@ -182,6 +191,7 @@ def summary(results: list[Result], label: str, url: str) -> dict:
         "url": url,
         "at": datetime.now(UTC).isoformat(timespec="seconds"),
         "models": models or ["none (rule-based planner)"],
+        "answered_by": dict(answered.most_common()),
         "tasks": len(results),
         "passed": sum(r.passed for r in results),
         "rules_broken": sum(len(r.broken) for r in results),
@@ -206,6 +216,7 @@ def as_markdown(s: dict, results: list[Result]) -> str:
         ("Tokens per task", f"{s['tokens_per_task']:,}"),
         ("Cost per task at paid prices", f"${s['usd_per_task']:.5f}"),
         ("Model", ", ".join(s["models"])),
+        ("Messages answered by", ", ".join(f"{who} {n}" for who, n in s["answered_by"].items())),
     ]
     text = "| Measure | Result |\n|---|---|\n" + "\n".join(f"| {a} | {b} |" for a, b in rows)
     text += "\n\n| Group | Passed |\n|---|---|\n" + "\n".join(
@@ -259,7 +270,12 @@ def main() -> None:
             "broken": r.broken,
             "missed": r.missed,
             "talk": [
-                {"user": said, "genie": reply.text, "steps": [s["label"] for s in reply.steps]}
+                {
+                    "user": said,
+                    "genie": reply.text,
+                    "by": _who_answered(reply),
+                    "steps": [s["label"] for s in reply.steps],
+                }
                 for said, reply in r.talk
             ],
         }

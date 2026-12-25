@@ -89,9 +89,12 @@ class GeminiTurn:
             raise NoModel("no GEMINI_API_KEY")
         self.usage = Usage()
         now = time.monotonic()
-        self._models = [
-            m for m in settings.model_chain if only in (None, m) and _resting_until.get(m, 0) < now
-        ]
+        self._models = []
+        for model in (m for m in settings.model_chain if only in (None, m)):
+            if _resting_until.get(model, 0) < now:
+                self._models.append(model)
+            else:
+                self.usage.failed.append(f"{model}: resting after a failure")
         self._client = genai.Client(
             api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=CALL_SECONDS * 1000)
         )

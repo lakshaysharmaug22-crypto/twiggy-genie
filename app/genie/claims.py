@@ -1,6 +1,9 @@
 """The last look at what the model wrote. A sentence that no tool result supports never reaches the user."""
 
 import re
+from collections.abc import Iterable
+
+from app.services.catalog import base_name, split_words
 
 _AMOUNT = re.compile(r"(?:₹|\brs\.?\s*)\s*(\d[\d,]*)", re.IGNORECASE)
 _CLAIMS_ORDER = re.compile(
@@ -18,6 +21,30 @@ def is_supported(text: str, facts: set[int], order_seen: bool) -> bool:
     """A model's sentence may only name amounts a tool returned, and may not claim an order that was not placed."""
     amounts = {int(a.replace(",", "")) for a in _AMOUNT.findall(text) if a.strip(",")}
     return amounts <= facts and (order_seen or not _CLAIMS_ORDER.search(text))
+
+
+_IN_THE_CART = re.compile(
+    r"\b(?:added|put|got|picked|chose|chosen|here(?:'s| is| are)|cart (?:now )?(?:has|holds))\b(.*?)"
+    r"(?=\b(?:since|because|instead|but|which|that|so|as|from)\b|[.!?]|$)",
+    re.IGNORECASE,
+)
+
+
+def dishes_claimed(text: str, dishes: Iterable[str]) -> set[str]:
+    """The dishes that a sentence says are in the cart: "I've added a masala dosa and two medu vadas" -> both.
+
+    The model once wrote that while only the dosa was in the cart.
+    """
+    said = " | ".join(" ".join(split_words(part)) for part in _IN_THE_CART.findall(text.replace("’", "'")))
+    found = set()
+    for name in sorted(
+        {base_name(dish) for dish in dishes}, key=len, reverse=True
+    ):  # Mysore Masala Dosa first
+        words = " ".join(split_words(name))
+        if re.search(rf"\b{words}\b", said):
+            found.add(name)
+            said = re.sub(rf"\b{words}\b", " ", said)
+    return found
 
 
 def amounts_in(texts: list[str]) -> set[int]:

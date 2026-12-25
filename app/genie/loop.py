@@ -9,7 +9,7 @@ import json
 from app.genie import phrases
 from app.genie.desk import Desk
 from app.genie.llm import NoModel, ToolCall
-from app.genie.planner import changes_asked_for, different_dishes
+from app.genie.planner import changes_asked_for, different_dishes, wish_not_met
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
 from app.genie.words import Heard, adds, cuisine_named
 from app.rules.food import read_allergens
@@ -123,6 +123,15 @@ async def _stopped(desk: Desk, call: ToolCall, message: str) -> dict | None:
         if kitchen and asked_for and kitchen != asked_for:
             why = f"Not added: this is {kitchen}, and the user asked for {asked_for}. If none fits, say so and call show_options."
             return {"error": "OTHER_CUISINE", "message": why}
+        old = next(
+            (x for x in desk.hands.cart["lines"] if x["dish_id"] == call.arguments.get("replace_dish_id")),
+            None,
+        )
+        new = desk.hands.seen.get(dish_id)
+        if old and new and (wish := wish_not_met(message, new, old)):
+            why = f"Not swapped: {new['name']} (Rs {new['price']}, spice {new['spice_level']}) is not {wish} than "
+            why += f"{old['name']} (Rs {old['unit_price']}, spice {old['spice_level']}). Pick one that is, or say there is none."
+            return {"error": "NOT_WHAT_WAS_ASKED", "message": why}
         if call.arguments.get("start_new_cart") and desk.hands.cart["lines"] and adds(message):
             place = f"{desk.hands.cart['restaurant_name']} ({desk.hands.cart_restaurant})"
             why = (

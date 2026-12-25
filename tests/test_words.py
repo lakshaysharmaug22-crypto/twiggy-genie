@@ -364,6 +364,7 @@ def test_a_time_on_the_clock_is_a_delivery_limit(message, minutes):
         ("idli for tomorrow's breakfast", [LATER], "idli"),
         ("send 2 dosas to my office in Whitefield please", [ADDRESS], "send 2 dosas, please"),
         ("yes, but deliver it to my office", [ADDRESS], ""),
+        ("3 plates of pav bhaji, deliver to 42 Church Street", [ADDRESS], "3 plates of pav bhaji"),
         ("change my address to 12, MG Road", [ADDRESS], ""),
         ("office pe bhej do", [ADDRESS], ""),
         ("apply coupon SAVE50 and order masala dosa", [COUPON], "and order masala dosa"),

@@ -185,7 +185,13 @@ Avoid = Annotated[
 def search_restaurants(
     conn,
     user,
-    query: Annotated[str | None, Field(description="Dish or restaurant words, e.g. 'masala dosa'")] = None,
+    query: Annotated[
+        str | None,
+        Field(
+            description="Dish or restaurant words, e.g. 'masala dosa'. For several dishes in one order: "
+            "'dal makhani and jeera rice' finds restaurants that have both"
+        ),
+    ] = None,
     cuisine: Annotated[
         str | None,
         Field(description="Only if the user named one. One of: " + ", ".join(catalog.CUISINES)),

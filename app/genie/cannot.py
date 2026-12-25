@@ -36,7 +36,7 @@ def _any(*patterns: str) -> re.Pattern:
 ADDRESS = Topic(
     _any(
         r"\b(?:deliver|send|ship|bring)(?:ing|ed)?(?: (?:it|this|that|them|these|food|the (?:food|order)))? (?:to|at) "
-        rf"(?!me\b|us\b|\d|once\b|the earliest|my (?:home|house|place|door\w*|address)\b){_REST}",
+        rf"(?!me\b|us\b|\d+\W*$|once\b|the earliest|my (?:home|house|place|door\w*|address)\b){_REST}",
         rf"\bto (?:my|our) (?:office|work|hostel|hotel|college|friend|parents?|mom|dad)\b{_REST}",
         rf"\b(?:change|update|edit|switch)(?: my| the)?(?: delivery)? (?:address|location|city)\b{_ADDRESS}",
         rf"\bmy (?:new |current |delivery )?address is\b{_ADDRESS}",
