@@ -582,5 +582,5 @@ def _above_the_bill(desk: Desk, say: str) -> str:
         say = without_budget_claims(say)
     if desk.edits and not names_a_dish(say, [line["name"] for line in desk.hands.cart["lines"]]):
         # "Good choice!" of what?
-        say = f"{phrases.cart_now(desk.hands.cart, desk.memory.hinglish)} {say}".strip()
+        say = f"{say} {phrases.cart_now(desk.hands.cart, desk.memory.hinglish)}".strip()
     return say

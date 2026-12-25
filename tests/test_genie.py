@@ -1013,7 +1013,7 @@ def test_something_cheaper_has_to_be_cheaper(site, make_user, run):
     reply, script, _ = turn(site, user, "got anything cheaper?", menu, same_price, cheaper)
     assert script.results[1]["error"] == "NOT_WHAT_WAS_ASKED"
     assert [line.dish_id for line in run(carts.view, user).lines] == ["D0020"]
-    assert reply.startswith("Your cart now has 1 x Masala Dosa (Combo). This one costs less.")
+    assert reply.startswith("This one costs less. Your cart now has 1 x Masala Dosa (Combo).")
 
 
 def test_a_model_that_ignores_the_limit_twice_is_overruled(site, make_user, run):
