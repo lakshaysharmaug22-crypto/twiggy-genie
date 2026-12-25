@@ -90,17 +90,20 @@ sequenceDiagram
 `decide()` is the whole policy, in this order:
 
 1. A preview is waiting and the message is a plain yes: **place**. A plain no: **drop** it.
-2. An offered dish is waiting and the message is yes: put it in the cart.
+2. Dishes were offered and the message is "yes" or "the second one": put that one in the cart.
 3. "My usual" or "same as last time": **repeat** it, if there is something to repeat.
 4. One question was asked already: **act** on the best guess. Genie asks one question per request.
 5. "Make it two" with nothing to make two of, or nothing about food at all ("something nice"): **ask**.
 6. Everything else: **act**. A limit such as "under 300" is enough to act on, because it narrows the search.
 
+"Yes but make it two" is not a plain yes. It is an edit, and it gets a new preview. A question such as "is it spicy?" is
+answered, and then the same bill is asked about again.
+
 A wrong guess costs one message, because nothing is ordered before the preview. That is why the default is to act.
 
 ```mermaid
 flowchart LR
-    hear --> place & again & drop & accept & repeat & clarify & work
+    hear --> place & again & drop & accept & repeat & clarify & welcome & work
     place & again & accept & work --> check
     repeat --> check
     repeat -->|more to do| work
@@ -196,7 +199,9 @@ that it "does not fit Asha's food rules", not what Asha is allergic to.
 as Indian English, because that returns Hinglish in Latin letters, which the safety rules can read.
 
 **Without a model** Genie still works. `genie/planner.py` handles a message with patterns and the same tools. It takes
-over when both Gemini models are out of quota, slow or down. It understands less, but it cannot break a rule.
+over when both Gemini models are out of quota, slow or down, also in the middle of a turn: whatever the model had put in
+the cart is taken back first. A model that failed is left alone for a while, so the next message does not wait for it.
+The planner understands less, but it cannot break a rule.
 
 **Languages.** Hinglish is read by the same patterns as English. Hindi in Devanagari is first brought to Latin letters
 (`genie/hindi.py`), for the words that matter in an order. Code detects the language and tells the model which one to

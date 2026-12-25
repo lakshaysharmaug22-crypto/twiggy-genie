@@ -49,6 +49,7 @@ from app.genie.words import (
     past_order,
     points_back,
     quantity,
+    which_option,
 )
 from app.rules.food import problems, read_allergens, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
@@ -164,8 +165,10 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
             return "place"
         if is_no(message):
             return "drop"
-    if memory.waiting_for == "choice" and is_yes(message) and memory.offered:
-        return "accept"
+    if memory.waiting_for == "choice" and memory.offered:
+        option = which_option(message)
+        if is_yes(message) or (option is not None and option < len(memory.offered)):
+            return "accept"
     if is_yes(message) and cart_lines:  # a yes with no preview waiting, so show one
         return "again"
     if is_thanks(message):  # with a bill still open, "enjoy your meal" would sound like it was ordered
@@ -272,9 +275,10 @@ async def drop(state: Turn, runtime: Node) -> dict:
 
 
 async def accept(state: Turn, runtime: Node) -> dict:
-    """A tapped dish card, or yes to the first one, goes in the cart. The order itself still needs its own yes."""
+    """The dish that was tapped or named ("the second one") goes in the cart, and yes means the first one.
+    The order itself still needs its own yes."""
     desk, memory = runtime.context, runtime.context.memory
-    dish_id = state.get("pick") or memory.offered[0]["dish_id"]
+    dish_id = state.get("pick") or memory.offered[which_option(state["message"]) or 0]["dish_id"]
     desk.hands.had.add(dish_id)  # its price was on the card
     choice = {"dish_id": dish_id, "quantity": memory.many or 1, "mode": "set", "start_new_cart": True}
     place = next((d["restaurant_id"] for d in memory.offered if d["dish_id"] == dish_id), None)

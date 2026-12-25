@@ -103,7 +103,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 301 tests against a real Postgres, all 104 eval cases without a model, and 9 browser tests
+Checked on every push: 322 tests against a real Postgres, all 104 eval cases without a model, and 9 browser tests
 ([Checks](.github/workflows/ci.yml)). The browser tests and the official MCP Inspector also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)).
 
@@ -194,7 +194,9 @@ Each of these has a test now.
    meant two things. When a yes would order, only code may ask.
 5. **"Masala dosa" found Mysore Masala Dosa**, because it had the better rating. The exact name now comes first.
 6. **A made-up price passed the price check**, because any number in any tool result counted. Only amounts of money do now.
-7. **`/mcp/` redirected to `/mcp`**, and some clients drop the token on a redirect. Both answer now.
+7. **Two dosas after a model failure.** Gemini's quota ran out after it had put a dosa in the cart. The rules that took
+   over added another one. Half-finished work is now undone first.
+8. **`/mcp/` redirected to `/mcp`**, and some clients drop the token on a redirect. Both answer now.
 
 ## AI usage log
 

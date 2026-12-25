@@ -366,6 +366,23 @@ def quantity(message: str) -> int | None:
     return 2 if re.search(r"\bdouble (?:it|that)\b", text) or _DO_IS_TWO.search(text) else None
 
 
+_ORDINALS = {
+    "first": 0, "1st": 0, "pehla": 0, "pehli": 0, "pehle": 0, "second": 1, "2nd": 1, "doosra": 1, "doosri": 1,
+    "dusra": 1, "dusri": 1, "third": 2, "3rd": 2, "teesra": 2, "teesri": 2, "last": -1, "aakhri": -1,
+}  # fmt: skip
+_AROUND_CHOICE = set("the one ones option number wala wali dish plate plates portion portions x".split())
+
+
+def which_option(message: str) -> int | None:
+    """'the second one, two plates' -> 1. None when it says more than which one and how many."""
+    words = re.findall(r"[a-z]+|\d+(?:st|nd|rd)?", message.lower())
+    picks = {_ORDINALS[w] for w in words if w in _ORDINALS}
+    rest = [w for w in words if w not in _ORDINALS and w not in _AROUND_CHOICE and w not in NUMBER_WORDS]
+    if len(picks) != 1 or not all(w.isdigit() or w in _YES or w in FILLER or w in SMALL_TALK for w in rest):
+        return None
+    return picks.pop()
+
+
 def is_number(text: str) -> bool:
     """True for the "4" in "change it to 4", which sets an amount and does not swap a dish."""
     return bool(re.fullmatch(rf"(?:just |only )?{_COUNT}(?: plates?)?[.!]?", text.strip()))

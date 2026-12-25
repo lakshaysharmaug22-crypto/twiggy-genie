@@ -20,6 +20,7 @@ from app.genie.words import (
     past_order,
     points_back,
     quantity,
+    which_option,
 )
 
 INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_text())
@@ -284,6 +285,23 @@ def test_devanagari_is_read_like_hinglish(typed, read, heard):
 def test_yes_and_no_in_devanagari():
     assert is_yes(to_latin("हाँ, कर दो"))
     assert is_no(to_latin("नहीं"))
+
+
+@pytest.mark.parametrize(
+    ("message", "option"),
+    [
+        ("the second one", 1),
+        ("the second one, two plates", 1),
+        ("doosra wala do", 1),
+        ("first please", 0),
+        ("the last one", -1),
+        ("second one but less spicy", None),
+        ("two dosas", None),
+        ("yes", None),
+    ],
+)
+def test_choosing_an_option_by_its_place(message, option):
+    assert which_option(message) == option
 
 
 def test_a_diet_said_in_the_chat_can_be_lifted():

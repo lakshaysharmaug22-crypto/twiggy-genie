@@ -158,6 +158,12 @@ def test_tapping_the_second_card_picks_the_second_dish(site):
     assert picked.order is None
 
 
+def test_saying_the_second_one_with_an_amount(talk):
+    ask, picked = talk(VEG | {"city": "Pune"}, "paneer biryani", "the second one, two plates")
+    [line] = picked.preview["cart"]["lines"]
+    assert (line["dish_id"], line["quantity"]) == (ask.options[1]["dish_id"], 2)
+
+
 def test_an_allergen_nobody_labels_comes_with_a_warning(talk):
     [ask] = talk(VEG, "I'm allergic to mustard, get me dal makhani")
     assert ask.preview["cart"]["lines"][0]["name"].startswith("Dal Makhani")
