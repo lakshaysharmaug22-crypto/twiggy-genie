@@ -10,7 +10,7 @@ export default function Rail({ steps, usage, open }: { steps: Step[]; usage?: Us
   const refused = steps.filter((step) => step.status === "refused").length;
 
   return (
-    <section className="trace" aria-label="What Genie did">
+    <div className="trace" role="group" aria-label="What Genie did">
       <button className="trace-line" aria-expanded={shown} onClick={() => setShown(!shown)}>
         <CaretDown size={14} weight="bold" className={shown ? "" : "turned"} />
         {steps.length} tool {steps.length === 1 ? "call" : "calls"}
@@ -41,7 +41,7 @@ export default function Rail({ steps, usage, open }: { steps: Step[]; usage?: Us
           ))}
         </ol>
       )}
-    </section>
+    </div>
   );
 }
 

@@ -5,8 +5,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "format": "prettier --write src e2e",
+    "check": "prettier --check src e2e",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/anek-latin": "^5.3.1",
@@ -16,10 +18,12 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

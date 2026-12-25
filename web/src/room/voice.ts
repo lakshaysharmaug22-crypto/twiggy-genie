@@ -45,7 +45,10 @@ export function useListening(onWords: (words: string) => void) {
 export function speak(text: string): void {
   if (!("speechSynthesis" in window) || !text) return;
   speechSynthesis.cancel();
-  const readable = text.replace(/₹([\d,]+)/g, "$1 rupees").replace(/\s*TWG-\w+/g, "").replace(/\([^)]*\)/g, "");
+  const readable = text
+    .replace(/₹([\d,]+)/g, "$1 rupees")
+    .replace(/\s*TWG-\w+/g, "")
+    .replace(/\([^)]*\)/g, "");
   const voice = new SpeechSynthesisUtterance(readable);
   voice.lang = "en-IN";
   voice.voice = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === "en-IN") ?? null;

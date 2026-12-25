@@ -70,7 +70,9 @@ export default function Tracker({ order, onOrder, onClear }: Props) {
         <>
           <Road stages={order.stages} status={order.status} />
           <p className="tracker-left" role="status">
-            {isOver(order) ? "Delivered. Enjoy your meal." : `${NAMES[order.status]}, about ${order.minutes_left} minutes to go`}
+            {isOver(order)
+              ? "Delivered. Enjoy your meal."
+              : `${NAMES[order.status]}, about ${order.minutes_left} minutes to go`}
           </p>
           <Stages order={order} />
         </>

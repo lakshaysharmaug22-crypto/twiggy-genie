@@ -50,7 +50,11 @@ export interface Turn {
 
 interface Saved {
   conversation_id: string;
-  messages: { role: "user" | "genie"; content: string; extra: Partial<Turn> & { options?: { dishes: OfferedDish[] } } }[];
+  messages: {
+    role: "user" | "genie";
+    content: string;
+    extra: Partial<Turn> & { options?: { dishes: OfferedDish[] } };
+  }[];
 }
 
 /** Yields [event, data] pairs from a server-sent event stream that answers a POST. */

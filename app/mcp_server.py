@@ -21,7 +21,7 @@ from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from mcp.types import CallToolResult, Icon, TextContent, ToolAnnotations
 from pydantic import BeforeValidator, Field, ValidationError
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -104,6 +104,8 @@ mcp = TwiggyServer(
     description="Order food in six Indian cities",
     instructions=INSTRUCTIONS,
     version="1.0.0",
+    website_url=get_settings().address,
+    icons=[Icon(src=f"{get_settings().address}/icon.png", mime_type="image/png", sizes=["512x512"])],
     token_verifier=TokenCheck(),
     # Without a token the answer is a 401 that says where to log in: app/oauth.py is the other half of this.
     auth=AuthSettings(

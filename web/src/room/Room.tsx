@@ -79,7 +79,11 @@ export default function Room({ me, first, onMe, onLogOut }: Props) {
           <button onClick={chat.startOver} disabled={chat.busy || !chat.turns.length} aria-label="New chat">
             <NotePencil size={20} /> <span>New chat</span>
           </button>
-          <button onClick={() => setPanel("friends")} className={group.link ? "on" : ""} aria-label="Order with friends">
+          <button
+            onClick={() => setPanel("friends")}
+            className={group.link ? "on" : ""}
+            aria-label="Order with friends"
+          >
             <UsersThree size={20} /> <span>Order with friends</span>
           </button>
           <button onClick={() => setPanel("connect")} aria-label="Connect">

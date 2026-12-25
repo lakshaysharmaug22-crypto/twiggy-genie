@@ -46,8 +46,8 @@ export default function Connect({ onClose }: { onClose: () => void }) {
     <Drawer title="Order from another assistant" onClose={onClose}>
       <div className="form">
         <p className="form-lead">
-          Twiggy works inside other AI assistants too. Your diet, allergies and budget apply there, and every order starts
-          with a bill for you to check.
+          Twiggy works inside other AI assistants too. Your diet, allergies and budget apply there, and every order
+          starts with a bill for you to check.
         </p>
         <div className="flow-stories" role="group" aria-label="Assistant">
           {Object.keys(APPS).map((name) => (
@@ -66,7 +66,8 @@ export default function Connect({ onClose }: { onClose: () => void }) {
         {connected.map(({ name, since }) => (
           <p className="connected" key={name}>
             <span>
-              <strong>{name}</strong> since {new Date(since).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}
+              <strong>{name}</strong> since{" "}
+              {new Date(since).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}
             </span>
             <button className="link" onClick={() => api.disconnect(name).then(look, (e) => setProblem(message(e)))}>
               Disconnect
@@ -86,7 +87,12 @@ export default function Connect({ onClose }: { onClose: () => void }) {
           ) : (
             <button
               className="outline"
-              onClick={() => api.mcpToken().then((made) => setToken(made.token), (e) => setProblem(message(e)))}
+              onClick={() =>
+                api.mcpToken().then(
+                  (made) => setToken(made.token),
+                  (e) => setProblem(message(e)),
+                )
+              }
             >
               Create a token
             </button>

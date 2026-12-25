@@ -70,10 +70,7 @@ export default function AllowPage({ login }: { login: string }) {
           <button className="outline" onClick={() => setAccount("sign up")}>
             Sign up
           </button>
-          <button
-            className="link"
-            onClick={() => api.demo().then(setMe, (error) => setProblem(message(error)))}
-          >
+          <button className="link" onClick={() => api.demo().then(setMe, (error) => setProblem(message(error)))}>
             Just try it with a demo account
           </button>
         </>

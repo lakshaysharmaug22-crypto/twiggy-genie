@@ -17,7 +17,10 @@
   color: var(--ink);
   background: var(--steel);
   color-scheme: light;
-  font: 440 1.0625rem / 1.5 "Anek Latin Variable", system-ui, sans-serif;
+  font:
+    440 1.0625rem / 1.5 "Anek Latin Variable",
+    system-ui,
+    sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -218,4 +221,13 @@ span.spice:not([role]) {
   stroke: #6ba06a;
   stroke-width: 9;
   opacity: 0.75;
+}
+
+/* For screen readers only. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

@@ -39,6 +39,7 @@ export default function Conversation({ me, chat }: { me: Me; chat: Chat }) {
     <main className="talk">
       <div className="talk-scroll">
         <div className="talk-column">
+          {turns.length > 0 && <h1 className="unseen">Chat with Genie</h1>}
           {!chat.ready && turns.length === 0 && (
             <p className="thinking" role="status">
               Opening your chat

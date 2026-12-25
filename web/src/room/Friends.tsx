@@ -40,7 +40,15 @@ export function useGroupLink(): GroupLink {
   return { link: saved?.link ?? null, open, close };
 }
 
-export default function Friends({ group, cart, onClose }: { group: GroupLink; cart: Cart | null; onClose: () => void }) {
+export default function Friends({
+  group,
+  cart,
+  onClose,
+}: {
+  group: GroupLink;
+  cart: Cart | null;
+  onClose: () => void;
+}) {
   const [problem, setProblem] = useState("");
   const attempt = (work: Promise<void>) => work.catch((error) => setProblem(message(error)));
   const friends = [...new Set(cart?.lines.map((line) => line.added_by).filter(Boolean))];
@@ -64,7 +72,9 @@ export default function Friends({ group, cart, onClose }: { group: GroupLink; ca
               Share on WhatsApp
             </a>
             <p className="form-lead" role="status">
-              {friends.length ? `${friends.join(", ")} ${friends.length > 1 ? "have" : "has"} added dishes.` : "Nobody has added a dish yet."}
+              {friends.length
+                ? `${friends.join(", ")} ${friends.length > 1 ? "have" : "has"} added dishes.`
+                : "Nobody has added a dish yet."}
             </p>
             <button className="link" onClick={() => attempt(group.close())}>
               Close the group order
@@ -73,8 +83,8 @@ export default function Friends({ group, cart, onClose }: { group: GroupLink; ca
         ) : (
           <>
             <p className="form-lead">
-              Put one dish in your cart first, so everyone knows the restaurant. Then share a link: friends add their own
-              dishes, and your allergies stay out of the whole order.
+              Put one dish in your cart first, so everyone knows the restaurant. Then share a link: friends add their
+              own dishes, and your allergies stay out of the whole order.
             </p>
             <button className="primary" disabled={!cart?.lines.length} onClick={() => attempt(group.open())}>
               Create a link

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 // What a visitor does, in a real browser. Only sentences written by code are checked, so these tests hold
@@ -36,7 +37,8 @@ test("ask, change, say yes, and follow the delivery", async ({ page }) => {
 
   await page.getByRole("button", { name: "Yes, place it" }).click();
   await expect(bill(page).getByText("You said yes")).toBeVisible();
-  const spare = () => page.evaluate(() => innerWidth - document.querySelector(".tracker")!.getBoundingClientRect().right);
+  const spare = () =>
+    page.evaluate(() => innerWidth - document.querySelector(".tracker")!.getBoundingClientRect().right);
   expect(await spare(), "the delivery card is cut off").toBeGreaterThan(8);
   for (const news of ["accepted your order", "is cooking your food", "Your food left", "Your food is at the door"]) {
     await bill(page).getByRole("button", { name: "Skip to next step" }).click();
@@ -67,7 +69,9 @@ test("a dish with the user's allergen is refused, with something else to choose"
 test("changing the bill by hand asks for a new check", async ({ page }) => {
   await openDemo(page, "masala dosa");
   await expect(bill(page).getByRole("button", { name: /^Place order for ₹/ })).toBeVisible();
-  await bill(page).getByRole("button", { name: /^One more/ }).click();
+  await bill(page)
+    .getByRole("button", { name: /^One more/ })
+    .click();
   await bill(page).getByRole("button", { name: "Check this bill" }).click();
   await expect(bill(page).getByRole("button", { name: /^Place order for ₹/ })).toBeVisible();
   await expect(bill(page).locator("output")).toHaveText("2");
@@ -91,7 +95,9 @@ test("friends add dishes from a shared link, and only the host can order", async
 
   await expect(bill(page).getByRole("heading", { name: /Rahul/ })).toBeVisible();
   await bill(page).getByRole("button", { name: "Check this bill" }).click();
-  await bill(page).getByRole("button", { name: /^Place order for ₹/ }).click();
+  await bill(page)
+    .getByRole("button", { name: /^Place order for ₹/ })
+    .click();
   await expect(bill(page).getByText("You said yes")).toBeVisible();
   await expect(friend.getByText(/Asha placed the order/)).toBeVisible();
 });
@@ -192,6 +198,20 @@ test("let an assistant in with a normal login, and send it away again", async ({
   await page.getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByText("Some assistant")).toBeHidden();
   expect((await listTools()).status()).toBe(401);
+});
+
+test("nothing gets in the way of a screen reader or a keyboard", async ({ page }) => {
+  const problems = async () => (await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.help}`);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Order from Claude or ChatGPT too" })).toBeVisible();
+  await expect.poll(problems).toEqual([]); // a dish that is still fading in has little contrast
+  await page.getByRole("button", { name: "Ask Genie" }).click();
+  await expect(page.getByRole("button", { name: "Yes, place it" })).toBeVisible();
+  await expect.poll(problems).toEqual([]);
+  await page.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByRole("heading", { name: "Order from another assistant" })).toBeVisible();
+  await expect.poll(problems).toEqual([]);
 });
 
 for (const width of [320, 390]) {

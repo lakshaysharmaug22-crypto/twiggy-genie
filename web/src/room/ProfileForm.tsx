@@ -23,7 +23,10 @@ export default function ProfileForm({ me, onMe, onClose }: { me: Me; onMe: (me: 
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    const extra = others.split(",").map((word) => word.trim()).filter(Boolean);
+    const extra = others
+      .split(",")
+      .map((word) => word.trim())
+      .filter(Boolean);
     try {
       onMe(
         await api.saveProfile({

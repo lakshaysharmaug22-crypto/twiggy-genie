@@ -51,6 +51,7 @@ jobs:
         working-directory: web
         run: |
           npx playwright install --with-deps chromium
+          npm run check
           npm run e2e
 
   # The one-command setup in the README, and a login like the Claude app's.
