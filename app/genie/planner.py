@@ -117,7 +117,8 @@ class Planner:
                 {"order_id": order_id[0].upper()} if order_id else {},
             )
             return phrases.for_people(outcome.data["message"])
-        if self.lines and asks_about_cart(text) and not food_words(text):
+        wants_change = _CHEAPER.search(text) or _LESS_SPICY.search(text)
+        if self.lines and asks_about_cart(text) and not wants_change and not food_words(text):
             return phrases.about_cart(self.hands.cart, self.hinglish)
         if self.lines and (said := await self._edit(text)):
             return said

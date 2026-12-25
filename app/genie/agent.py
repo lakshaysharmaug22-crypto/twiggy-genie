@@ -31,7 +31,7 @@ from langgraph.runtime import Runtime
 from app.genie import phrases
 from app.genie.hindi import to_latin
 from app.genie.llm import GeminiTurn, NoModel, Usage
-from app.genie.planner import Planner
+from app.genie.planner import Planner, dishes_named
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
 from app.genie.tools import KEPT_FROM_MODEL, Emit, Hands
 from app.genie.words import (
@@ -471,7 +471,8 @@ async def check(state: Turn, runtime: Node) -> dict:
     if not desk.hands.cart["lines"]:
         return {"say": state.get("say") or phrases.cart_now(desk.hands.cart, memory.hinglish)}
     many = quantity(state["message"])
-    await _keep_amount(desk, many)
+    if many and len(dishes_named(state["message"])) <= 1:  # in "a dosa and 2 naans" the 2 is for the naans
+        await _keep_amount(desk, many)
     # "Under 300" and then "make it two" is the user's own choice: say what it costs and let them decide.
     # When Genie picked the dish, the limit holds, and `work` has to find something cheaper.
     limit, total, before = desk.heard.max_total, desk.hands.cart["total"], desk.hands.before
@@ -498,10 +499,10 @@ async def check(state: Turn, runtime: Node) -> dict:
     return {"question": phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled), "fix": None}
 
 
-async def _keep_amount(desk: Desk, many: int | None) -> None:
+async def _keep_amount(desk: Desk, many: int) -> None:
     """One amount and one dish: that is how many. The model missed it in "bhai do mutton biryani mangwa do"."""
     lines = desk.hands.cart["lines"]
-    if many and len(lines) == 1 and lines[0]["quantity"] != many:
+    if len(lines) == 1 and lines[0]["quantity"] != many:
         await desk.hands.use(
             "add_to_cart", {"dish_id": lines[0]["dish_id"], "quantity": many, "mode": "set"}, desk.heard
         )

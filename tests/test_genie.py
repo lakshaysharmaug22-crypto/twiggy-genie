@@ -98,7 +98,7 @@ def test_a_question_about_the_dish_keeps_the_bill_open(talk):
 
 
 def test_something_cheaper_from_the_same_menu(talk):
-    ask, cheaper = talk(VEG, "medu vada", "is there something cheaper?")
+    ask, cheaper = talk(VEG, "medu vada", "is there something cheaper on this menu?")
     assert cheaper.preview["total"] < ask.preview["total"]
     assert cheaper.preview["cart"]["restaurant_id"] == ask.preview["cart"]["restaurant_id"]
 
@@ -349,6 +349,12 @@ def test_the_model_is_told_which_language_to_answer_in(site, make_user, monkeypa
     monkeypatch.setattr(agent, "system_prompt", lambda desk: prompts.append(real(desk)) or prompts[-1])
     turn(site, make_user(), message)
     assert f"Answer in {language}." in prompts[0]
+
+
+def test_an_amount_belongs_to_the_dish_it_was_said_with(talk):
+    """No restaurant has naan. The 2 was for the naan, so it must not double the paneer."""
+    [ask] = talk(VEG, "paneer butter masala and 2 butter naan")
+    assert [line["quantity"] for line in ask.preview["cart"]["lines"]] == [1]
 
 
 def test_the_amount_the_user_named_is_kept(site, make_user, run):

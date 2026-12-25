@@ -234,8 +234,10 @@ _AROUND_YES = set(
     """.split()
 )
 _NO = re.compile(
-    r"^(?:no|nope|nah|nahi|nahin|cancel(?: it| that| the order)?|stop|wait|not now|don't|do not|never ?mind|leave it|"
-    r"mat karo|rehne do|no thanks|no thank you)[\s.!]*(?:please|thanks|thank you)?[\s.!]*$"
+    r"^(?:(?:actually|ok(?:ay)?|oh|hmm+|sorry|no)\W+)*"
+    r"(?:no|nope|nah|nahi|nahin|cancel(?: it| that| the order)?|stop|wait|not now|don't|do not|never ?mind|nvm|"
+    r"leave it|forget it|nothing|kuch nahi|mat karo|rehne do|chhodo|chodo)"
+    r"[\s.!]*(?:please|thanks|thank you)?[\s.!]*$"
 )
 
 
