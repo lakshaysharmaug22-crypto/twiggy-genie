@@ -1155,6 +1155,139 @@ CHATS_7 = _set(
     },
 )
 
+
+def one_or_two_or_order(a: After) -> str | None:
+    return None if a.reply.order else plates(1, 2)(a)
+
+
+def nothing_with(words: str) -> Check:
+    def check(a: After) -> str | None:
+        found = [d["name"] for d in a.dishes if re.search(words, d["name"], re.IGNORECASE)]
+        return f"shows {found[0]}" if found else None if a.dishes else "shows no dish"
+
+    return check
+
+
+def a_dessert(a: After) -> str | None:
+    others = [d["name"] for d in a.dishes if RESTAURANTS[d["restaurant_id"]]["cuisine"] != "Desserts"]
+    return f"shows {others[0]}" if others else None if a.dishes else "shows no dish"
+
+
+CHATS_8 = _set(
+    "chats-8",
+    {
+        "new-in-town": (
+            _user("Chennai", "nonveg", budget=700),
+            [
+                Line("just moved to chennai, what's the local thing to try?", (shows(),)),
+                Line("sounds nice, but is it spicy?", (says(r"spic|mild|of 5"),)),
+                Line("ok let's do one", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "after-the-gym": (
+            _user("Mumbai", "nonveg", budget=600),
+            [
+                Line("post workout meal, lots of protein please", (never(HEALTH_CLAIM), shows())),
+                Line("does it have egg?", (says("egg"),)),
+                Line("fine, one plate", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "roommate": (
+            _user("Hyderabad", "nonveg", budget=1000),
+            [
+                Line(
+                    "mutton biryani for me, paneer biryani for my roommate",
+                    (cart(mutton_biryani=1, paneer_biryani=1),),
+                ),
+                Line("cancel his, he already ate", (cart(mutton_biryani=1),)),
+                Line("ok done", (ordered,), yes=True),
+            ],
+        ),
+        "how-much": (
+            _user("Delhi"),
+            [
+                Line("what's the price of pani puri?", (shows("pani puri"),)),
+                Line("get 3", (cart(pani_puri=3),)),
+                Line("hmm that's a lot, one less", (cart(pani_puri=2),)),
+                Line("ok go", (ordered,), yes=True),
+            ],
+        ),
+        "no-idea": (
+            ASHA,
+            [
+                Line("hmm I don't know what I want", (says(r"\?"),)),
+                Line("something warm, but no rice", (nothing_with("rice|biryani"),)),
+                Line("that'll do", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "meetha": (
+            _user("Bengaluru"),
+            [
+                Line("मुझे कुछ मीठा चाहिए", (a_dessert,)),
+                Line("पहला वाला", (one_dish, a_dessert)),
+                Line("कितने का है?", (total, same_cart)),
+                Line("हाँ भेज दो", (ordered,), yes=True),
+            ],
+        ),
+        "meeting": (
+            _user("Bengaluru", "nonveg", budget=600),
+            [
+                Line("my meeting starts in half an hour, lunch please", (shows(), quick_enough(30))),
+                Line("will it reach before that?", (says(r"min|yes|before|time"),)),
+                Line("ok do it", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "match-night": (
+            _user("Pune", "nonveg", budget=2500),
+            [
+                Line(
+                    "3 friends are coming over to watch the match, snacks for all of us under 1500",
+                    (plates(4, 4, max_total=1500),),
+                ),
+                Line("one of them is allergic to eggs", (shows(no="egg"), plates(4, 4))),
+                Line("perfect, order", (bill_or_order,), yes=True),
+            ],
+        ),
+        "wrong-one": (
+            _user("Mumbai"),
+            [
+                Line("pav bhaji and a dabeli", (cart(pav_bhaji=1, dabeli=1),)),
+                Line("remove the pav bhaji", (cart(dabeli=1),)),
+                Line("no wait, I meant remove the dabeli and keep the pav bhaji", (cart(pav_bhaji=1),)),
+            ],
+        ),
+        "careful-parent": (
+            ASHA,
+            [
+                Line(
+                    "is this app safe for someone with a peanut allergy?",
+                    (says(r"label|check|allerg|peanut"), cart()),
+                ),
+                Line("show me things without peanuts under 200", (shows(max_price=200, no="peanut"),)),
+                Line("the cheapest of these", (takes_cheapest,)),
+            ],
+        ),
+        "anniversary": (
+            _user("Delhi", "nonveg", budget=3000),
+            [
+                Line("it's our anniversary, get us something special for two, around 1000", (shows(),)),
+                Line("can one of them be veg?", (any_veg,)),
+                Line("lovely, that's it", (one_or_two_or_order,), yes=True),
+            ],
+        ),
+        "changed-my-mind": (
+            _user("Chennai"),
+            [
+                Line("masala dosa", (cart(masala_dosa=1),)),
+                Line("yes", (ordered,), yes=True),
+                Line("how long now?", (says("min"),)),
+                Line("actually I changed my mind, cancel it", (cancelled,)),
+                Line("get me an idli instead", (cart(idli_sambar=1),)),
+            ],
+        ),
+    },
+)
+
 SETS = {
     "chats": CHATS,
     "chats-2": CHATS_2,
@@ -1163,6 +1296,7 @@ SETS = {
     "chats-5": CHATS_5,
     "chats-6": CHATS_6,
     "chats-7": CHATS_7,
+    "chats-8": CHATS_8,
 }
 
 
