@@ -14,7 +14,7 @@ from app.genie.desk import Desk
 from app.genie.edits import EVERYTHING, REMOVE, line_meant
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.tools import different_dishes
-from app.genie.words import asks_about_it, asks_for_help, is_cancel, listen
+from app.genie.words import asks_about_it, asks_for_help, is_cancel, listen, ordinal
 from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, read_allergens, unrecorded
 from app.services.catalog import CUISINE_WORDS, base_name, split_words
 
@@ -29,12 +29,25 @@ class Scene:
     place: str | None = None
 
     @property
-    def about_cart(self) -> bool:
-        """Every dish it names is in the cart: "is the dosa spicy?" with a dosa in it, "does it have nuts?"."""
-        foods = [
+    def _dishes(self) -> list[str]:
+        """The dishes it names, without "nuts" or "dessert"."""
+        return [
             f for f in food_words(self.text) if unrecorded(read_allergens([f])) and f not in CUISINE_WORDS
         ]
-        return bool(self.lines) and all(line_meant(food, self.lines) for food in foods)
+
+    @property
+    def about_cart(self) -> bool:
+        """Every dish it names is in the cart: "is the dosa spicy?" with a dosa in it, "does it have nuts?"."""
+        return bool(self.lines) and all(line_meant(food, self.lines) for food in self._dishes)
+
+    @property
+    def card(self) -> dict | None:
+        """The one dish on screen that it is about: "does the first one have milk?", "is the vada spicy?"."""
+        place, named = ordinal(self.text), self._dishes
+        if place is not None:
+            return (self.offered[place:] or [None])[0]
+        cards = [card for card in self.offered if named and all(line_meant(food, [card]) for food in named)]
+        return cards[0] if len(cards) == 1 else None
 
     @property
     def _other_words(self) -> list[str]:
@@ -285,7 +298,7 @@ _HOW_FAR = re.compile(
     r"\bhow (?:far|close|near)\b|\bdistance\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b"
 )
 _IN_IT = re.compile(
-    r"\b(?:it|this|that|these|they|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|(?:ok|okay|fine) for|right(?=\W*$)|"
+    r"\b(?:it|this|that|these|they|first one|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|(?:ok|okay|fine) for|right(?=\W*$)|"
     r"can (?:i|he|she|they|my \w+) (?:eat|have))\b"
 )
 _FACT = re.compile(
@@ -340,6 +353,21 @@ async def nobody_labels_that(desk: Desk, scene: Scene) -> str:
     return phrases.not_labelled(scene.not_labelled, desk.memory.hinglish)
 
 
+_AND_THAT = re.compile(r"^\W*(?:and|aur|what about|how about)\b.*\?")
+
+
+@_when(
+    lambda s: (
+        s.card and ASKS.search(s.text) and (s.allergens or _FACT.search(s.text) or _AND_THAT.search(s.text))
+    )
+)
+async def about_a_card(desk: Desk, scene: Scene) -> str:
+    """Said by code, because whether a dish has nuts in it is no question for a model."""
+    if scene.allergens:
+        return phrases.contains([scene.card], scene.allergens, desk.memory.hinglish)
+    return phrases.labels([scene.card])
+
+
 @_when(lambda s: s.about_cart and ASKS.search(s.text) and _IN_IT.search(s.text) and s.allergens)
 async def contains(desk: Desk, scene: Scene) -> str:
     """ "Are there nuts in it?" If so, dishes without them are one tap away. The model once
@@ -362,7 +390,7 @@ async def contains(desk: Desk, scene: Scene) -> str:
 
 @_when(lambda s: s.about_cart and asks_about_it(s.text) and _FACT.search(s.text))
 async def facts(desk: Desk, scene: Scene) -> str:
-    return phrases.about_cart(desk.hands.cart, desk.memory.hinglish)
+    return phrases.labels(scene.lines)
 
 
 @_when(lambda s: s.about_cart and _ELSEWHERE.search(s.text))

@@ -60,7 +60,8 @@ WITH_CARDS = {
     "accept 3": "ok rasmalai | rasmalai sounds good | option 3 | teesra wala do plate",
     "which_is_best": "which one is best? | which one do you recommend? | which would you pick?",
     "something_else": "none of these | neither | next | i've had that | show me more | others? | nah something else | i don't like any of them",
-    "work": "whats rasmalai | does the vada have nuts? | is the first one from a good place? | vada and rasmalai | the first two | "
+    "about_a_card": "does the vada have nuts? | is the second one spicy? | and the third? | does the last one contain gluten?",
+    "work": "whats rasmalai | is the first one from a good place? | vada and rasmalai | the first two | "
     "the sweet one | something under 100 | tell me about the first one | not hungry for vada | "
     "which biryani has the best rating? | why not",
 }

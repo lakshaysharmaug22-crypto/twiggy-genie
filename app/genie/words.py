@@ -334,6 +334,11 @@ def is_yes(message: str) -> bool:
     return agrees and all(w in YES or w in AROUND_YES for w in words)
 
 
+def says_go(message: str) -> bool:
+    """ "Ok leave that, place the order" has a go in it, and more than a plain yes."""
+    return bool(_YES_PHRASES.search(message.lower()))
+
+
 _THANKS = re.compile(
     r"^(?:(?:ok(?:ay)?|great|perfect|cool|nice|yes|haan|theek hai|acch?a)\W+)?"
     r"(?:thanks?(?: a lot| you)?|thank you(?: so much| very much)?|thx|ty|shukriya|dhanyavaa?d)\b"
@@ -467,18 +472,24 @@ _AROUND_CHOICE = set(
 _BY_NUMBER = re.compile(r"\W*(?:(?:option|number|no) ?)?([1-3])\W*")  # "2", under three dishes to choose from
 
 
+def ordinal(message: str) -> int | None:
+    """'does the first one have milk?' -> 0, 'and the last one?' -> -1. None when it names none or several."""
+    places = {_ORDINALS[w] for w in re.findall(r"[a-z]+|\d+(?:st|nd|rd)", message.lower()) if w in _ORDINALS}
+    return places.pop() if len(places) == 1 else None
+
+
 def which_option(message: str) -> int | None:
     """'the second one, two plates' -> 1. None when it says more than which one and how many, or "the first two"."""
     if number := _BY_NUMBER.fullmatch(message.lower()):
         return int(number[1]) - 1
     words = re.findall(r"[a-z]+|\d+(?:st|nd|rd)?", message.lower())
-    picks = {_ORDINALS[w] for w in words if w in _ORDINALS}
+    pick = ordinal(message)
     rest = [w for w in words if w not in _ORDINALS and w not in _AROUND_CHOICE and w not in NUMBER_WORDS]
     several = re.search(r"\b(?:first|last) (?:[2-9]|two|three)\b", message.lower())
     around = YES | AROUND_YES | FILLER | SMALL_TALK
-    if len(picks) != 1 or several or not all(word.isdigit() or word in around for word in rest):
+    if several or not all(word.isdigit() or word in around for word in rest):
         return None
-    return picks.pop()
+    return pick
 
 
 # Where a second edit starts: "change it to 4 | add a medu vada".

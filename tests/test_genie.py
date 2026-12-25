@@ -385,6 +385,24 @@ def test_why_not_gets_the_reason_again(talk):
     assert "contain peanut" in why.text
 
 
+def test_questions_about_a_dish_on_screen_are_answered_from_its_labels(talk):
+    shown, first, second, taken = talk(
+        VEG, "show me some options", "does the first one have milk?", "and the second?", "ok the second one"
+    )
+    milk = "dairy" in shown.options[0]["allergens"]
+    assert ("contains dairy" in first.text) is milk
+    assert ("lists no dairy" in first.text) is not milk
+    assert second.text.startswith(shown.options[1]["name"])
+    assert taken.cart["lines"][0]["dish_id"] == shown.options[1]["dish_id"], "they were still on screen"
+
+
+def test_place_the_order_with_more_words_gets_the_bill_once_more(talk):
+    bill, again, placed = talk(VEG, "masala dosa", "ok leave that, place the order", "yes")
+    assert again.order is None
+    assert again.cart["lines"] == bill.cart["lines"]
+    assert placed.order
+
+
 def test_something_veg_next_to_the_chicken(talk):
     [two] = talk(VEG | {"diet": "nonveg", "city": "Mumbai"}, "chicken biryani and something veg")
     assert sorted(line["veg_type"] for line in two.cart["lines"]) == ["nonveg", "veg"]

@@ -229,7 +229,7 @@ HUMAN = Topic(
 )
 THINKING = Topic(
     _any(
-        r"^\W*(?:(?:hmm+|umm*|uhh*|well|not sure|i don'?t know|idk|one (?:sec(?:ond)?|min(?:ute)?|moment)|hold on|give me a (?:sec|minute|moment)|"
+        r"^\W*(?:(?:hmm+|umm*|uhh*|well|not sure|(?:i don'?t know|idk)(?: what (?:i want|i'm in the mood for|to (?:eat|order|get|have)))?|one (?:sec(?:ond)?|min(?:ute)?|moment)|hold on|give me a (?:sec|minute|moment)|"
         r"let me (?:think|see|check)|(?:i'?ll|i will|i need to) think(?: about it)?|(?:not|maybe) (?:yet|later)|maybe|later|ek (?:min(?:ute)?|second)|ruko|soch(?:ne do| raha hoon| rahi hoon))\W*)+$",
     ),
     "No hurry.",

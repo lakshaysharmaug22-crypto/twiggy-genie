@@ -256,16 +256,16 @@ def cart_now(cart: dict, hinglish: bool) -> str:
     return f"Cart mein ab: {_dishes(cart)}." if hinglish else f"Your cart now has {_dishes(cart)}."
 
 
-def about_cart(cart: dict, hinglish: bool) -> str:
-    """The facts about what is in the cart: "is it spicy?", "what's in it?"."""
-    dishes = []
-    for line in cart["lines"]:
-        contains = ", ".join(label(a) for a in line["allergens"])
-        kind = {"veg": "vegetarian", "egg": "with egg", "nonveg": "non-veg"}[line["veg_type"]]
-        kind = "Jain friendly" if line["jain_friendly"] else kind
-        labels = f"contains {contains}" if contains else "no labelled allergens"
-        dishes.append(f"{line['name']}: {kind}, spice {line['spice_level']} of 5, {labels}.")
-    return " ".join(dishes)
+def labels(dishes: list[dict]) -> str:
+    """What the restaurants say about these dishes: "is it spicy?", "what's in it?"."""
+    said = []
+    for dish in dishes:
+        contains = ", ".join(label(a) for a in dish["allergens"])
+        kind = {"veg": "vegetarian", "egg": "with egg", "nonveg": "non-veg"}[dish["veg_type"]]
+        kind = "Jain friendly" if dish["jain_friendly"] else kind
+        allergens = f"contains {contains}" if contains else "no labelled allergens"
+        said.append(f"{dish['name']}: {kind}, spice {dish['spice_level']} of 5, {allergens}.")
+    return " ".join(said)
 
 
 def not_labelled(foods: list[str], hinglish: bool) -> str:

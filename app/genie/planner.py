@@ -29,6 +29,7 @@ from app.genie.words import (
     is_vague,
     listen,
     points_back,
+    says_go,
     without_rules,
 )
 from app.rules.food import Diet, problems
@@ -164,15 +165,14 @@ async def plan(desk: Desk, message: str, gone: list[str]) -> str:
 
 
 async def _do(desk: Desk, text: str) -> str:
-    lines, offered, hinglish = desk.hands.cart["lines"], desk.memory.offered, desk.memory.hinglish
-    many = quantity(text)
+    lines, offered, many = desk.hands.cart["lines"], desk.memory.offered, quantity(text)
     if lines:
         if (changes := amounts(text, lines)) is not None:
             return await change_amounts(desk, changes)
         if (_ANOTHER.search(text) or _SHOW.search(text)) and not food_words(text) and not _wishes(text):
             return await something_else(desk, Scene(text, lines, offered))
         if asks_about_it(text) and not _wishes(text) and Scene(text, lines, offered).about_cart:
-            return phrases.about_cart(desk.hands.cart, hinglish)
+            return phrases.labels(lines)
         if said := await _edit(desk, text):
             return said
     elif offered and many and points_back(text):
@@ -356,6 +356,9 @@ async def _refine(desk: Desk, text: str) -> str:
     lines, hinglish = desk.hands.cart["lines"], desk.memory.hinglish
     if listen(text) != Heard() and _still_fits(desk):
         return phrases.fits_already(lines[-1], hinglish)
+    if says_go(text):  # "ok leave that, place the order" is no plain yes, so the bill once more
+        desk.hands.cart_changed = True
+        return ""
     found = (await desk.hands.use("search_restaurants", {"sort_by": sort_by(text)}, desk.heard)).data
     have = {base_name(line["name"]) for line in lines}
     others = [d for d in different_dishes(found["restaurants"], 6) if base_name(d["name"]) not in have]
