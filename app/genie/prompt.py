@@ -45,11 +45,13 @@ How to work
 3. If the user asks to see choices, call show_options instead of adding a dish.
 4. If what they want breaks their diet or allergies, or does not exist here, say so plainly and call
    show_options with the closest dishes that are fine. Do not add a different dish on your own.
-5. If they name a dish and nothing matches exactly, do not pretend a similar dish is the same thing.
+5. If they name a dish or a restaurant and nothing matches exactly, say so and call show_options with the
+   closest. Never pass a similar one off as the same.
 6. Edits use add_to_cart. "Make it two": the same dish_id, quantity 2, mode "set". Remove: quantity 0, mode "set".
    Swap: the new dish_id with replace_dish_id, from the same restaurant (use get_menu).
    "Less spicy" means a lower spice level than the dish being replaced.
-7. "For two" means quantity 2. Use only ids that tools returned.
+7. "For two" means quantity 2. In Hinglish "do" before a dish is also two: "do dosa". Amount heard: {many}.
+8. Use only ids that tools returned.
 
 How to talk
 - One or two short sentences, warm and natural. Say why the pick fits. No lists, no markdown.
@@ -91,6 +93,7 @@ def system_prompt(desk: "Desk") -> str:
         budget=f"Rs {user.default_budget}" if user.default_budget else "none",
         warning=warning,
         heard=", ".join(f"{k} {v}" for k, v in memory.heard.items() if v) or "nothing yet",
+        many=memory.many or "none",
         cart=cart or "empty",
         offered=offered or "none",
         usual=their_usual,

@@ -166,6 +166,23 @@ def split_words(text: str) -> list[str]:
     return [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words]
 
 
+# Everyday spellings that are too short, or too far off, for the closest-word check below.
+_SPELLINGS = {"idly": "idli", "wada": "vada", "panir": "paneer", "poori": "puri", "chowmein": "noodle"}
+
+
+def closest_spelling(words: Iterable[str], dishes: list[dict]) -> list[str]:
+    """'biriyani' -> 'biryani', when some dish has that word. 'pizza' is close to nothing, so it stays."""
+    known = {w for dish in dishes for w in split_words(dish["name"])}
+    found = []
+    for word in words:
+        word = word if word in known else _SPELLINGS.get(word, word)
+        close = (
+            [] if word in known or len(word) < 4 else difflib.get_close_matches(word, known, n=1, cutoff=0.83)
+        )
+        found.append(close[0] if close else word)
+    return found
+
+
 def _read_want(user: User, query, cuisine, diet, avoid_allergens, min_spice, **filters) -> Want:
     words = [w for w in split_words(query or "") if w not in FILLER]
     rule = stricter(user.diet, diet)
@@ -195,7 +212,8 @@ def _match_words(rows: list[dict], want: Want) -> tuple[list[dict], bool]:
     """
     if want.cuisine:
         rows = [r for r in rows if r["cuisine"].lower() == want.cuisine.lower()]
-    for words in (set(want.words), set(want.words) - {"veg"}):
+    corrected = set(closest_spelling(want.words, rows))
+    for words in (set(want.words), set(want.words) - {"veg"}, corrected, corrected - {"veg"}):
         if not words:
             return rows, True
         for is_match in (
@@ -206,7 +224,7 @@ def _match_words(rows: list[dict], want: Want) -> tuple[list[dict], bool]:
             if hits := [r for r in rows if is_match(r)]:
                 return hits, True
     # Nothing has every word: offer dishes that have some of them, most words first.
-    overlap = {r["dish_id"]: len(set(want.words) & set(split_words(r["name"]))) for r in rows}
+    overlap = {r["dish_id"]: len(corrected & set(split_words(r["name"]))) for r in rows}
     best = max(overlap.values(), default=0)
     return [r for r in rows if best and overlap[r["dish_id"]] == best], False
 

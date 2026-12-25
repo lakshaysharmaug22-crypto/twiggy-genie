@@ -21,6 +21,8 @@ from app.services import accounts
 @pytest.fixture(scope="session", autouse=True)
 def database():
     seed()
+    with db.tx() as connection:
+        connection.execute("delete from attempts")  # rate limits from an earlier test run
     yield
     db.close_pool()
 

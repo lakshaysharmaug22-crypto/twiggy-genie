@@ -21,7 +21,7 @@ from app.genie.words import (
     quantity,
     without_rules,
 )
-from app.services.catalog import CUISINE_WORDS, FILLER, base_name, split_words
+from app.services.catalog import CUISINE_WORDS, FILLER, base_name, closest_spelling, split_words
 
 _REMOVE = re.compile(r"\b(?:remove|delete|drop|take out|hata ?o|hata do|nikal do)\b")
 _SWAP = re.compile(
@@ -141,7 +141,7 @@ class Planner:
 
     def _line(self, text: str) -> dict | None:
         """The line a message means: the one it names, or the last one when it names no food at all."""
-        words = set(split_words(text))
+        words = set(closest_spelling(split_words(text), self.lines))
         score, line = max(
             ((len(words & set(split_words(x["name"]))), x) for x in self.lines), key=lambda s: s[0]
         )
@@ -169,7 +169,7 @@ class Planner:
         ]
         if _LESS_SPICY.search(text):
             choices = [d for d in choices if d["spice_level"] < line["spice_level"]]
-        if wanted := set(split_words(" ".join(food_words(new)))):
+        if wanted := set(closest_spelling(split_words(" ".join(food_words(new))), choices)):
             choices = [d for d in choices if wanted <= set(split_words(d["name"]))]
         if not choices:
             place = menu.data["restaurant"]["name"]

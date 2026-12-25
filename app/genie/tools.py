@@ -68,6 +68,8 @@ class Hands:
         self._stack = AsyncExitStack()
         self.calls = 0
         self.seen: dict[str, dict] = {}  # every dish a tool returned this turn, by id
+        self.only_close: set[str] = set()  # dishes and restaurants that came up without matching a search
+        self._matched: set[str] = set()  # and those that did match one
         self.cart: dict = {"lines": [], "restaurant_id": None, "total": 0}
         self.cart_changed = False
         self.before: dict = self.cart  # the cart when the turn began
@@ -141,6 +143,7 @@ class Hands:
         if "restaurant" in data and "dishes" in data:
             places = [data["restaurant"] | {"dishes": data["dishes"]}]
         for place in places:
+            self._note_match(place, data.get("exact_match"))
             for dish in place["dishes"]:
                 self.seen[dish["dish_id"]] = dish | {
                     "restaurant_id": place["restaurant_id"],
@@ -155,6 +158,17 @@ class Hands:
             if outcome.tool == "add_to_cart":
                 self.cart_changed = True
                 self.user_edit = self.user_edit or outcome.arguments["dish_id"] in self.had
+
+    def _note_match(self, place: dict, exact: bool | None) -> None:
+        """`exact` is None for a menu: its dishes are as close as the restaurant was when it was searched for."""
+        ids = {place["restaurant_id"], *(dish["dish_id"] for dish in place["dishes"])}
+        if exact is None and place["restaurant_id"] != self.cart_restaurant:
+            exact = place["restaurant_id"] not in self.only_close
+        if exact:
+            self._matched |= ids
+        elif exact is False:
+            self.only_close |= ids
+        self.only_close -= self._matched
 
     async def look_at_cart(self) -> None:
         """Start of a turn: the cart may have changed in another tab or through a group link."""

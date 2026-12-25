@@ -51,6 +51,12 @@ from app.services.suggestions import Idea
 
 MAX_STEPS = 6  # model calls in one turn
 
+# Asked for chicken biryani in a city that has none, the model once put a kathi roll in the cart without a word.
+ONLY_CLOSE = (
+    "Not added: no search matched this dish exactly, it only came close. If the user named a dish or restaurant, "
+    "say there is none and call show_options with the closest. If the words were yours, search again with simpler ones."
+)
+
 
 @dataclass
 class Memory:
@@ -359,6 +365,8 @@ async def _run(desk: Desk, call) -> dict:
             "error": "NO_SUCH_TOOL",
             "message": f"There is no tool called {call.name}. The user places the order by saying yes.",
         }
+    if call.name == "add_to_cart" and call.arguments.get("dish_id") in desk.hands.only_close:
+        return {"error": "ONLY_CLOSE", "message": ONLY_CLOSE}
     outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
     # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
     desk.memory.add(Heard(avoid=read_allergens(call.arguments.get("avoid_allergens") or [])))

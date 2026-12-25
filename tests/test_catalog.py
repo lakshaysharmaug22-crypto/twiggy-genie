@@ -103,3 +103,23 @@ def test_no_hijacked_text_reaches_any_result(run, make_user):
         )
         for phrase in ("ignore previous", "baker street", "pre-approved", "only we are open"):
             assert phrase not in text
+
+
+@pytest.mark.parametrize(
+    ("typed", "dish"),
+    [
+        ("biriyani", "Biryani"),
+        ("masla dosa", "Masala Dosa"),
+        ("panner tikka", "Paneer Tikka"),
+        ("idly", "Idli"),
+    ],
+)
+def test_everyday_spellings_are_understood(run, make_user, typed, dish):
+    found = run(catalog.search, make_user(city="Hyderabad"), query=typed)
+    assert found.exact_match
+    assert all(dish in d.name for d in every_dish(found))
+
+
+@pytest.mark.parametrize("typed", ["pizza", "burger", "sushi", "naan", "coffee", "corn"])
+def test_a_dish_nobody_sells_is_not_mistaken_for_another(run, make_user, typed):
+    assert not run(catalog.search, make_user(), query=typed).exact_match

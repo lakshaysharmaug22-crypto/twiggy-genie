@@ -15,7 +15,7 @@ from app.genie.agent import Desk, Memory, answer
 from app.genie.llm import NoModel, Step, ToolCall, Usage
 from app.genie.planner import Planner
 from app.genie.tools import Hands
-from app.services import accounts, carts, orders
+from app.services import accounts, carts, catalog, orders
 from app.services.memory import Past
 from evals.client import Twiggy
 
@@ -277,6 +277,25 @@ def test_the_model_cannot_drop_a_rule_the_user_gave(site, make_user):
     assert all(
         d["price"] <= 300 and d["veg_type"] == "veg" and "peanut" not in d["allergens"] for d in dishes
     )
+
+
+def test_a_close_dish_is_offered_and_never_slipped_into_the_cart(site, make_user, run):
+    user = make_user(city="Pune")  # Pune has no biryani at all
+    found = run(catalog.search, user, query="chicken biryani")
+    assert not found.exact_match
+    close = found.restaurants[0].dishes[0].dish_id
+    _, script, memory = turn(
+        site,
+        user,
+        "chicken biryani for two",
+        call("search_restaurants", query="chicken biryani"),
+        call("add_to_cart", dish_id=close, quantity=2),
+        call("show_options", dish_ids=[close]),
+        Step("There is no chicken biryani in Pune. Would this work?", []),
+    )
+    assert script.results[1]["error"] == "ONLY_CLOSE"
+    assert run(carts.view, user).lines == []
+    assert [dish["dish_id"] for dish in memory.offered] == [close]
 
 
 def test_a_made_up_price_or_order_never_reaches_the_user(site, make_user):
