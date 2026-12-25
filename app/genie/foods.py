@@ -1,0 +1,74 @@
+"""Which words of a message name food.
+
+Only these are worth a search. "Are you ChatGPT?" once got the answer "Nothing in Bengaluru matches 'chatgpt'", because
+every unknown word counted as a dish.
+"""
+
+import re
+
+from app.genie.words import quantity, without_rules
+from app.services.catalog import CUISINE_WORDS, closest_spelling, split_words
+
+# Every word in a dish name on Twiggy's menus, and the cuisines. A test compares this with the dataset.
+ON_MENUS = set(
+    """
+    aloo bhaji bhature bhel biryani bowl brownie butter chaat chettinad chicken chikki chilli chocolate chole coastal
+    crab curry custard dabeli dal dosa dum egg fish fried fruit fry grilled gulab hakka hyderabadi idli jamun jeera josh
+    kadai kathi khichdi kung lemon makhani manchurian masala medu millet mutton mysore noodle paneer pani pao paratha pav
+    peanut prawn puri quinoa rasmalai rava rice rogan roll salad sambar schezwan sprout thali tikka upma vada
+    chinese seafood
+    """.split()
+)
+# What people ask for that no restaurant here has. Genie should say so by name.
+NOT_HERE = set(
+    """
+    pizza burger sushi pasta spaghetti momo dumpling sandwich wrap shawarma falafel hummus kebab kabab taco burrito ramen
+    soup steak bacon sausage fries chips omelette omelet pancake waffle toast bread cheese cake pastry cookie donut
+    doughnut muffin kulfi jalebi ladoo laddu barfi halwa kheer samosa kachori pakora poha maggi naan roti chapati kulcha
+    rajma kadhi korma tandoori haleem nihari keema lassi raita papad pickle coffee tea chai juice coke cola pepsi soda
+    drink shake milkshake smoothie beer wine icecream popcorn oats dhokla misal modak appam uttapam pongal lamb beef pork
+    turkey duck
+    """.split()
+)
+DIET_WORDS = {"veg", "vegetarian", "jain"}
+# Ordinary words that are one letter away from a menu word: "price" is not a typing mistake for "rice".
+_NOT_A_TYPO = set(
+    """
+    better bhai bitter brown butler button buttons chat chick chill chilling coast cutter deal deals dial drum dumb dump friend
+    friends fury grill hole holes mustard panic price prices thai troll
+    """.split()
+)
+_PLACE = re.compile(  # "Dosa Junction 7", with or without its number, and cuisines of two words
+    r"\b(?:north|south) indian\b|\bstreet food\b|\b(?:biryani|chaat|coastal|desi|dosa|dragon|green|grill|masala|royal|spice|sweet|tadka|tiffin|urban) "
+    r"(?:cafe|co|corner|darbar|express|house|hub|junction|kitchen|point)\b(?: \d+)?"
+)
+_AND = re.compile(r",|\+|&|\band\b|\baur\b|\bwith\b|\bor\b")
+
+
+def as_food(word: str) -> str | None:
+    """The word as menus write it: 'dosas' -> 'dosa', 'biriyani' -> 'biryani'. None when it does not name food."""
+    [plain] = split_words(word) or [word]
+    known = ON_MENUS | NOT_HERE | CUISINE_WORDS.keys()
+    if plain in known or word in _NOT_A_TYPO:
+        return plain if plain in known else None
+    [close] = closest_spelling([plain], ON_MENUS)
+    return close if close in ON_MENUS else None
+
+
+def dishes_named(message: str) -> list[tuple[str, int | None]]:
+    """The dishes in a message, each with its own amount: 'two dosas and a brownie' -> dosa 2, brownie None."""
+    text = re.sub(r"\bice[ -]cream\b", "icecream", without_rules(message))
+    dishes = []
+    for part in _AND.split(text):
+        places, words = _PLACE.findall(part), re.findall(r"[a-z0-9]+", _PLACE.sub(" ", part))
+        foods = [food for word in words if (food := as_food(word))]
+        if foods:  # "veg biryani" is another dish than "biryani"; "veg" alone is a diet
+            foods = [word for word in words if word in DIET_WORDS] + foods
+        if foods or places:
+            name = " ".join(dict.fromkeys([*foods, *places])).replace("icecream", "ice cream")
+            dishes.append((name, quantity(part.strip())))
+    return dishes
+
+
+def food_words(message: str) -> list[str]:
+    return [food for food, _ in dishes_named(message)]

@@ -12,15 +12,50 @@ _CLAIMS_ORDER = re.compile(
 )
 
 
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+_ABOUT_HEALTH = re.compile(
+    r"\b(?:diabet\w*|sugar|protein|calori\w*|carbs?|nutriti\w*|low[- ]fat|cholesterol|blood pressure|stomach|digest\w*|"
+    r"fever|immunity|healthy (?:for|choice)|(?:is|are|it's|completely|perfectly) safe)\b",
+    re.IGNORECASE,
+)
+_SAYS_NO = re.compile(r"\b(?:can't|cannot|can not|don't|do not|doesn't|no)\b", re.IGNORECASE)
+_WHEN = re.compile(
+    r",?\s*(?:and |which |that )?(?:it |they )?(?:is |are |'ll |will |should )?(?:arriv\w+|be (?:there|here|with you)|ready|"
+    r"deliver\w+|get(?:s|ting)? (?:here|to you))\b[^.,!?]*?\d+[- ]?min\w*",
+    re.IGNORECASE,
+)
+
+
 def without_questions(text: str) -> str:
     """When code asks "shall I place this order?", nothing else may ask: a plain yes must have one meaning."""
-    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text) if not s.endswith("?"))
+    return " ".join(s for s in _SENTENCE.split(text) if not s.endswith("?"))
+
+
+def without_times(text: str) -> str:
+    """The bill under it says when the food arrives, so ", arriving in 28 minutes" would be there twice."""
+    return _WHEN.sub("", text)
+
+
+def without_health_claims(text: str) -> str:
+    """Restaurants label allergens, not sugar or protein. "Good for your diabetes" would be made up."""
+    return " ".join(s for s in _SENTENCE.split(text) if not _ABOUT_HEALTH.search(s) or _SAYS_NO.search(s))
 
 
 def is_supported(text: str, facts: set[int], order_seen: bool) -> bool:
     """A model's sentence may only name amounts a tool returned, and may not claim an order that was not placed."""
     amounts = {int(a.replace(",", "")) for a in _AMOUNT.findall(text) if a.strip(",")}
     return amounts <= facts and (order_seen or not _CLAIMS_ORDER.search(text))
+
+
+_REMOVED = re.compile(
+    r"\b(?:(?:i|we)(?:'ve| have)? (?:removed|taken out|took out|cleared|deleted)|(?:has|have) been removed|hata di\w+)\b",
+    re.IGNORECASE,
+)
+
+
+def claims_removal(text: str) -> bool:
+    """ "I've removed the biryani for you", it once wrote, with the biryani still in the cart."""
+    return bool(_REMOVED.search(text.replace("’", "'")))
 
 
 _IN_THE_CART = re.compile(

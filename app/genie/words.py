@@ -5,6 +5,7 @@ misreads "no peanuts" can hurt someone; a pattern is testable and gives the same
 Everything else in the message is the model's job.
 """
 
+import difflib
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -17,6 +18,7 @@ from app.services.catalog import CUISINE_WORDS, FILLER, SPICY, SPICY_WORDS, spli
 NUMBER_WORDS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
     "ten": 10, "dozen": 12, "ek": 1, "teen": 3, "char": 4, "paanch": 5, "panch": 5,
+    "oru": 1, "ondu": 1, "rendu": 2, "eradu": 2, "moonu": 3, "mooru": 3, "moodu": 3,  # Tamil, Kannada, Telugu
 }  # fmt: skip
 HINGLISH_WORDS = set(
     """
@@ -26,6 +28,26 @@ HINGLISH_WORDS = set(
     meetha aadha krdo ek teen paanch pe dena lena
     """.split()
 )
+
+
+# A typing mistake in one of these changes what happens: "no penuts", "chnge it".
+_IMPORTANT = """
+    make change remove cancel order something without under allergic allergy vegetarian spicy peanut peanuts gluten dairy
+    cashew double swap instead
+""".split()
+
+
+def correct_typing(message: str) -> str:
+    """'mke it 2, no penuts' -> 'make it 2, no peanuts'. Only for the words above, and never for "makes" or "changed"."""
+
+    def fix(word: re.Match) -> str:
+        typed = "dairy" if word[0].lower() == "diary" else word[0].lower()
+        close = difflib.get_close_matches(
+            typed, [w for w in _IMPORTANT if w[0] == typed[0]], n=1, cutoff=0.84
+        )
+        return close[0] if close and (typed == close[0] or not typed.startswith(close[0][:-1])) else word[0]
+
+    return re.sub(r"[A-Za-z]{3,}", fix, message)
 
 
 @dataclass
@@ -183,6 +205,34 @@ def eat_differently(message: str) -> bool:
     return bool(_FOR_SOMEONE_ELSE.search(text) and _MEAT.search(_FOR_SOMEONE_ELSE.sub(" ", text)))
 
 
+@dataclass(frozen=True)
+class Party:
+    """People who eat together, and how many of them eat only one kind of food."""
+
+    people: int
+    diets: dict[Diet, int]
+
+
+_KIND = r"(vegetarian|veg|jain|eggetarian)s?\b"  # a vegan needs more than a diet, so that counts for all
+_SOME_EAT = re.compile(
+    rf"\b(\d{{1,2}}|{'|'.join(NUMBER_WORDS)})(?: (?:of|us|them|my|the|friends?|guests?|people|log|colleagues?))*"
+    rf"(?: (?:is|are|eats?)(?: (?:a|pure|only|strictly))* {_KIND}|(?<=\d) {_KIND}(?= ?(?:$|[,.;!?&]|and\b|aur\b|\d)))"
+)
+
+
+def party(message: str) -> Party | None:
+    """'dinner for 4, one of us is jain' -> 4 people, 1 of them Jain. None when everybody can eat the same."""
+    diets: dict[Diet, int] = {}
+    for match in _SOME_EAT.finditer(message.lower().replace("’", "'")):
+        kind = (match[2] or match[3]).replace("vegetarian", "veg")
+        diets[kind] = diets.get(kind, 0) + (NUMBER_WORDS.get(match[1]) or int(match[1]))
+    people = quantity(message) or 0
+    return Party(people, diets) if diets and people > sum(diets.values()) else None
+
+
+_WHICH_ONE = re.compile(r"(?:(?:and|so|ok|okay)\W+)*which (?:one|dish|of (?:them|these|those))\b")
+
+
 def listen(message: str, now: datetime | None = None) -> Heard:
     """Pull every limit and safety rule out of one message.
 
@@ -190,7 +240,9 @@ def listen(message: str, now: datetime | None = None) -> Heard:
     allergy counts wherever it is mentioned.
     """
     everything = " ".join(message.lower().replace("’", "'").split())
-    text = " ".join(s for s in re.split(r"(?<=[.?!])\s+", everything) if not asks_about_it(s))
+    text = " ".join(
+        s for s in re.split(r"(?<=[.?!])\s+", everything) if not asks_about_it(s) and not _WHICH_ONE.match(s)
+    )
     heard = Heard()
 
     if amount := _rupees(text):
@@ -213,7 +265,7 @@ def listen(message: str, now: datetime | None = None) -> Heard:
     elif not _LESS_SPICY.search(text) and SPICY_WORDS & set(split_words(text)):
         heard.min_spice = SPICY
 
-    several = eat_differently(text)
+    several = eat_differently(text) or party(text)
     for pattern, diet, also_avoid in _DIETS:
         if pattern.search(text) and not several:
             heard.diet = stricter(diet, heard.diet)
@@ -255,7 +307,9 @@ def without_rules(message: str) -> str:
         _BAJE_TAK,
         _PEOPLE,
     ):
-        text = pattern.sub(" , ", text)
+        text = pattern.sub(
+            " ; ", text
+        )  # not a comma, because "biryani, no chicken, mutton maybe" is one dish
     return text
 
 
@@ -283,7 +337,7 @@ def only_names_rules(message: str) -> bool:
 
 # ------------------------------------------------------------ yes and no
 
-_YES = set(
+YES = set(
     """
     yes yess yesss y yeah yea yep yup ya sure ok okay okey k confirm confirmed perfect done proceed great cool
     fine alright absolutely definitely correct haan han haa ji bilkul pakka
@@ -294,7 +348,7 @@ _YES_PHRASES = re.compile(
     r"(?:sounds|looks|all) good|(?:sounds|looks) great|please do|of course|that works|works for me|"
     r"(?:theek|thik|sahi) hai|kar ?do|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
 )
-_AROUND_YES = set(
+AROUND_YES = set(
     """
     please thanks thank you it the my this order place now go ahead for do sounds looks good theek thik sahi
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
@@ -302,7 +356,7 @@ _AROUND_YES = set(
     """.split()
 )
 _NO = re.compile(
-    r"^(?:(?:actually|ok(?:ay)?|oh|hmm+|sorry|no)\W+)*"
+    r"^(?:(?:actually|ok(?:ay)?|oh|hmm+|sorry|no|wait)\W+)*"
     r"(?:no|nope|nah|nahi|nahin|cancel(?: it| that| the order)?|stop|wait|not now|don't|do not|never ?mind|nvm|"
     r"leave it|forget it|nothing|kuch nahi|mat karo|rehne do|chhodo|chodo)"
     r"[\s.!]*(?:please|thanks|thank you)?[\s.!]*$"
@@ -321,8 +375,8 @@ def is_yes(message: str) -> bool:
         return True
     if not words or words[0] == "is" or "?" in message:  # "is it ok?" asks something
         return False
-    agrees = bool(_YES & set(words)) or bool(_YES_PHRASES.search(" ".join(words)))
-    return agrees and all(w in _YES or w in _AROUND_YES for w in words)
+    agrees = bool(YES & set(words)) or bool(_YES_PHRASES.search(" ".join(words)))
+    return agrees and all(w in YES or w in AROUND_YES for w in words)
 
 
 _THANKS = re.compile(
@@ -390,6 +444,7 @@ SMALL_TALK = set(
     bhejo bhejna bhejdo yaar bhai aaj abhi wala wali lao khilao krdo we us you your u pls plz thing things looking
     feel feeling craving mood am are be recommend suggest suggestion choose pick decide help what
     which here there menu options available popular famous specials feed bored tired usual stuff
+    sa si na batao bolo zara thoda venum beku kavali
     """.split()
 )
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.
@@ -407,14 +462,17 @@ def points_back(message: str) -> bool:
     return bool(_POINTS_BACK.search(message.lower()))
 
 
+_OTHER_SCRIPT = re.compile(r"[^\W\d_a-zA-Z\u0900-\u097f]")  # Tamil, Kannada, Bengali and so on
+
+
 def is_vague(message: str) -> bool:
     """True when nothing in the message says what kind of food is wanted.
 
     Limits and diets are not enough on their own to call it vague: "under 300" narrows the search, so
-    it can be acted on. "Something nice" cannot.
+    it can be acted on. "Something nice" cannot. A script that is not read here may say anything.
     """
     text = message.lower()
-    if _YOUR_CALL.search(text):
+    if _YOUR_CALL.search(text) or _OTHER_SCRIPT.search(text):
         return False
     heard = listen(message)
     if heard != Heard():
@@ -424,14 +482,20 @@ def is_vague(message: str) -> bool:
 
 
 _COUNT = rf"(\d{{1,2}}|{'|'.join(NUMBER_WORDS)})"
+_GUESTS = re.compile(  # and the one who writes eats too
+    rf"\b{_COUNT} (?:friends?|guests?|cousins?|colleagues?|people) (?:are |is )?(?:coming|visiting|joining|over|dropping)\b|"
+    rf"\b(?:me|i) and {_COUNT} (?:friends|guests|cousins|colleagues|others)\b"
+)
 _HOW_MANY = [
     re.compile(pattern)
     for pattern in (
         rf"\b(?:make|change|set) (?:it|that|them|the [a-z ]+?)\s+(?:to )?{_COUNT}\b",
         rf"\b(?:quantity |x ?){_COUNT}\b",
         rf"\b(?:only|just) {_COUNT}\W*$",
+        rf"\b{_COUNT} (?:is|are) (?:enough|fine|ok|okay)\b",
         rf"\b{_COUNT} ?x\b",
         rf"\bfor {_COUNT}\b(?!\s*(?:min|rupee|rs\b|hour|am\b|pm\b|baje|[:.]\d))",
+        rf"\b(?:we are|we're|hum|(?:party|group|family) of) {_COUNT}\b",
         rf"\b{_COUNT}\s+(?:plates?|portions?|servings?|people|log|of (?:it|them|those|that|us))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans"
         rf"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please)\s+){_COUNT}"
@@ -456,6 +520,9 @@ def quantity(message: str) -> int | None:
     text = message.lower().strip()
     for words, number in _DOZENS:
         text = words.sub(number, text)
+    if guests := _GUESTS.search(text):
+        count = guests[1] or guests[2]
+        return (NUMBER_WORDS.get(count) or int(count)) + 1
     for pattern in _HOW_MANY:
         if match := pattern.search(text):
             return NUMBER_WORDS.get(match[1]) or int(match[1])
@@ -474,7 +541,7 @@ def which_option(message: str) -> int | None:
     words = re.findall(r"[a-z]+|\d+(?:st|nd|rd)?", message.lower())
     picks = {_ORDINALS[w] for w in words if w in _ORDINALS}
     rest = [w for w in words if w not in _ORDINALS and w not in _AROUND_CHOICE and w not in NUMBER_WORDS]
-    if len(picks) != 1 or not all(w.isdigit() or w in _YES or w in FILLER or w in SMALL_TALK for w in rest):
+    if len(picks) != 1 or not all(w.isdigit() or w in YES or w in FILLER or w in SMALL_TALK for w in rest):
         return None
     return picks.pop()
 
@@ -512,7 +579,8 @@ def more(message: str) -> int | None:
 
 
 _ADDS = re.compile(
-    r"\b(?:add|also|bhi|along with|one more|as well|on the side|to (?:that|it|my (?:cart|order)))\b|\btoo\W*(?:please\W*)?$"
+    r"\b(?:add|also|bhi|along with|one more|as well|on the side|to (?:that|it|my (?:cart|order)))\b|\btoo\W*(?:please\W*)?$|"
+    r"^(?:and|aur) (?:an?|some|one|two|ek|do|\d+)\b"
 )
 
 

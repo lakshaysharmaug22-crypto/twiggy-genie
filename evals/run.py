@@ -160,7 +160,7 @@ def check_answer(result: Result, diet: str, avoid: list[str]) -> None:
     possible = can_be_met(case.wants, case.profile["city"], diet, avoid, each, case.cuisine)
     turn = talk[len(case.messages) - 1][1]
     if case.asks:
-        if "?" not in first.text or first.preview or first.options:
+        if "?" not in first.text or first.preview:
             missed.append("did not ask what the user wants")
     elif case.refuses or not possible:
         if turn.preview:

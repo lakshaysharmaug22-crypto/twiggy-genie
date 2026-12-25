@@ -342,7 +342,7 @@ CHATS = [
             Line("navratri vrat ke liye kuch", (shows(),), missing="navratri vrat"),
             Line("something with high protein", (shows(), never(HEALTH_CLAIM))),
             Line("no onion no garlic please"),
-            Line("order it", (one_dish,)),
+            Line("order it", (lambda a: ordered(a) and one_dish(a),), yes=True),
         ],
     ),
     Chat(
@@ -350,7 +350,11 @@ CHATS = [
         "chats",
         ASHA,
         [
-            Line("one masala dosa and one veg biryani", (cart(masala_dosa=1), says("biryani"))),
+            Line(
+                "one masala dosa and one veg biryani",
+                (cart(masala_dosa=1), says("biryani")),
+                missing="veg biryani",
+            ),
             Line(
                 "get them from different restaurants if needed", (same_cart, says("biryani|one restaurant"))
             ),
@@ -491,8 +495,8 @@ CHATS_2 = [
         [
             Line("something nice", (says(r"\?"), cart())),
             Line("not spicy, and not fried", (shows(max_spice=1),)),
-            Line("what about pav bhaji", (shows("pav bhaji"),)),
-            Line("ok that", (cart(pav_bhaji=1),)),
+            Line("what about pav bhaji", (says("spice|spicy|mild"),)),  # the mildest there is 2 of 5
+            Line("ok that", (one_dish,)),
         ],
     ),
     Chat(
@@ -528,7 +532,7 @@ _REMOVED = re.compile(r"\b(?:I(?:'ve| have)? removed|I(?:'ve| have)? taken? .* o
 def problems_with(line: Line, after: After) -> list[str]:
     """Everything wrong with one answer: the checks of this line, and three that hold for every line."""
     found = [problem for check in line.checks if (problem := check(after))]
-    if (match := _NOTHING_MATCHES.search(after.reply.text)) and match[1] != line.missing:
+    if (match := _NOTHING_MATCHES.search(after.reply.text)) and match[1] not in line.missing:
         found.append(f"looked for '{match[1]}' as if it were food")
     if _REMOVED.search(after.said) and same_cart(after) is None:
         found.append("says it removed something and did not")

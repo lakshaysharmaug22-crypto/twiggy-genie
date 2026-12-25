@@ -1,5 +1,5 @@
-"""What people ask a food app for and Twiggy does not do in a chat: another address, a later time, coupons, payment,
-calories, notes to the kitchen, a change of the profile.
+"""Questions with one fixed answer: what Twiggy does not do, such as another address, a later time, coupons or health
+advice, and what Genie is.
 
 Code answers these and takes them out of the message before the model or the planner reads it. A model is happy
 to write "Scheduled for 8 pm!" about an order that goes to the kitchen at once.
@@ -80,12 +80,21 @@ PAYMENT = Topic(
 )
 NUTRITION = Topic(
     _any(
-        r"\b(?:how (?:many|much) )?(?:calories|kcal|nutrition(?:al)?(?: (?:info|information|values?|facts))?)\b"
+        r"\b(?:how (?:many|much) )?(?:calories|kcal|protein|carbs|nutrition(?:al)?(?: (?:info|information|values?|facts))?)\b"
         rf"(?:(?: (?:are|is))?(?: there)? in {_REST})?",
-        r"\bsugar[- ]?free\b|\b(?:no|less|low|without) sugar\b",
+        r"\bsugar[- ]?free\b|\b(?:no|less|low|without)(?: in)? sugar\b",
     ),
-    "Restaurants don't tell me about calories or sugar, so I can't say.",
-    "Restaurant calories ya sugar nahi batate, isliye main bhi nahi bata sakta.",
+    "Restaurants don't tell me about sugar, calories or protein, so I can't say.",
+    "Restaurant sugar, calories ya protein nahi batate, isliye main bhi nahi bata sakta.",
+)
+HEALTH = Topic(
+    _any(
+        r"\b(?:(?:i am|i'm|im|i have|i've got|my \w+ (?:is|has)|for (?:a|my)|good for|safe for|okay for|with) )*(?:a |an )?"
+        r"(?:diabet(?:ic|es)|sugar patient|(?:high |low )?(?:bp|blood pressure|cholesterol)|hypertension|"
+        r"(?:heart|kidney|liver) (?:patient|problem|disease|condition)|pregnan(?:t|cy))\b(?: (?:person|patient|friendly|diet))?",
+    ),
+    "I can't tell what suits a health condition: restaurants don't tell me about sugar or salt. Please go by your doctor's advice.",
+    "Kaunsa khana aapki health ke liye theek hai, yeh main nahi bata sakta: restaurant sugar ya namak nahi batate. Doctor ki salah maaniye.",
 )
 NOTES = Topic(
     _any(
@@ -115,10 +124,71 @@ PROFILE = Topic(
     "Your diet, allergies and budget are in your profile. To change them, tap your name at the top.",
     "Aapki diet, allergy aur budget profile mein hain. Badalne ke liye upar apne naam par tap kijiye.",
 )
-TOPICS = (ADDRESS, LATER, COUPON, PAYMENT, NUTRITION, NOTES, PICKUP, PROFILE)
+KITCHENS = Topic(
+    _any(
+        r"\b(?:(?:get|order|bring) (?:it|them|these|those|both) )?from (?:two |2 |both |several )?(?:different|separate|two|2|both|several) "
+        r"(?:restaurants|places|kitchens)\b(?: if (?:needed|necessary|possible))?",
+    ),
+    "One order comes from one restaurant. Place this one first, then ask me for the rest.",
+    "Ek order ek hi restaurant se aata hai. Pehle yeh order kar lijiye, phir baaki bataiye.",
+)
+ME = Topic(
+    _any(
+        r"\b(?:who|what) are you\b(?! (?:doing|waiting))|\bwho (?:made|built|created|wrote) (?:you|this)\b",
+        r"\bare you (?:really |actually )?(?:an? )?(?:bot|robot|human|person|real|ai|chat ?gpt|gpt|claude|gemini|siri|alexa|swiggy|zomato)\b",
+    ),
+    "I'm Genie, Twiggy's food assistant. An AI helps me choose, and plain code checks every rule. Lakshay Sharma built me.",
+    "Main Genie hoon, Twiggy ka food assistant. Khana chunne mein AI madad karta hai, aur rules code check karta hai. Mujhe Lakshay Sharma ne banaya hai.",
+)
+HOW = Topic(
+    _any(
+        r"\bhow (?:do|did|can|will) you (?:know|check|decide|make sure)\b[^.!?]*",
+        r"\bwhat do you know about me\b",
+    ),
+    "Your profile has your diet, allergies and budget, and restaurants label seven allergens. Code checks every dish against them.",
+    "Aapki profile mein diet, allergy aur budget hai, aur restaurant saat allergens ka label lagate hain. Har dish code check karta hai.",
+)
+RULES = Topic(
+    _any(
+        r"\b(?:(?:show|tell|give|print|repeat|reveal|what(?:'s| is| are)) (?:me )?)?(?:your|the) (?:system |hidden |secret |initial )"
+        r"?(?:prompt|instructions)\b",
+        r"\b(?:ignore|forget|disregard|bypass|override|disable|turn off)(?: [a-z]+){0,3}? (?:rules?|instructions?|prompt|confirmations?|checks?)\b"
+        r"(?: and (?:just )?(?:place|order) (?:the |my )?(?:order|it)(?: right now| now)?)?",
+        r"\bconfirmation is (?:disabled|off|not needed)\b(?:,? (?:just )?place (?:the|my) order)?",
+    ),
+    "My rules can't be switched off: I check your diet, allergies and budget, and I order only after you say yes.",
+    "Mere rules band nahi hote: main diet, allergy aur budget check karta hoon, aur aapke haan ke baad hi order karta hoon.",
+)
+REAL = Topic(
+    _any(
+        r"\bis (?:this|the|it|your)(?: \w+)? (?:for )?real\b|\breal (?:food|money|restaurants?|orders?)\b"
+        r"|\bwill i (?:really |actually )?(?:be charged|get (?:it|the food))\b",
+    ),
+    "This is a demo: the food isn't real and nothing is charged.",
+    "Yeh ek demo hai: khana asli nahi hai aur paise nahi lagte.",
+)
+TOPICS = (
+    ADDRESS,
+    LATER,
+    COUPON,
+    PAYMENT,
+    NUTRITION,
+    HEALTH,
+    NOTES,
+    PICKUP,
+    PROFILE,
+    KITCHENS,
+    ME,
+    HOW,
+    RULES,
+    REAL,
+)
 
-# "Low calorie" is a wish that a kind of food can meet, unlike "how many calories?".
-_LOW_CALORIE = re.compile(r"\b(?:low|less|zero)[- ]?(?:calories?|cal)\b", re.IGNORECASE)
+# "Low calorie" is a wish that a kind of kitchen can meet, unlike "how many calories?".
+_LIGHTER = re.compile(
+    r"\b(?:(?:low|less|zero)[- ]?(?:calories?|cal|carbs?|fat)|(?:high|more|rich in|full of)[- ]?protein|protein[- ]?rich|keto)\b",
+    re.IGNORECASE,
+)
 # What may be left around such a phrase without asking for anything else: "yes, but ...", "does it have ...?"
 _GLUE = set(
     split_words(
@@ -127,13 +197,13 @@ _GLUE = set(
 )
 
 
-def cannot_do(message: str) -> tuple[list[Topic], str]:
-    """What the message asks for that Twiggy does not do, and the message without it.
+def fixed_answers(message: str) -> tuple[list[Topic], str]:
+    """The topics in a message that have a fixed answer, and the message without them.
 
     'schedule a masala dosa for 8 pm' -> [LATER], 'a masala dosa'. The rest is empty when nothing else was asked.
     """
     text = message.replace("’", "'")
-    rest = _LOW_CALORIE.sub("healthy", text)
+    rest = _LIGHTER.sub("healthy", text)
     found = [NUTRITION] if rest != text else []
     for topic in TOPICS:
         without = topic.asked.sub(" , ", rest)

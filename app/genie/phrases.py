@@ -3,6 +3,8 @@
 import re
 from collections.abc import Sequence
 
+from app.genie.words import Heard
+from app.rules.food import label, stricter
 from app.rules.limits import SECOND_YES_ABOVE
 from app.services.accounts import User
 from app.services.catalog import base_name
@@ -212,16 +214,127 @@ def cart_now(cart: dict, hinglish: bool) -> str:
 
 
 def about_cart(cart: dict, hinglish: bool) -> str:
-    """The facts of what is in the cart, for a question that no model is there to answer."""
+    """The facts about what is in the cart: "is it spicy?", "what's in it?"."""
     dishes = []
     for line in cart["lines"]:
-        contains = ", ".join(a.replace("_", " ") for a in line["allergens"])
+        contains = ", ".join(label(a) for a in line["allergens"])
         kind = {"veg": "vegetarian", "egg": "with egg", "nonveg": "non-veg"}[line["veg_type"]]
         labels = f"contains {contains}" if contains else "no labelled allergens"
-        dishes.append(
-            f"{line['quantity']} x {line['name']}: {kind}, spice {line['spice_level']} of 5, {labels}"
+        dishes.append(f"{line['name']}: {kind}, spice {line['spice_level']} of 5, {labels}.")
+    return " ".join(dishes)
+
+
+def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str:
+    """Never "it is safe": Twiggy only knows what the restaurant has put on the label."""
+    said = []
+    for allergen in allergens:
+        having = " and ".join(line["name"] for line in lines if allergen in line["allergens"])
+        if hinglish:
+            said.append(
+                f"{having} mein {label(allergen)} hai."
+                if having
+                else f"Label par {label(allergen)} nahi hai."
+            )
+        else:
+            said.append(
+                f"{having} contains {label(allergen)}."
+                if having
+                else f"The restaurant lists no {label(allergen)} in it."
+            )
+    care = (
+        "Zyada allergy ho toh restaurant se bhi pooch lijiye."
+        if hinglish
+        else "If the allergy is serious, please ask the restaurant too."
+    )
+    return f"{' '.join(said)} {care}"
+
+
+def why(dish: dict, user: User, heard: Heard, hinglish: bool) -> str:
+    """Why this dish: its rating, and which of the user's own rules it meets. The bill has the price and the time."""
+    kinds = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "no meat"}
+    allergens = dict.fromkeys([*user.allergens, *heard.avoid])
+    rules = ", ".join(
+        filter(None, [kinds.get(stricter(user.diet, heard.diet)), *(f"no {label(a)}" for a in allergens)])
+    )
+    if hinglish:
+        return f"{dish['name']} ki rating {dish['rating']} hai" + (
+            f", aur aapke liye theek hai: {rules}." if rules else "."
         )
-    return ("Cart mein: " if hinglish else "In your cart: ") + "; ".join(dishes) + "."
+    return f"{dish['name']} is rated {dish['rating']} of 5" + (
+        f" and fits your rules: {rules}." if rules else "."
+    )
+
+
+def whose(dishes: list[dict], kind: str, hinglish: bool) -> str:
+    """ "Which one is the Jain one?" """
+    fits = {
+        "jain": lambda d: d["jain_friendly"],
+        "veg": lambda d: d["veg_type"] == "veg",
+        "vegetarian": lambda d: d["veg_type"] == "veg",
+    }.get(kind, lambda d: d["veg_type"] == "nonveg")
+    names = " and ".join(dish["name"] for dish in dishes if fits(dish))
+    kind = "Jain" if kind == "jain" else kind
+    if hinglish:
+        return f"{names} {kind} hai." if names else f"Cart mein {kind} kuch nahi hai."
+    return (
+        f"{names} {'are' if ' and ' in names else 'is'} {kind}."
+        if names
+        else f"Nothing in your cart is {kind}."
+    )
+
+
+def the_best(dish: dict, field: str, highest: bool, hinglish: bool) -> str:
+    """ "Which of these has the best rating?" """
+    best = {
+        "rating": ("has the best rating", "ki rating sabse achhi hai", f"{dish['rating']} of 5"),
+        "price": ("is the cheapest", "sabse sasta hai", rupees(dish["price"])),
+        "eta_minutes": ("arrives first", "sabse jaldi aayega", f"about {dish['eta_minutes']} minutes"),
+        "spice_level": (
+            f"is the {'spiciest' if highest else 'mildest'}",
+            f"sabse {'zyada' if highest else 'kam'} teekha hai",
+            f"{dish['spice_level']} of 5",
+        ),
+    }
+    english, hindi, value = best[field]
+    if hinglish:
+        return f"{dish['name']} ({dish['restaurant_name']}) {hindi}: {value}. Yeh chalega?"
+    return f"{dish['name']} from {dish['restaurant_name']} {english}: {value}. Would you like it?"
+
+
+def only_here(dish: str, place: str, hinglish: bool) -> str:
+    if hinglish:
+        return f"Abhi {dish} sirf {place} par hai. Cart waisa hi hai."
+    return f"Right now only {place} has {dish} for you. Your cart is unchanged."
+
+
+def lost(hinglish: bool) -> str:
+    """No model answers and the patterns found nothing to act on. Better to say so than to guess."""
+    if hinglish:
+        return (
+            "Yeh main samajh nahi paaya. Mera AI abhi break par hai, isliye simple order hi samajhta hoon, "
+            "jaise 'masala dosa' ya '300 ke andar kuch teekha'."
+        )
+    return (
+        "I didn't get that. My AI is taking a break, so right now I only follow simple orders, "
+        "like 'masala dosa' or 'something spicy under 300'."
+    )
+
+
+def nowhere_for_all(hinglish: bool) -> str:
+    if hinglish:
+        return "Ek restaurant nahi mila jahan sabke liye kuch ho. Kisi ek ke liye bataiye, phir doosra order karenge."
+    return "I found no single restaurant with something for everybody. Tell me one dish, and we can order the rest after it."
+
+
+def for_everybody(dishes: list[tuple[dict, int, str | None]], people: int, place: str, hinglish: bool) -> str:
+    """ "Dinner for six, two of us are vegetarian": who gets what."""
+    kinds = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "no meat"}
+    names = " and ".join(
+        f"{many} x {d['name']}{f' ({kinds[diet]})' if diet else ''}" for d, many, diet in dishes
+    )
+    if hinglish:
+        return f"{people} logon ke liye: {names}, {place} se."
+    return f"For {people} people I picked {names} from {place}."
 
 
 def welcome(hinglish: bool) -> str:

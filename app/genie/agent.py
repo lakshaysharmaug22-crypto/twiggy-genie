@@ -1,19 +1,22 @@
 """Genie: one user message in, a stream of events out.
 
     hear ─► place      the user said yes to the preview on screen
-         ├► again      a yes with nothing to confirm: preview the cart that is there
-         ├► drop       the user said no to it
-         ├► accept     the user said yes to a dish Genie offered
-         ├► repeat     "my usual", or the last order: put it in the cart, then `work` on the rest, if any
-         ├► welcome    thanks, after an order
-         ├► clarify    nothing to act on: ask one question
-         └► work ◄──┐  the model (or the planner) picks tools
-              ▼     │
-            check ──┘  preview the cart; if a rule stops it, go back with the reason. The model gets
-                       one more try, then plain rules choose
+     │   ├► again      a yes with nothing to confirm, or only "make it two": preview the cart that is there
+     │   ├► drop       the user said no to it
+     │   ├► accept     the user said yes to a dish Genie offered
+     │   ├► tell       a question that code can answer: the total, why this dish, where the order is
+     │   ├► repeat     "my usual", or the last order: put it in the cart, then `work` on the rest, if any
+     │   ├► welcome    thanks, after an order
+     │   ├► clarify    nothing to act on: ask one question
+     │   └► work ◄──┐  the model (or the planner) picks tools
+     │        ▼     │
+     │      check ──┘  preview the cart; if a rule stops it, go back with the reason. The model gets
+     │                 one more try, then plain rules choose
+     └─ changes of an amount ("make it two", "remove it") are done in `hear` already
 
 Who decides what:
 - code decides whether to ask, act, or place, and it reads limits, allergies and "yes";
+- code does what leaves nothing to choose, at once and without a model;
 - the model decides which dish fits, and how to say it;
 - the tools decide what is allowed.
 """
@@ -24,18 +27,27 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
-from app.genie import phrases
-from app.genie.cannot import cannot_do
-from app.genie.claims import amounts_in, dishes_claimed, is_supported, names_a_dish, without_questions
+from app.genie import phrases, quick
+from app.genie.claims import (
+    amounts_in,
+    claims_removal,
+    dishes_claimed,
+    is_supported,
+    names_a_dish,
+    without_health_claims,
+    without_questions,
+    without_times,
+)
 from app.genie.desk import Desk, Memory
+from app.genie.faq import fixed_answers
+from app.genie.foods import dishes_named
 from app.genie.hindi import to_latin
 from app.genie.loop import ask_model
-from app.genie.planner import Planner, dishes_named
+from app.genie.planner import Planner
 from app.genie.tools import KEPT_FROM_MODEL
 from app.genie.words import (
-    asks_for_help,
+    correct_typing,
     in_hinglish,
-    is_cancel,
     is_greeting,
     is_no,
     is_thanks,
@@ -45,10 +57,10 @@ from app.genie.words import (
     listen,
     more,
     only_names_rules,
+    party,
     past_order,
     points_back,
     quantity,
-    which_option,
 )
 from app.rules.food import problems, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
@@ -85,16 +97,14 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
             return "place"
         if is_no(message):
             return "drop"
-    if memory.waiting_for == "choice" and memory.offered:
-        option = which_option(message)
-        if is_yes(message) or (option is not None and option < len(memory.offered)):
-            return "accept"
+    if memory.on_screen and (is_yes(message) or quick.choice(message, memory.on_screen) is not None):
+        return "accept"
     if is_yes(message) and cart_lines:  # a yes with no preview waiting, so show one
         return "again"
     if is_thanks(message):  # with a bill still open, "enjoy your meal" would sound like it was ordered
         return "again" if cart_lines else "welcome"
-    if is_cancel(message):  # no bill is waiting, so it is about an order
-        return "work"
+    if quick.question(message, cart_lines, memory.on_screen):
+        return "tell"
     if asked_for := past_order(message):
         if past.dishes(asked_for[0]):
             return "repeat"
@@ -104,8 +114,6 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
     nothing_to_point_at = not cart_lines and not memory.offered
     if points_back(message) and nothing_to_point_at:
         return "clarify"
-    if asks_for_help(message):
-        return "work"
     if is_vague(message) or is_yes(message) or is_no(message):
         return "clarify"
     return "work"
@@ -113,26 +121,45 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
 
 async def hear(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
-    topics, message = cannot_do(state["message"])
+    topics, message = fixed_answers(state["message"])
     desk.bill_was_waiting = memory.waiting_for in ("yes", "second_yes")
     if lifts_diet(message):
         memory.heard["diet"] = None
     new = listen(message)
     memory.add(new)
     memory.many = quantity(message) or memory.many
-    memory.hinglish = in_hinglish(state["message"]) or (memory.hinglish and len(message.split()) <= 3)
+    memory.hinglish = in_hinglish(state["message"]) or (
+        memory.hinglish and len(state["message"].split()) <= 3
+    )
     desk.hands.names |= {dish["dish_id"]: dish["name"] for dish in memory.offered}
     desk.hands.names |= {dish.dish_id: dish.name for dish in desk.past.last_order}
     desk.emit("heard", {k: v for k, v in memory.heard.items() if v})
     await desk.hands.look_at_cart()
     turn = await _take_out_unsafe(desk) | {"message": message}
-    if not memory.asked and not turn.get("lost") and only_names_rules(message):
-        turn = {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
+    if not turn.get("lost"):
+        if not memory.asked and only_names_rules(message):
+            turn = {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
+        elif not state.get("pick") and quick.choice(message, memory.on_screen) is None:
+            turn = await _change_amounts(desk, message)
     if topics:
         said = " ".join(topic.say(desk.user.address_line, memory.hinglish) for topic in topics)
         turn["note"] = " ".join(filter(None, [said, turn.get("note")]))
         turn["aside"] = " ".join(filter(None, [f"I have told them: {said}", turn.get("aside")]))
     return turn
+
+
+async def _change_amounts(desk: Desk, message: str) -> dict:
+    """ "Make it 2 and add a vada": the first part is done at once, the rest goes on. Nobody has to choose anything."""
+    said, rest = "", message
+    while rest:
+        first, after = quick.first_part(rest)
+        changes = quick.amounts(first, desk.hands.cart["lines"])
+        if changes is None:  # "too much, 2 is enough" says one thing in two parts
+            changes, after = quick.amounts(rest, desk.hands.cart["lines"]), ""
+        if changes is None:
+            break
+        said, rest = await quick.change_amounts(desk, changes), after
+    return {"message": rest, "note": said} if said else {"message": message}
 
 
 async def _take_out_unsafe(desk: Desk) -> dict:
@@ -208,7 +235,9 @@ async def accept(state: Turn, runtime: Node) -> dict:
     """The dish that was tapped or named ("the second one") goes in the cart, and yes means the first one.
     The order itself still needs its own yes."""
     desk, memory = runtime.context, runtime.context.memory
-    dish_id = state.get("pick") or memory.offered[which_option(state["message"]) or 0]["dish_id"]
+    dish_id = (
+        state.get("pick") or memory.offered[quick.choice(state["message"], memory.offered) or 0]["dish_id"]
+    )
     desk.hands.had.add(dish_id)  # its price was on the card
     choice = {"dish_id": dish_id, "quantity": memory.many or 1, "mode": "set", "start_new_cart": True}
     place = next((d["restaurant_id"] for d in memory.offered if d["dish_id"] == dish_id), None)
@@ -221,6 +250,13 @@ async def accept(state: Turn, runtime: Node) -> dict:
     if outcome.ok:
         return {"say": phrases.cart_now(outcome.data, memory.hinglish)}
     return {"say": phrases.for_people(outcome.data["message"])}
+
+
+async def tell(state: Turn, runtime: Node) -> dict:
+    desk, memory = runtime.context, runtime.context.memory
+    kind = quick.question(state["message"], desk.hands.cart["lines"], memory.on_screen)
+    memory.waiting_for = "nothing"  # `check` prints an open bill again under the answer
+    return {"say": await quick.answer(desk, kind, state["message"])}
 
 
 async def repeat(state: Turn, runtime: Node) -> dict:
@@ -265,6 +301,7 @@ async def clarify(state: Turn, runtime: Node) -> dict:
     if points_back(state["message"]):
         return {"question": phrases.which_one(quantity(state["message"]), memory.hinglish)}
     greeting = phrases.hello(desk.user.name, memory.hinglish) if is_greeting(state["message"]) else ""
+    desk.offer([idea.as_option() for idea in desk.ideas])
     return {"say": greeting, "question": phrases.what_food(desk.ideas, desk.past.usual, memory.hinglish)}
 
 
@@ -273,9 +310,9 @@ async def work(state: Turn, runtime: Node) -> dict:
     desk.memory.waiting_for = "nothing"
     if not state.get("tries"):
         desk.hands.safe_point = desk.hands.cart
-    # After one more try the model had its chance to make the cart fit.
+    # After one more try the model had its chance to make the cart fit. A party with several diets is arithmetic.
     say = None
-    if state.get("tries", 0) <= 1:
+    if state.get("tries", 0) <= 1 and not party(state["message"]):
         say = await ask_model(desk, state["message"], state.get("aside"), state.get("fix"))
     if say is None:
         await _take_back(desk)
@@ -368,17 +405,19 @@ def after_check(state: Turn) -> str:
 
 def _build():
     graph = StateGraph(Turn, context_schema=Desk)
-    for node in (hear, place, again, drop, accept, repeat, welcome, clarify, work, check):
+    for node in (hear, place, again, drop, accept, tell, repeat, welcome, clarify, work, check):
         graph.add_node(node.__name__, node)
     graph.add_edge(START, "hear")
     graph.add_conditional_edges(
-        "hear", route, ["place", "again", "drop", "accept", "repeat", "welcome", "clarify", "work"]
+        "hear",
+        route,
+        ["place", "again", "drop", "accept", "tell", "repeat", "welcome", "clarify", "work"],
     )
     graph.add_conditional_edges("repeat", after_repeat, ["work", "check"])
     graph.add_edge("drop", END)
     graph.add_edge("clarify", END)
     graph.add_edge("welcome", END)
-    for node in ("place", "again", "accept", "work"):
+    for node in ("place", "again", "accept", "tell", "work"):
         graph.add_edge(node, "check")
     graph.add_conditional_edges("check", after_check, ["work", END])
     return graph.compile()
@@ -390,9 +429,15 @@ GRAPH = _build()
 # ------------------------------------------------------------ running one turn
 
 
+def _something_left(desk: Desk) -> bool:
+    """Whether this message took anything out of the cart."""
+    now = {line["dish_id"]: line["quantity"] for line in desk.hands.cart["lines"]}
+    return any(now.get(line["dish_id"], 0) < line["quantity"] for line in desk.hands.before["lines"])
+
+
 async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     """Run the graph and return the full reply. Events go out through `desk.emit` as they happen."""
-    message = to_latin(message)
+    message = correct_typing(to_latin(message))
     turn: Turn = {"message": message, "pick": pick}
     result = await GRAPH.ainvoke(turn, context=desk, config={"recursion_limit": 20})
     say = (result.get("say") or "").strip()
@@ -400,14 +445,19 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     facts = desk.hands.facts | amounts_in([message, *said_before])
     facts |= {SECOND_YES_ABOVE, desk.user.default_budget or 0}
     if desk.model is not None:
+        say = without_health_claims(say)
         supported = is_supported(say, facts, desk.hands.order_seen)
+        if claims_removal(say) and not _something_left(desk):
+            supported = False
         if desk.edits:  # it changed the cart, so what it says about the cart has to be true
             there = {base_name(line["name"]) for line in desk.hands.cart["lines"]}
             supported = supported and dishes_claimed(say, desk.hands.dishes_seen) <= there
         if not supported:
             say = phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+        if not say and desk.memory.on_screen:
+            say = phrases.choices(len(desk.memory.on_screen), desk.memory.hinglish)
     if desk.memory.waiting_for in ("yes", "second_yes"):
-        say = without_questions(say)
+        say = without_times(without_questions(say))
         if desk.edits and not names_a_dish(say, [line["name"] for line in desk.hands.cart["lines"]]):
             say = (
                 f"{phrases.cart_now(desk.hands.cart, desk.memory.hinglish)} {say}".strip()

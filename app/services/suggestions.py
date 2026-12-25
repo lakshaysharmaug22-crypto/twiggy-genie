@@ -56,7 +56,13 @@ def by_weather(weather: Weather | None) -> tuple[str, ...]:
 class Idea(NamedTuple):
     because: str
     dish: Dish
+    restaurant_id: str
     restaurant_name: str
+
+    def as_option(self) -> dict:
+        """The form in which Genie puts dishes on screen."""
+        place = {"restaurant_id": self.restaurant_id, "restaurant_name": self.restaurant_name}
+        return self.dish.model_dump(mode="json") | place
 
 
 def ideas(
@@ -72,14 +78,14 @@ def ideas(
         result = catalog.search(conn, user, query=word, max_price=user.default_budget, limit=1, dishes_each=1)
         if result.exact_match and result.restaurants:
             match = result.restaurants[0]
-            found.append(Idea(because, match.dishes[0], match.name))
+            found.append(Idea(because, match.dishes[0], match.restaurant_id, match.name))
     if len(found) < count:  # the city lacks some of the usual choices: fill up with its best-rated dishes
         have = {catalog.base_name(i.dish.name) for i in found}
         result = catalog.search(conn, user, max_price=user.default_budget, limit=8, dishes_each=1)
         for match in result.restaurants:
             if (name := catalog.base_name(match.dishes[0].name)) not in have:
                 have.add(name)
-                found.append(Idea("top rated", match.dishes[0], match.name))
+                found.append(Idea("top rated", match.dishes[0], match.restaurant_id, match.name))
     return found[:count]
 
 

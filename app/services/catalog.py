@@ -557,9 +557,8 @@ def _too_narrow(user: User, want: Want, stopped_at: str, before: list[dict]) -> 
             return "Every restaurant that matches is too far away to deliver."
         case "spice":
             levels = sorted({r["spice_level"] for r in before})
-            return (
-                f"Nothing that matches has that spice level. Available levels: {levels[0]} to {levels[-1]}."
-            )
+            asked = "that mild" if want.max_spice is not None else "that spicy"
+            return f"What matches is not {asked}: spice level {levels[0]} to {levels[-1]} of 5."
         case "rating":
             return f"No matching restaurant is rated {want.min_rating} or higher."
         case "price":

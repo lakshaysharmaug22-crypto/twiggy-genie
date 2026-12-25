@@ -33,6 +33,11 @@ class Memory:
         known = {f.name for f in fields(cls)}
         return cls(**{k: v for k, v in saved.items() if k in known})
 
+    @property
+    def on_screen(self) -> list[dict]:
+        """The dishes that the user can choose from right now."""
+        return self.offered if self.waiting_for == "choice" else []
+
     def add(self, new: Heard) -> None:
         """Latest limit wins. Allergies only add up, and a diet only gets stricter."""
         old = Heard(**self.heard)
