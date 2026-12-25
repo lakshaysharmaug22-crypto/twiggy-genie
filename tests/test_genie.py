@@ -251,7 +251,7 @@ def test_a_question_comes_with_dishes_to_tap(talk):
 
 def test_a_rule_alone_is_noted_and_kept(talk):
     noted, dish = talk(VEG, "I'm allergic to gluten too", "aloo paratha")
-    assert noted.text.startswith("Noted: no gluten.")
+    assert noted.text.startswith("Noted for this chat: no gluten.")
     assert noted.text.endswith("?")
     assert noted.preview is None
     assert dish.preview is None, "aloo paratha contains gluten"
@@ -354,6 +354,23 @@ def test_one_of_two_plates_can_be_vegetarian(talk):
 def test_one_of_two_plates_can_be_swapped(talk):
     *_, mixed = talk(VEG, "2 mysore masala dosas", "swap one of them for something mild")
     assert sorted(line["quantity"] for line in mixed.cart["lines"]) == [1, 1]
+
+
+@pytest.mark.parametrize(
+    "question", ["how do I cancel later", "can i cancel it?", "what if I want to cancel?"]
+)
+def test_asking_how_to_cancel_cancels_nothing(talk, question):
+    *_, told, still_there = talk(VEG, "masala dosa", "yes", question, "where is my order?")
+    assert "cancel my order" in told.text
+    assert still_there.order["status"] != "CANCELLED"
+
+
+def test_nuts_added_to_my_allergies_are_avoided(talk):
+    noted, sweets = talk(VEG, "add nuts to my allergies", "show me desserts")
+    assert noted.text.startswith("Noted for this chat: no peanut, no tree nut.")
+    assert sweets.options and all(
+        not {"peanut", "tree_nut"} & set(dish["allergens"]) for dish in sweets.options
+    )
 
 
 def test_one_clarifying_question_then_it_acts(talk):

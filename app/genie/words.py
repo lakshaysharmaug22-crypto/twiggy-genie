@@ -136,7 +136,7 @@ _AVOID_BEFORE = re.compile(
 )
 _AVOID_AFTER = re.compile(rf"\b({_THING})\s*-?\s*(?:free|nahi|nahin|mat)\b")
 _HAS_ALLERGY = re.compile(
-    rf"\b({_THING})\s*-?\s*(?:allergy|allergies|allergic|intolerant|intolerance|se allergy)\b"
+    rf"\b({_THING})\s*-?\s*(?:to my (?:allerg(?:y|ies)|profile)|allergy|allergies|allergic|intolerant|intolerance|se allergy)\b"
 )
 _ALLERGIC_TO = re.compile(r"\b(?:allergic to|allergy to|allergy of|intolerant to)\b")
 _JOINERS = {",", "&", "and", "or", "aur", "ya"}
@@ -275,7 +275,7 @@ _ABOUT_A_PERSON = set(
         by way fyi note that just only strictly pure severe severely mild slight very really allergy allergies
         allergic allergen intolerant intolerance person family wife husband kid son daughter child mom mum dad friend
         guest vegetarian veg jain vegan eggetarian eggless eat don't can't cannot do not never any all no hi hello hey
-        main mai mujhe hum hoon hu hun hain hai se bhi ko sirf
+        main mai mujhe hum hoon hu hun hain hai se bhi ko sirf add profile list remember
         """
     )
 )
@@ -505,7 +505,7 @@ _LAST_ORDER = re.compile(
     r"\bsame (?:as|like) (?:last time|before|yesterday)\b|\b(?:the )?same (?:order |thing )?again\b|"
     r"\b(?:my |the )?(?:last|previous) order\b|\b(?:like|had|got|ordered|from) last time\b|"
     r"\byesterday'?s (?:order|one|food|dinner|lunch|meal|thing)\b|"
-    r"\b(?:repeat|re-?order)\b(?: (?:it|that|my|the)\b)?(?: last\b)?(?: order\b)?|\border (?:it|that|this) again\b|"
+    r"\b(?:repeat|re-?order)\b(?: (?:it|that|my|the)\b)?(?: last\b)?(?: order\b)?|\border (?:it|that|this|the last one) again\b|"
     r"\b(?:kal|pichl[ai]) (?:baar )?(?:wala|wali|jaisa)\b|\bpichl[ai] (?:baar|order)\b|\b(?:phir se )?wahi (?:wala|wali|phir)\b"
 )
 # "Cancel my last order", "bored of my usual": they name a past order and do not want it again.

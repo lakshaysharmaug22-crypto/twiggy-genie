@@ -129,8 +129,14 @@ def noted(diet: str | None, avoid: Sequence[str], hinglish: bool) -> str:
     kinds = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "eggs but no meat", "nonveg": "anything"}
     foods = [a.replace("_", " ") for a in avoid]
     if hinglish:
-        return f"Theek hai, yaad rakhunga: {', '.join(filter(None, [kinds.get(diet), *(f'{f} nahi' for f in foods)]))}."
-    return f"Noted: {', '.join(filter(None, [kinds.get(diet), *(f'no {f}' for f in foods)]))}."
+        return f"Theek hai, is chat mein yaad rakhunga: {', '.join(filter(None, [kinds.get(diet), *(f'{f} nahi' for f in foods)]))}."
+    return f"Noted for this chat: {', '.join(filter(None, [kinds.get(diet), *(f'no {f}' for f in foods)]))}."
+
+
+def how_to_cancel(hinglish: bool) -> str:
+    if hinglish:
+        return "Bas 'order cancel karo' boliye. Jab tak khana restaurant se nikla nahi hai, main cancel kar dunga."
+    return "Just say 'cancel my order'. I can do that until the food leaves the restaurant."
 
 
 def about_you(user: User, hinglish: bool) -> str:

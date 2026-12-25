@@ -144,7 +144,9 @@ def _what_it_points_to(desk: Desk, message: str) -> str:
         memory.offered, memory.waiting_for = memory.others, "choice"
         memory.instead_of = next((line["dish_id"] for line in desk.hands.cart["lines"]), None)
     nearest = phrases.nearest_told(desk.history[-1][1]) if desk.history else ""
-    told, takes_it = set(split_words(nearest)), is_yes(message) or leaves_it_to_you(message)
+    told = set(split_words(nearest))
+    only_how_many = quantity(message) and not food_words(message)  # "then 1"
+    takes_it = is_yes(message) or leaves_it_to_you(message) or only_how_many
     names_it = set(split_words(message)) & told and not not_wanted(message)
     if names_it or (nearest and takes_it and not memory.on_screen):
         memory.heard |= {"max_total": None, "max_price": None, "max_eta": None}

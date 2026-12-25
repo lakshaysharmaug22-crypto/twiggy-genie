@@ -71,6 +71,14 @@ COUPON = Topic(
     "There are no coupons or discounts here.",
     "Yahan koi coupon ya discount nahi hai.",
 )
+FEES = Topic(
+    _any(
+        r"\b(?:(?:what(?:'s| is| are)|is there|are there|any|a|the|no|without) )*(?:delivery|packing|packaging|platform|service|extra|hidden|other) "
+        r"(?:fees?|charges?|costs?)\b|\bhow much (?:is|for)(?: the)? delivery\b|\bis (?:the )?delivery free\b|\bfree delivery\b|\b(?:gst|taxe?s?)\b",
+    ),
+    "There are no delivery fees or taxes: the total is what the dishes cost.",
+    "Delivery fee ya tax nahi hai: total sirf dishes ka daam hai.",
+)
 PAYMENT = Topic(
     _any(
         rf"\b(?:(?:i'll|i will|i want to|can i|let me) )?pay(?:ing)? (?:(?:by|with|via|using|through|on|in) )?(?:my )?(?:{_PAY}|cash|card|delivery)\b",
@@ -249,6 +257,7 @@ TOPICS = (
     ADDRESS,
     LATER,
     COUPON,
+    FEES,
     PAYMENT,
     NUTRITION,
     PORTION,
@@ -276,7 +285,7 @@ _LIGHTER = re.compile(
 # What may be left around such a phrase without asking for anything else: "yes, but ...", "does it have ...?"
 _GLUE = set(
     split_words(
-        "yes yeah yep ok okay no sure haan does how much many if possible then also but it its them they there"
+        "yes yeah yep ok okay no sure haan does how much many if possible then also but it its them they there wait"
     )
 )
 

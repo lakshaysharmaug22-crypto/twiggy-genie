@@ -78,9 +78,12 @@ def question(
 # ---- about an order
 
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
+_ABOUT_CANCELLING = re.compile(
+    r"\b(?:how|what if|what happens|when|is it possible)\b.*\bcancel|\b(?:can|could|may) i\b.*\bcancel|\bcancellation\b"
+)
 _LAST = re.compile(
     r"\bwhat (?:did|have) (?:i|we) (?:just |last )?order(?:ed)?\b|\bwhat was (?:my|our|the) (?:last |previous )?order\b|"
-    r"\bdid (?:i|we) (?:spend|pay|have|get|eat) last time\b"
+    r"\bdid (?:i|we) (?:spend|pay|have|get|eat) last time\b|\bwhat did (?:i|we) spend\b|\b(?:order history|(?:my|past|previous) orders)\b"
 )
 _TRACK = re.compile(
     r"\b(?:track|where is|where's|wheres|status|kahan|kaha)\b.*\b(?:order|food|khana|rider|delivery)\b|\btrack\b|"
@@ -98,6 +101,12 @@ async def _about_order(desk: Desk, tool: str, scene: Scene) -> str:
     order_id = _ORDER_ID.search(scene.text)
     outcome = await desk.hands.use(tool, {"order_id": order_id[0].upper()} if order_id else {})
     return phrases.for_people(outcome.data["message"])
+
+
+@_when(lambda s: _ABOUT_CANCELLING.search(s.text))
+async def how_to_cancel(desk: Desk, scene: Scene) -> str:
+    """ "How do I cancel later?" asks something. It once cancelled the order."""
+    return phrases.how_to_cancel(desk.memory.hinglish)
 
 
 @_when(lambda s: _CANCEL.search(s.text) or (is_cancel(s.text) and not s.lines and not s.offered))
@@ -134,7 +143,8 @@ _ANYONE_OPEN = re.compile(
 _THERE = re.compile(r"\b(?:there|their|they|wahan)\b")
 _MY_PROFILE = re.compile(
     r"\b(?:what|which|kya)\b.*\b(?:my|mera|meri) (?:address|budget|diet|allerg\w+|profile)\b|"
-    r"\bwhere (?:will|do|are|is) (?:you|it|this|they) (?:be )?(?:deliver\w*|going|sen[dt])\b"
+    r"\bwhere (?:will|do|are|is) (?:you|it|this|they) (?:be )?(?:deliver\w*|going|sen[dt])\b|"
+    r"\bam i allergic\b|\bdo i have (?:any )?allerg\w+\b"
 )
 
 

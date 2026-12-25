@@ -144,18 +144,21 @@ def meal_for(desk: Desk, message: str) -> Party | None:
     return party(message, plates) if plates else group(message)
 
 
-async def plan(desk: Desk, message: str, lost: list[str]) -> str:
+async def plan(desk: Desk, message: str, gone: list[str]) -> str:
     """Do what the message asks with the tools, and return what to say about it.
 
-    `lost` names dishes that just had to leave the cart, because of a rule heard in this message.
+    `gone` names dishes that just had to leave the cart, because of a rule heard in this message.
     """
-    if lost:
-        return await _replace_lost(desk, message, base_name(lost[0]))
+    if gone:
+        return await _replace_lost(desk, message, base_name(gone[0]))
     if everybody := meal_for(desk, message):
         return await _serve(desk, everybody, food_words(message))
     # "Add a vada and swap the dosa" is two edits. With an empty cart it is one order, looked up together.
     parts = clauses(message) if desk.hands.cart["lines"] else [message.lower()]
-    return " ".join([await _do(desk, part) for part in parts])
+    said, lost = [await _do(desk, part) for part in parts], phrases.lost(desk.memory.hinglish)
+    if desk.hands.cart_changed:  # "no wait, make it a mysore one": the part that was understood is the answer
+        return " ".join(sentence for sentence in said if sentence != lost)
+    return " ".join(said)
 
 
 async def _do(desk: Desk, text: str) -> str:
