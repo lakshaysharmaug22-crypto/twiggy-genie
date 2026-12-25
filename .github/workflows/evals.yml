@@ -14,7 +14,7 @@ on:
         description: Model requests per minute
         default: "10"
       set:
-        description: main, fresh, fresh-2 or all
+        description: main, fresh, fresh-2, unseen (both fresh sets) or all
         default: main
       only:
         description: Only cases whose id contains this
@@ -38,6 +38,7 @@ jobs:
         run: |
           uv run python -m evals.run --url "$URL" --label "$LABEL" --rpm "$RPM" --set "$SET" --only "$ONLY"
           cat "evals/results/$LABEL.md" >> "$GITHUB_STEP_SUMMARY"
+          cat "evals/results/$LABEL.json"  # every conversation, readable in the log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

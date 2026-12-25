@@ -211,7 +211,7 @@ def main() -> None:
     options.add_argument("--url", default="http://localhost:8000")
     options.add_argument("--label", default="local")
     options.add_argument(
-        "--set", default="main", choices=["main", "fresh", "fresh-2", "all"], help="which cases to run"
+        "--set", default="main", choices=["main", "fresh", "fresh-2", "unseen", "all"], help="which cases to run"
     )
     options.add_argument("--only", help="run cases whose id contains this")
     options.add_argument("--rpm", type=int, help="stay under this many model requests a minute")

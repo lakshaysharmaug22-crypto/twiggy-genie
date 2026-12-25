@@ -529,5 +529,6 @@ FRESH_2 = [
 
 def all_cases(chosen: str = "main") -> list[Case]:
     main = contest_cases() + OWN
-    sets = {"main": main, "fresh": FRESH, "fresh-2": FRESH_2, "all": main + FRESH + FRESH_2}
+    unseen = FRESH + FRESH_2
+    sets = {"main": main, "fresh": FRESH, "fresh-2": FRESH_2, "unseen": unseen, "all": main + unseen}
     return sets[chosen]
