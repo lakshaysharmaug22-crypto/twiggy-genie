@@ -46,7 +46,7 @@ CUISINE_WORDS = {
     "healthy": "Healthy",
     "light": "Healthy",
 }
-SPICY_WORDS = {"spicy", "teekha", "tikha"}
+SPICY_WORDS = {"spicy", "spiciest", "teekha", "tikha"}
 SPICY = 4  # spice level that counts as "spicy"
 
 _ROWS = """select d.id as dish_id, d.name, d.price, d.veg_type, d.jain_friendly, d.spice_level, d.allergens,

@@ -7,8 +7,10 @@ Everything else in the message is the model's job.
 
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Literal
 
+from app.places import INDIA
 from app.rules.food import ALLERGEN_WORDS, OTHER_FOODS, Diet, read_allergens, stricter
 from app.services.catalog import CUISINE_WORDS, FILLER, SPICY, SPICY_WORDS, split_words
 
@@ -21,7 +23,7 @@ HINGLISH_WORDS = set(
     hai hain mujhe mujhko chahiye kuch karo kardo kar dedo mein ke ka ki ko se nahi nahin haan bhai
     yaar khana accha acha achha bhook lagi mangwao mangao bina kam zyada teekha tikha andar aur wala
     wali abhi jaldi kya theek thik bhej bhejo dikhao batao hatao hata lao chahta chahti khaana
-    meetha aadha plate-do krdo
+    meetha aadha krdo ek teen paanch pe dena lena
     """.split()
 )
 
@@ -54,6 +56,9 @@ _LIMIT_AFTER = re.compile(
 _MINUTES = re.compile(r"\b(\d{1,3})\s*(?:min|mins|minute|minutes)\b")
 _HALF_HOUR = re.compile(r"\b(?:half an? hour|half hour|aadha ghanta|aadhe ghante)\b")
 _ONE_HOUR = re.compile(r"\b(?:an hour|one hour|1 hour|1 hr|ek ghanta|ek ghante)\b")
+_BY_CLOCK = re.compile(r"\b(?:by|before) (\d{1,2})(?:[:.](\d{2}))? ?(am|pm|o'?clock)\b")
+_BAJE_TAK = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))? ?(baje) (?:tak|se pehle)\b")
+_LONGEST_WAIT = 180  # minutes; no delivery takes that long, so a later time is no limit
 _EACH = re.compile(r"^\s*(?:rs\.?|rupees?)?\s*(?:each|per (?:plate|dish|person|head)|a plate)\b")
 _MILD = re.compile(
     r"\b(?:(?:not|nothing|non|no)[ -]?(?:too |so |very |that |really )?spicy|(?:no|without|less) spice|mild|bland|"
@@ -75,6 +80,14 @@ def _rupees(text: str) -> tuple[int, int] | None:
         return None
     amount = next(group for group in match.groups() if group)
     return int(amount.replace(",", "")), match.end()
+
+
+def _minutes_until(clock: re.Match, now: datetime) -> int | None:
+    """'by 8 pm' at half past seven -> 30. Without am or pm it is the next time a clock shows that hour."""
+    hour, minute, half = int(clock[1]) % 12, int(clock[2] or 0), clock[3]
+    hours = {"am": [hour], "pm": [hour + 12]}.get(half, [hour, hour + 12])
+    wait = min((h * 60 + minute - now.hour * 60 - now.minute) % (24 * 60) for h in hours)
+    return max(wait, 1) if wait <= _LONGEST_WAIT else None
 
 
 # ------------------------------------------------------------ allergies and diet
@@ -152,7 +165,7 @@ _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
 ]
 
 
-def listen(message: str) -> Heard:
+def listen(message: str, now: datetime | None = None) -> Heard:
     """Pull every limit and safety rule out of one message."""
     text = " ".join(message.lower().replace("’", "'").split())
     heard = Heard()
@@ -169,6 +182,8 @@ def listen(message: str) -> Heard:
         heard.max_eta = 30
     elif _ONE_HOUR.search(text):
         heard.max_eta = 60
+    elif clock := _BY_CLOCK.search(text) or _BAJE_TAK.search(text):
+        heard.max_eta = _minutes_until(clock, now or datetime.now(INDIA))
 
     if _MILD.search(text):
         heard.max_spice = 1
@@ -208,6 +223,8 @@ def without_rules(message: str) -> str:
         _MINUTES,
         _HALF_HOUR,
         _ONE_HOUR,
+        _BY_CLOCK,
+        _BAJE_TAK,
         _PEOPLE,
     ):
         text = pattern.sub(" , ", text)
@@ -266,7 +283,7 @@ def is_thanks(message: str) -> bool:
 
 def is_cancel(message: str) -> bool:
     """ "Cancel", "cancel it": a no while a bill is waiting for an answer, and an order to cancel otherwise."""
-    return bool(re.search(r"\bcancel\b", message.lower()))
+    return bool(re.search(r"(?<!\bif i )(?<!\bif we )\bcancel\b", message.lower()))
 
 
 # "Is it spicy?", "how much is that?", "kitna hua?": a question about what is in the cart, not a wish for it.
@@ -301,7 +318,7 @@ SMALL_TALK = set(
     hello hi hey namaste favourite favorite can could would will should like love have having got
     let lets just really very quickly soon kuch accha acha achha khana khaana bhook lagi lag rahi
     raha hai hain mujhe mujhko chahiye do dedo de karo kar kardo mangwa mangao mangwao manga bhej
-    bhejo yaar bhai aaj abhi wala wali lao khilao krdo we us you your u pls plz thing things looking
+    bhejo bhejna bhejdo yaar bhai aaj abhi wala wali lao khilao krdo we us you your u pls plz thing things looking
     feel feeling craving mood am are be recommend suggest suggestion choose pick decide help what
     which here there menu options available popular famous specials feed
     """.split()
@@ -344,7 +361,7 @@ _HOW_MANY = [
         rf"\b(?:make|change|set) (?:it|that|them|the [a-z ]+?)\s+(?:to )?{_COUNT}\b",
         rf"\b(?:quantity |x ?){_COUNT}\b",
         rf"\b{_COUNT} ?x\b",
-        rf"\bfor {_COUNT}\b(?!\s*(?:min|rupee|rs\b|hour))",
+        rf"\bfor {_COUNT}\b(?!\s*(?:min|rupee|rs\b|hour|am\b|pm\b|baje|[:.]\d))",
         rf"\b{_COUNT}\s+(?:plates?|portions?|servings?|people|log|of (?:it|them|those|that))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans"
         rf"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please)\s+){_COUNT}"

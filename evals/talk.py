@@ -19,9 +19,10 @@ def main() -> None:
     options.add_argument("--allergens", default="peanut", help="separated by commas")
     options.add_argument("--city", default="Bengaluru")
     options.add_argument("--budget", type=int, default=500)
+    options.add_argument("--model", help="use only this one of the site's models, or 'rules' for none")
     args = options.parse_args()
 
-    site = Twiggy(args.url)
+    site = Twiggy(args.url, model=args.model)
     profile = {"diet": args.diet, "allergens": args.allergens, "city": args.city, "budget": args.budget}
     token, conversation = site.new_user(profile), None
     for message in args.messages:

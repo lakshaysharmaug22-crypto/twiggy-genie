@@ -22,8 +22,15 @@ class Reply:
 
 
 class Twiggy:
-    def __init__(self, base_url: str = "", timeout: float = 90, http: httpx.Client | None = None):
+    def __init__(
+        self,
+        base_url: str = "",
+        timeout: float = 90,
+        http: httpx.Client | None = None,
+        model: str | None = None,
+    ):
         self.http = http or httpx.Client(base_url=base_url, timeout=timeout)
+        self.model = model  # one of the site's models, "rules" for none, or None for the usual order
 
     def new_user(self, profile: dict) -> str:
         body = {k: profile[k] for k in ("diet", "allergens", "city", "budget") if k in profile}
@@ -43,7 +50,12 @@ class Twiggy:
         with self.http.stream(
             "POST",
             "/api/chat",
-            json={"message": message, "conversation_id": conversation_id, "pick": pick},
+            json={
+                "message": message,
+                "conversation_id": conversation_id,
+                "pick": pick,
+                "model": self.model,
+            },
             headers={"Authorization": f"Bearer {token}"},
         ) as response:
             response.raise_for_status()

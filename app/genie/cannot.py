@@ -1,0 +1,139 @@
+"""What people ask a food app for and Twiggy does not do: another address, a later time, coupons, payment,
+calories, notes to the kitchen.
+
+Code answers these and takes them out of the message before the model or the planner reads it. A model is happy
+to write "Scheduled for 8 pm!" about an order that goes to the kitchen at once.
+"""
+
+import re
+from typing import NamedTuple
+
+from app.genie.words import SMALL_TALK
+from app.services.catalog import FILLER, split_words
+
+# Up to where a place or a note runs: "to my office in Whitefield, please" -> "my office in Whitefield".
+_REST = r"[^,.!?;]*?(?=\s+(?:and|but|please|instead|aur)\b|[,.!?;]|$)"
+_ADDRESS = r"[^.!?;]*?(?=\s+(?:and|but)\b|[.!?;]|$)"  # has commas in it: "12, MG Road"
+_CLOCK = r"\d{1,2}(?:[:.]\d{2})? ?(?:am|pm|o'?clock|baje)\b"
+_PAY = r"cod|cash on delivery|upi|g ?pay|google ?pay|phone ?pe|paytm|(?:credit|debit) cards?|net ?banking"
+_RIDER = r"chef|cook|kitchen|restaurant|rider|driver|delivery (?:guy|boy|person|partner|man)"
+_END = r"(?=\s*(?:$|[,.!?;]|and\b|please\b|but\b|on\b|in\b|with\b|for\b|aur\b))"
+
+
+class Topic(NamedTuple):
+    asked: re.Pattern
+    english: str
+    hinglish: str
+
+    def say(self, address: str, hinglish: bool) -> str:
+        return (self.hinglish if hinglish else self.english).format(address=address)
+
+
+def _any(*patterns: str) -> re.Pattern:
+    return re.compile("|".join(patterns), re.IGNORECASE)
+
+
+ADDRESS = Topic(
+    _any(
+        r"\b(?:deliver|send|ship|bring)(?:ing|ed)?(?: (?:it|this|that|them|these|food|the (?:food|order)))? (?:to|at) "
+        rf"(?!me\b|us\b|\d|once\b|the earliest|my (?:home|house|place|door\w*|address)\b){_REST}",
+        rf"\bto (?:my|our) (?:office|work|hostel|hotel|college|friend|parents?|mom|dad)\b{_REST}",
+        rf"\b(?:change|update|edit|switch)(?: my| the)?(?: delivery)? (?:address|location|city)\b{_ADDRESS}",
+        rf"\bmy (?:new |current |delivery )?address is\b{_ADDRESS}",
+        r"\b(?:mere |meri )?(?:office|hostel) (?:pe|par|mein|me) (?:bhej|deliver|mangwa)\w*(?: (?:do|dena|dijiye))?",
+        r"\b(?:address|pata) (?:change|badal)\w*(?: (?:karo|kar ?do))?",
+    ),
+    "Orders go to the address in your profile: {address}. To change it, tap your name at the top.",
+    "Order aapki profile wale address par jata hai: {address}. Badalne ke liye upar apne naam par tap kijiye.",
+)
+LATER = Topic(
+    _any(
+        r"\b(?:schedule|pre-?order)\b(?: (?:it|this|that|an? order|(?:the|my) order|delivery)\b)?",
+        rf"\b(?:at|for|around|after) {_CLOCK}(?: (?:today|tonight|tomorrow))?",
+        rf"(?<!by )(?<!before )\b{_CLOCK}(?! (?:tak|se pehle))(?: (?:ko|ke baad|par|pe))?",
+        r"\bfor (?:tomorrow|later)\b(?:'?s)?(?: (?:morning|afternoon|evening|night|breakfast|lunch|dinner))?",
+        r"\btomorrow(?:'?s)? (?:morning|afternoon|evening|night|breakfast|lunch|dinner)\b",
+        r"\b(?:order|deliver|send|bring)(?: (?:it|this|them))? (?:later|tomorrow)\b",
+        r"\bkal (?:subah|dopahar|shaam|raat|ke liye)\b",
+    ),
+    "I can't hold an order for later: the kitchen starts as soon as you say yes.",
+    "Order baad ke liye nahi rakh sakta: aapke haan kehte hi kitchen shuru ho jata hai.",
+)
+COUPON = Topic(
+    _any(
+        r"\b(?:(?:apply|use|add|enter|have|with|any|got|get|is there|are there|do you have|a|an|the|my|some|give me) )*"
+        r"(?:coupons?|promos?|vouchers?|discounts?|cash ?back|offers|deals)\b(?: codes?)?(?: [a-z]+\d+\w*)?"
+        r"(?: (?:on|for|to) (?:it|this|that))?",
+        r"\b\d+ ?% off\b",
+    ),
+    "There are no coupons or discounts here.",
+    "Yahan koi coupon ya discount nahi hai.",
+)
+PAYMENT = Topic(
+    _any(
+        rf"\b(?:(?:i'll|i will|i want to|can i|let me) )?pay(?:ing)? (?:by|with|via|using|through|on|in) (?:my )?(?:{_PAY}|cash|card|delivery)\b",
+        rf"\b(?:{_PAY})\b",
+        r"\bhow (?:do|can|should|will) i pay\b|\bpayment (?:options?|methods?|modes?|link)\b|\brefund\b",
+    ),
+    "Nothing is charged here, so there is nothing to pay or refund.",
+    "Yahan paise nahi lagte, toh payment ya refund ki zaroorat nahi.",
+)
+NUTRITION = Topic(
+    _any(
+        r"\b(?:how (?:many|much) )?(?:calories|kcal|nutrition(?:al)?(?: (?:info|information|values?|facts))?)\b"
+        rf"(?:(?: (?:are|is))?(?: there)? in {_REST})?",
+        r"\bsugar[- ]?free\b|\b(?:no|less|low|without) sugar\b",
+    ),
+    "Restaurants don't tell me about calories or sugar, so I can't say.",
+    "Restaurant calories ya sugar nahi batate, isliye main bhi nahi bata sakta.",
+)
+NOTES = Topic(
+    _any(
+        rf"\b(?:with |add |put )?extra (?:cheese|chutney|gravy|raita|sauce|ketchup|salt|coriander|cutlery|ghee|butter){_END}",
+        r"\b(?:make it )?(?:less|not (?:too )?) ?(?:oily|salty)\b|\bless (?:oil|salt)\b",
+        r"\b(?:no|without) (?:oil|salt|coriander|cutlery|ice|spoons?|napkins?|tissues?)\b",
+        rf"\b(?:tell|ask) (?:the |your )?(?:{_RIDER})\b{_REST}",
+        rf"\bleave (?:it|the (?:food|order|bag|parcel)) (?:at|with|outside|near|by)\b{_REST}",
+        rf"\b(?:don't|do not) ring\b{_REST}|\bcall me (?:when|before|on)\b{_REST}",
+    ),
+    "I can't pass notes to the kitchen or the rider.",
+    "Kitchen ya rider ko note nahi bhej sakta.",
+)
+PICKUP = Topic(
+    _any(
+        rf"\b(?:book|reserve)(?: me| us)? (?:a |the )?table\b{_REST}",
+        r"\bdine[- ]?in\b|\btake ?away\b|\bself[- ]?pick ?up\b|\bpick (?:it|them) up(?: myself)?\b",
+    ),
+    "Twiggy only delivers: no tables and no pickup.",
+    "Twiggy sirf delivery karta hai, table ya pickup nahi.",
+)
+TOPICS = (ADDRESS, LATER, COUPON, PAYMENT, NUTRITION, NOTES, PICKUP)
+
+# "Low calorie" is a wish that a kind of food can meet, unlike "how many calories?".
+_LOW_CALORIE = re.compile(r"\b(?:low|less|zero)[- ]?(?:calories?|cal)\b", re.IGNORECASE)
+# What may be left around such a phrase without asking for anything else: "yes, but ...", "does it have ...?"
+_GLUE = set(
+    split_words(
+        "yes yeah yep ok okay no sure haan does how much many if possible then also but it its them there"
+    )
+)
+
+
+def cannot_do(message: str) -> tuple[list[Topic], str]:
+    """What the message asks for that Twiggy does not do, and the message without it.
+
+    'schedule a masala dosa for 8 pm' -> [LATER], 'a masala dosa'. The rest is empty when nothing else was asked.
+    """
+    text = message.replace("’", "'")
+    rest = _LOW_CALORIE.sub("healthy", text)
+    found = [NUTRITION] if rest != text else []
+    for topic in TOPICS:
+        without = topic.asked.sub(" , ", rest)
+        if without != rest:
+            found.append(topic)
+            rest = without
+    if not found:
+        return [], message
+    rest = re.sub(r"(?:\s*,)+\s*", ", ", " ".join(rest.split())).strip(" ,.?!")
+    means_something = set(split_words(rest)) - FILLER - SMALL_TALK - _GLUE
+    return found, rest if means_something else ""

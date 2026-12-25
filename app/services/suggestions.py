@@ -4,17 +4,15 @@ import logging
 import time
 from datetime import datetime
 from typing import NamedTuple
-from zoneinfo import ZoneInfo
 
 import httpx
 from psycopg import Connection
 
-from app.places import CITY_CENTRES
+from app.places import CITY_CENTRES, INDIA
 from app.schemas import Dish
 from app.services import catalog
 from app.services.accounts import User
 
-INDIA = ZoneInfo("Asia/Kolkata")
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 WEATHER_MINUTES = 30
 _weather_cache: dict[str, tuple[float, "Weather | None"]] = {}

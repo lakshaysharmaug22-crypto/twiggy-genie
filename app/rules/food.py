@@ -39,7 +39,7 @@ KNOWN_ALLERGENS = ("dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shell
 ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
     "dairy": (
         *("dairy", "milk", "lactose", "cheese", "butter", "ghee", "cream", "curd", "yogurt", "yoghurt"),
-        *("dahi", "doodh", "khoya", "mawa", "malai"),
+        *("dahi", "doodh", "khoya", "mawa", "malai", "buttermilk", "whey", "casein"),
     ),
     "gluten": (
         *("gluten", "wheat", "barley", "rye", "semolina", "celiac", "coeliac"),
@@ -48,11 +48,12 @@ ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
     "soy": ("soy", "soya", "soybean", "tofu"),
     "peanut": ("peanut", "peanut butter", "groundnut", "moongphali", "mungfali", "nut", "nuts"),
     "tree_nut": (
-        *("tree nut", "treenut", "cashew", "cashewnut", "almond", "walnut", "pistachio", "hazelnut", "pecan"),
+        *("tree nut", "treenut", "cashew", "cashew nut", "cashewnut", "almond", "walnut", "pistachio"),
+        *("hazelnut", "pecan", "pine nut", "macadamia"),
         *("kaju", "badam", "akhrot", "pista", "dry fruit", "dryfruit", "nut", "nuts"),
     ),
     "egg": ("egg", "anda", "ande"),
-    "shellfish": (*("shellfish", "prawn", "shrimp", "crab", "lobster", "crustacean", "jhinga", "seafood"),),
+    "shellfish": ("shellfish", "prawn", "shrimp", "crab", "lobster", "crustacean", "jhinga", "seafood"),
 }
 
 

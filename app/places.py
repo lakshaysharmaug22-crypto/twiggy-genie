@@ -3,6 +3,10 @@
 A fixed list keeps addresses free of any geocoding service that could be down during a demo.
 """
 
+from zoneinfo import ZoneInfo
+
+INDIA = ZoneInfo("Asia/Kolkata")  # one time zone for all of them
+
 CITY_CENTRES: dict[str, tuple[float, float]] = {
     "Bengaluru": (12.9716, 77.5946),
     "Mumbai": (19.0760, 72.8777),

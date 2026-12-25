@@ -75,15 +75,22 @@ class Step:
 
 
 class GeminiTurn:
-    """The model's side of one user turn: ask, hand back tool results, ask again."""
+    """The model's side of one user turn: ask, hand back tool results, ask again.
 
-    def __init__(self, system: str, history: list[tuple[str, str]], tools: list[dict]):
+    `only` leaves out every other model, to compare them in evals. A name that is not in the chain leaves none.
+    """
+
+    def __init__(
+        self, system: str, history: list[tuple[str, str]], tools: list[dict], only: str | None = None
+    ):
         settings = get_settings()
         if not settings.gemini_api_key:
             raise NoModel("no GEMINI_API_KEY")
         self.usage = Usage()
         now = time.monotonic()
-        self._models = [m for m in settings.model_chain if _resting_until.get(m, 0) < now]
+        self._models = [
+            m for m in settings.model_chain if only in (None, m) and _resting_until.get(m, 0) < now
+        ]
         self._client = genai.Client(
             api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=CALL_SECONDS * 1000)
         )

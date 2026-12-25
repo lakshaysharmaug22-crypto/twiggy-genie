@@ -15,6 +15,7 @@ import logging
 import time
 from collections.abc import AsyncIterator
 from dataclasses import asdict
+from functools import partial
 
 import anyio
 from fastapi import APIRouter, Request
@@ -34,6 +35,9 @@ class ChatMessage(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     conversation_id: str | None = None
     pick: str | None = Field(default=None, description="Id of a dish card the user tapped")
+    model: str | None = Field(
+        default=None, description="Use only this one of the server's models, or 'rules' for none. For evals."
+    )
 
 
 @router.get("/chat")
@@ -52,7 +56,7 @@ async def chat(body: ChatMessage, request: Request, user: SignedIn) -> Streaming
             return conversation | {"history": chats.history(conn, conversation["id"])}
 
     conversation = await anyio.to_thread.run_sync(prepare)
-    stream = _reply(user, session_token(request), conversation, body.message.strip(), body.pick)
+    stream = _reply(user, session_token(request), conversation, body)
     return StreamingResponse(
         stream,
         media_type="text/event-stream",
@@ -60,14 +64,14 @@ async def chat(body: ChatMessage, request: Request, user: SignedIn) -> Streaming
     )
 
 
-async def _reply(
-    user: User, token: str, conversation: dict, message: str, pick: str | None
-) -> AsyncIterator[str]:
+async def _reply(user: User, token: str, conversation: dict, body: ChatMessage) -> AsyncIterator[str]:
     # Imported here so that /mcp and the REST API start fast: LangGraph and Gemini load on the first chat.
     from app.genie.agent import answer
     from app.genie.desk import Desk, Memory
+    from app.genie.llm import GeminiTurn
     from app.genie.tools import Hands
 
+    message = body.message.strip()
     events: asyncio.Queue[tuple[str, dict] | None] = asyncio.Queue()
     shown: dict = {"steps": {}}
 
@@ -95,8 +99,9 @@ async def _reply(
                     past=past,
                     moment=suggestions.moment().meal + (str(weather) if weather else ""),
                     ideas=ideas,
+                    make_model=partial(GeminiTurn, only=body.model),
                 )
-                reply = await answer(desk, message, pick)
+                reply = await answer(desk, message, body.pick)
             usage = asdict(desk.usage) | {
                 "tool_calls": hands.calls,
                 "ms": round((time.perf_counter() - started) * 1000),

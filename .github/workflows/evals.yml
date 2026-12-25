@@ -19,6 +19,9 @@ on:
       only:
         description: Only cases whose id contains this
         default: ""
+      model:
+        description: Use only this one of the site's models, or rules for none
+        default: ""
 
 jobs:
   evals:
@@ -35,8 +38,10 @@ jobs:
           RPM: ${{ inputs.rpm }}
           ONLY: ${{ inputs.only }}
           SET: ${{ inputs.set }}
+          MODEL: ${{ inputs.model }}
         run: |
-          uv run python -m evals.run --url "$URL" --label "$LABEL" --rpm "$RPM" --set "$SET" --only "$ONLY"
+          uv run python -m evals.run --url "$URL" --label "$LABEL" --rpm "$RPM" --set "$SET" --only "$ONLY" \
+            ${MODEL:+--model "$MODEL"}
           cat "evals/results/$LABEL.md" >> "$GITHUB_STEP_SUMMARY"
           cat "evals/results/$LABEL.json"  # every conversation, readable in the log
       - uses: actions/upload-artifact@v4

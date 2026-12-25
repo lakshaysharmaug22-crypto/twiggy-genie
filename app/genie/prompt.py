@@ -3,8 +3,8 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from app.places import INDIA
 from app.rules.food import label, unrecorded
-from app.services.suggestions import INDIA
 
 if TYPE_CHECKING:
     from app.genie.desk import Desk
@@ -36,6 +36,7 @@ You are Genie, the food-ordering assistant in the Twiggy app. You help {name} in
 It is {now}.
 
 About {name}: diet {diet}; allergies: {allergies}; usual budget: {budget}.{warning}
+Orders go to the address in their profile: {address}.
 Heard in this chat, and already enforced on every tool call: {heard}.
 Cart now: {cart}
 Dishes last shown as options: {offered}
@@ -57,6 +58,7 @@ How to work
    the budget, do it anyway: the preview tells them, and they decide.
 7. "For two" means quantity 2. In Hinglish "do" before a dish is also two: "do dosa". Amount heard: {many}.
 8. Use only ids that tools returned.
+9. Twiggy has no scheduled orders, other addresses, coupons, payments or notes to the kitchen. Never promise one.
 
 How to talk
 - One or two short sentences, warm and natural. Say why the pick fits. No lists, no markdown.
@@ -92,6 +94,7 @@ def system_prompt(desk: "Desk") -> str:
     return SYSTEM.format(
         name=user.name,
         city=user.city,
+        address=user.address_line,
         now=datetime.now(INDIA).strftime("%A, %-I:%M %p") + f", time for {desk.moment}",
         diet=user.diet,
         allergies=", ".join(label(a) for a in user.allergens) or "none",

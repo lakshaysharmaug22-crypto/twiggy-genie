@@ -25,6 +25,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from app.genie import phrases
+from app.genie.cannot import cannot_do
 from app.genie.claims import amounts_in, is_supported, without_questions
 from app.genie.desk import Desk, Memory
 from app.genie.hindi import to_latin
@@ -53,7 +54,7 @@ from app.services.memory import Past
 
 
 class Turn(TypedDict, total=False):
-    message: str
+    message: str  # without what `hear` could answer already
     pick: str | None  # the dish card the user tapped, if that is how they answered
     note: str  # something that happened to the cart before anything else
     lost: list[str]  # dishes that had to leave the cart, so something similar can be offered
@@ -72,6 +73,8 @@ Node = Runtime[Desk]
 
 def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
     """Ask, act or place. Plain rules, so the answer to "why did it do that?" is always in this function."""
+    if not message:  # "yes, but to my office": answered by `hear`, and it is not a yes to the bill as it is
+        return "again" if cart_lines else "clarify"
     if memory.waiting_for in ("yes", "second_yes"):
         if is_yes(message):
             return "place"
@@ -102,19 +105,24 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
 
 
 async def hear(state: Turn, runtime: Node) -> dict:
-    desk, message = runtime.context, state["message"]
-    memory = desk.memory
+    desk, memory = runtime.context, runtime.context.memory
+    topics, message = cannot_do(state["message"])
     desk.bill_was_waiting = memory.waiting_for in ("yes", "second_yes")
     if lifts_diet(message):
         memory.heard["diet"] = None
     memory.add(listen(message))
     memory.many = quantity(message) or memory.many
-    memory.hinglish = in_hinglish(message) or (memory.hinglish and len(message.split()) <= 3)
+    memory.hinglish = in_hinglish(state["message"]) or (memory.hinglish and len(message.split()) <= 3)
     desk.hands.names |= {dish["dish_id"]: dish["name"] for dish in memory.offered}
     desk.hands.names |= {dish.dish_id: dish.name for dish in desk.past.last_order}
     desk.emit("heard", {k: v for k, v in memory.heard.items() if v})
     await desk.hands.look_at_cart()
-    return await _take_out_unsafe(desk)
+    turn = await _take_out_unsafe(desk) | {"message": message}
+    if topics:
+        said = " ".join(topic.say(desk.user.address_line, memory.hinglish) for topic in topics)
+        turn["note"] = " ".join(filter(None, [said, turn.get("note")]))
+        turn["aside"] = " ".join(filter(None, [f"I have told them: {said}", turn.get("aside")]))
+    return turn
 
 
 async def _take_out_unsafe(desk: Desk) -> dict:

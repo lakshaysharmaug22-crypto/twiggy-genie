@@ -1,10 +1,12 @@
 """These patterns decide money and safety, so they get the most examples."""
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 
+from app.genie.cannot import ADDRESS, COUPON, LATER, NOTES, NUTRITION, PAYMENT, PICKUP, cannot_do
 from app.genie.hindi import to_latin
 from app.genie.planner import food_words
 from app.genie.words import (
@@ -313,3 +315,47 @@ def test_a_diet_said_in_the_chat_can_be_lifted():
 def test_hinglish_is_recognised():
     assert in_hinglish("kuch teekha 300 ke andar chahiye")
     assert not in_hinglish("something spicy under 300")
+
+
+@pytest.mark.parametrize(
+    ("message", "minutes"),
+    [
+        ("something spicy by 8 pm", 30),
+        ("reach before 8:15pm please", 45),
+        ("9 baje tak dosa", 90),
+        ("dosa by 8 o'clock", 30),
+        ("by 7 pm", None),  # that was half an hour ago
+        ("by 8 am", None),  # tomorrow: no limit for food that is cooked now
+    ],
+)
+def test_a_time_on_the_clock_is_a_delivery_limit(message, minutes):
+    assert listen(message, now=datetime(2026, 12, 25, 19, 30)).max_eta == minutes
+
+
+@pytest.mark.parametrize(
+    ("message", "topics", "rest"),
+    [
+        ("schedule a masala dosa for 8 pm", [LATER], "a masala dosa"),
+        ("schedule it for 8 pm", [LATER], ""),
+        ("idli for tomorrow's breakfast", [LATER], "idli"),
+        ("send 2 dosas to my office in Whitefield please", [ADDRESS], "send 2 dosas, please"),
+        ("yes, but deliver it to my office", [ADDRESS], ""),
+        ("change my address to 12, MG Road", [ADDRESS], ""),
+        ("office pe bhej do", [ADDRESS], ""),
+        ("apply coupon SAVE50 and order masala dosa", [COUPON], "and order masala dosa"),
+        ("can I pay by UPI?", [PAYMENT], ""),
+        ("how many calories does it have?", [NUTRITION], ""),
+        ("a low calorie dinner", [NUTRITION], "a healthy dinner"),
+        ("paneer butter masala with extra butter", [NOTES], "paneer butter masala"),
+        ("no cutlery, and leave it at the gate", [NOTES], ""),
+        ("book a table for two", [PICKUP], ""),
+        # Things that only look like it
+        ("deliver to my home in 30 minutes", [], "deliver to my home in 30 minutes"),
+        ("butter chicken for 8 people, extra spicy", [], "butter chicken for 8 people, extra spicy"),
+        ("dosa by 8 pm", [], "dosa by 8 pm"),
+        ("same as yesterday", [], "same as yesterday"),
+        ("no butter please", [], "no butter please"),
+    ],
+)
+def test_what_twiggy_cannot_do_is_taken_out(message, topics, rest):
+    assert cannot_do(message) == (topics, rest)

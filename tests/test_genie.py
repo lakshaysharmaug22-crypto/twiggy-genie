@@ -71,6 +71,26 @@ def test_make_it_two_then_swap_for_something_milder(talk):
     assert after["spice_level"] < before["spice_level"]
 
 
+def test_it_says_what_twiggy_cannot_do(talk):
+    dosa, later, yes = talk(VEG, "masala dosa to my office in Whitefield", "schedule it for 8 pm", "yes")
+    assert "City centre, Bengaluru" in dosa.text, "it names the address the order really goes to"
+    assert "can't hold an order for later" in later.text
+    assert later.preview["cart"] == dosa.preview["cart"], "8 pm is not an amount and not a dish"
+    assert yes.order["deliver_to"] == "City centre, Bengaluru"
+
+
+def test_yes_to_another_address_is_not_a_yes(talk):
+    _, reply = talk(VEG, "masala dosa", "yes, but deliver it to my office")
+    assert reply.order is None
+    assert reply.usage["waiting_for"] == "yes"
+
+
+def test_something_spicier_from_the_same_menu(talk):
+    mild, hot = talk(VEG, "masala dosa", "swap it for something spicier")
+    before, after = mild.preview["cart"]["lines"][0], hot.preview["cart"]["lines"][0]
+    assert after["spice_level"] > before["spice_level"]
+
+
 def test_one_clarifying_question_then_it_acts(talk):
     vague, still_vague = talk(VEG, "something nice", "anything")
     assert vague.text.endswith("?")
@@ -507,3 +527,10 @@ def test_when_the_model_is_down_the_planner_takes_over(site, make_user):
 )
 def test_claims_are_checked_against_the_tools(text, allowed):
     assert is_supported(text, {343}, order_seen=False) is allowed
+
+
+@pytest.mark.parametrize(("only", "models"), [(None, ["big", "small"]), ("small", ["small"]), ("rules", [])])
+def test_evals_can_pick_one_model(monkeypatch, only, models):
+    monkeypatch.setattr(llm, "_resting_until", {})
+    monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small"))
+    assert llm.GeminiTurn("", [], [], only)._models == models
