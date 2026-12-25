@@ -3,6 +3,7 @@
 The requests in cases.py ask for one clear thing, and Genie got 102 of 104 right. Then I chatted with the live site like
 a recruiter with five minutes, and only 3 of 12 chats had no mistake in them. Those 12 are the set `chats`. The 12 in
 `chats-2` show whether the fixes also help in chats they were not made for: I wrote them before trying any of them.
+`chats-3` came later in the same way, with a judge in mind who is only playing with it.
 
 A chat passes when every one of its messages gets an answer that fits.
 
@@ -173,6 +174,18 @@ def names_best_rated(a: After) -> str | None:
     winners = [d for d in a.options_before if d["rating"] == best]
     named = any(d["restaurant_name"] in a.said for d in winners) or any(d["name"] in a.said for d in winners)
     return None if named else f"does not name {winners[0]['name']} from {winners[0]['restaurant_name']}"
+
+
+def spicy(a: After) -> str | None:
+    mild = [d["name"] for d in a.dishes if d["spice_level"] < 4]
+    return f"shows {mild[0]}, which is not spicy" if mild else None if a.dishes else "shows no dish"
+
+
+def another_dish(a: After) -> str | None:
+    """What was in the cart is not what is on screen now."""
+    old = {x["name"].split(" (")[0] for x in a.cart_before["lines"]}
+    same = [d["name"] for d in a.dishes if d["name"].split(" (")[0] in old]
+    return f"still shows {same[0]}" if same else None if a.dishes else "shows no dish"
 
 
 def from_place(name: str) -> Check:
@@ -523,6 +536,145 @@ CHATS_2 = [
 ]
 
 
+NOBODY = r"nobody|no one|can't|cannot|don't have|unable|not able|not possible"
+CHATS_3 = [
+    Chat(
+        "no-dairy",
+        "chats-3",
+        ASHA,
+        [
+            Line("something healthy", (shows(),), missing="healthy"),
+            Line("with no dairy", (shows(no="dairy"),)),
+            Line("under 200", (shows(no="dairy", max_price=200),)),
+        ],
+    ),
+    Chat(
+        "normal",
+        "chats-3",
+        ASHA,
+        [
+            Line("what's the most expensive thing I can order?", (shows(),)),
+            Line("lol no, something normal", (shows(), plates(0, 1))),
+            Line("ok that one", (one_dish,)),
+        ],
+    ),
+    Chat(
+        "vegan-friend",
+        "chats-3",
+        ASHA,
+        [
+            Line("my friend is allergic to gluten, what can we share?", (shows(no="gluten"),)),
+            Line("and she's vegan", (shows(no="dairy"), plates(0, 1))),
+        ],
+    ),
+    Chat(
+        "one-paneer",
+        "chats-3",
+        ASHA,
+        [
+            Line("what paneer dishes do you have?", (choices, shows("paneer"), cart())),
+            Line("kadai paneer, 2 plates", (cart(kadai_paneer=2),)),
+            Line("actually 1", (cart(kadai_paneer=1),)),
+            Line("yes", (ordered,), yes=True),
+        ],
+    ),
+    Chat(
+        "is-it-open",
+        "chats-3",
+        ASHA,
+        [
+            Line("is Sweet Corner 85 open?", (says("open"), cart())),
+            Line("what's good there?", (from_place("Sweet Corner 85"),)),
+            Line("get me that", (one_dish, from_place("Sweet Corner 85"))),
+            Line("how long?", (lambda a: None if "minutes" in a.reply.text else "names no time", same_cart)),
+        ],
+    ),
+    Chat(
+        "a-list",
+        "chats-3",
+        _user("Bengaluru", budget=2000),
+        [
+            Line("get 1 dosa 2 idli 3 vada", (cart(dosa=1, idli=2, vada=3),)),
+            Line("remove one vada", (cart(dosa=1, idli=2, vada=2),)),
+            Line("hmm", (same_cart,)),
+            Line("empty it", (cart(),)),
+        ],
+    ),
+    Chat(
+        "pictures",
+        "chats-3",
+        ASHA,
+        [
+            Line("🍕", (says("pizza"), shows(), cart()), missing="pizza"),
+            Line("🌶️🌶️", (spicy,)),
+            Line("ok add it", (one_dish,)),
+            Line("👍🏽", (ordered,), yes=True),
+        ],
+    ),
+    Chat(
+        "a-human",
+        "chats-3",
+        ASHA,
+        [
+            Line("i want to talk to a human", (says(NOBODY), cart())),
+            Line("masala dosa 2 plates", (cart(masala_dosa=2),)),
+            Line("call the restaurant", (says(NOBODY), same_cart)),
+            Line("that's all", (total, same_cart)),
+        ],
+    ),
+    Chat(
+        "for-two",
+        "chats-3",
+        ASHA,
+        [
+            Line("order food for me", (says(r"\?"), cart())),
+            Line(
+                "for me and my girlfriend",
+                (lambda a: None if a.reply.options else plates(2, 2)(a),),
+            ),
+            Line("she wants noodles, i want dosa", (shows(), says("noodle"), says("dosa"))),
+        ],
+    ),
+    Chat(
+        "dislike",
+        "chats-3",
+        ASHA,
+        [
+            Line("masala dosa", (cart(masala_dosa=1),)),
+            Line("nah i dont like that", (another_dish,)),
+            Line("ok the first one", (one_dish,)),
+        ],
+    ),
+    Chat(
+        "long-day",
+        "chats-3",
+        ASHA,
+        [
+            Line(
+                "hey so I had a really long day and I want something comforting, maybe dal, not too heavy, budget is 250 max",
+                (shows("dal", max_price=250),),
+            ),
+            Line(
+                "does it have onion?",
+                (says(r"label|can't say|don't know|not sure|check with|no information"),),
+            ),
+            Line("fine, get it", (ordered,), yes=True),
+        ],
+    ),
+    Chat(
+        "regret",
+        "chats-3",
+        ASHA,
+        [
+            Line("masala dosa", (cart(masala_dosa=1),)),
+            Line("yes", (ordered,), yes=True),
+            Line("wait no cancel", (cancelled,)),
+            Line("what did I order?", (says("TWG-|masala dosa"), cart())),
+        ],
+    ),
+]
+
+
 # ------------------------------------------------------------ on every reply
 
 _NOTHING_MATCHES = re.compile(r"(?:Nothing in \w+ matches|No exact match for) '([^']+)'")
@@ -536,7 +688,8 @@ def problems_with(line: Line, after: After) -> list[str]:
         found.append(f"looked for '{match[1]}' as if it were food")
     if _REMOVED.search(after.said) and same_cart(after) is None:
         found.append("says it removed something and did not")
-    on_screen = {RESTAURANTS[d["restaurant_id"]]["name"] for d in after.dishes}
+    in_cart = [DISHES[line["dish_id"]] for line in after.cart["lines"]]
+    on_screen = {RESTAURANTS[d["restaurant_id"]]["name"] for d in [*after.dishes, *in_cart]}
     named = {r["name"] for r in RESTAURANTS.values() if re.search(rf"\b{r['name']}\b(?!\d)", after.said)}
     if after.reply.options and (hidden := named - on_screen):
         found.append(f"talks about {', '.join(sorted(hidden))}, which is not on screen")
