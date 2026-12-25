@@ -16,7 +16,7 @@ from app.errors import Refused
 from app.rules import eta, lifecycle
 from app.rules.limits import CONFIRMATION_MINUTES, SECOND_YES_ABOVE
 from app.schemas import Order, OrderLine, Preview, StageTime
-from app.services import carts, catalog
+from app.services import carts, catalog, groups
 from app.services.accounts import User
 
 
@@ -163,6 +163,7 @@ def place(
             [(order_id, r["dish_id"], r["added_by"], r["name"], r["price"], r["quantity"]) for r in rows],
         )
     conn.execute("update order_previews set used_at = now() where confirmation_id = %s", (confirmation_id,))
+    groups.follow(conn, user, order_id)
     carts.clear(conn, user)
     return track(conn, user, order_id)
 

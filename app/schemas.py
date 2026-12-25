@@ -135,6 +135,25 @@ class Order(BaseModel):
     message: str
 
 
+class GroupLink(BaseModel):
+    code: str = Field(description="Shown once. Friends open /g/<code>")
+    expires_at: datetime
+
+
+class GroupOrder(BaseModel):
+    """What a friend sees. No address, no budget and no account details of the host."""
+
+    host: str = Field(description="First name of the person ordering")
+    city: str
+    restaurant_id: str | None
+    restaurant_name: str | None
+    lines: list[CartLine]
+    total: int
+    status: Stage | None = Field(default=None, description="Set once the host has placed the order")
+    minutes_left: int | None = None
+    expires_at: datetime
+
+
 class Profile(BaseModel):
     diet: Diet
     allergens: list[str]

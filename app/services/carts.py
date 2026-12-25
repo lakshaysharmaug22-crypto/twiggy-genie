@@ -14,6 +14,7 @@ from app.services import catalog
 from app.services.accounts import User
 
 Mode = Literal["add", "set"]
+_LINE = ("dish_id", "name", "quantity", "veg_type", "jain_friendly", "spice_level", "allergens", "added_by")
 
 
 def lock(conn: Connection, user: User) -> dict:
@@ -161,6 +162,13 @@ def check_everything(user: User, cart: dict, rows: list[dict]) -> None:
         )
 
 
+def to_lines(rows: list[dict]) -> list[CartLine]:
+    return [
+        CartLine(unit_price=r["price"], line_total=r["price"] * r["quantity"], **{k: r[k] for k in _LINE})
+        for r in rows
+    ]
+
+
 def to_cart(user: User, rows: list[dict]) -> Cart:
     total = sum(r["price"] * r["quantity"] for r in rows)
     over = user.default_budget is not None and total > user.default_budget
@@ -173,21 +181,7 @@ def to_cart(user: User, rows: list[dict]) -> Cart:
     return Cart(
         restaurant_id=rows[0]["restaurant_id"] if rows else None,
         restaurant_name=rows[0]["restaurant_name"] if rows else None,
-        lines=[
-            CartLine(
-                dish_id=r["dish_id"],
-                name=r["name"],
-                quantity=r["quantity"],
-                unit_price=r["price"],
-                line_total=r["price"] * r["quantity"],
-                veg_type=r["veg_type"],
-                jain_friendly=r["jain_friendly"],
-                spice_level=r["spice_level"],
-                allergens=r["allergens"],
-                added_by=r["added_by"],
-            )
-            for r in rows
-        ],
+        lines=to_lines(rows),
         total=total,
         eta_minutes=eta.eta_minutes([r["prep_minutes"] for r in rows], catalog.km_to(user, rows[0]))
         if rows

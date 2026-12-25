@@ -162,3 +162,5 @@ create table if not exists group_links (
     expires_at timestamptz not null,
     closed_at  timestamptz
 );
+alter table group_links add column if not exists order_id text references orders(id);  -- set when the host orders, so friends can follow it
+create index if not exists group_links_user on group_links (user_id);

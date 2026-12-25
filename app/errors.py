@@ -11,6 +11,7 @@ class Refused(Exception):
 
     HTTP_STATUS: ClassVar[dict[str, int]] = {
         "NOT_FOUND": 404,
+        "LINK_CLOSED": 410,
         "NOT_SIGNED_IN": 401,
         "WRONG_LOGIN": 401,
         "TOO_MANY_TRIES": 429,
