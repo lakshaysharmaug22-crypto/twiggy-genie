@@ -49,7 +49,7 @@ export default function Account({ start, onClose, onEnter }: Props) {
   }
 
   return (
-    <Drawer title={mode === "log in" ? "Log in" : "Create your account"} onClose={onClose}>
+    <Drawer title={mode === "log in" ? "Log in" : "Sign up"} onClose={onClose}>
       <form className="form" onSubmit={submit}>
         {mode === "sign up" && (
           <label className="field">
@@ -103,12 +103,12 @@ export default function Account({ start, onClose, onEnter }: Props) {
           {problem}
         </p>
         <button className="primary" disabled={busy}>
-          {mode === "log in" ? "Log in" : "Create account"}
+          {mode === "log in" ? "Log in" : "Sign up"}
         </button>
         <p className="form-switch">
           {mode === "log in" ? "New here?" : "Already have an account?"}{" "}
           <button type="button" className="link" onClick={() => setMode(mode === "log in" ? "sign up" : "log in")}>
-            {mode === "log in" ? "Create an account" : "Log in"}
+            {mode === "log in" ? "Sign up" : "Log in"}
           </button>
         </p>
       </form>

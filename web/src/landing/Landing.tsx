@@ -36,7 +36,7 @@ export default function Landing({ onEnter }: { onEnter: (me: Me, message?: strin
               Log in
             </button>
             <button className="outline" onClick={() => setAccount("sign up")}>
-              Create account
+              Sign up
             </button>
           </nav>
         </header>
@@ -83,7 +83,7 @@ export default function Landing({ onEnter }: { onEnter: (me: Me, message?: strin
           <h2>Order from Claude or Cursor too</h2>
           <p className="band-lead">
             Twiggy is an MCP server, so other AI assistants can use the same eight tools as Genie, under the same rules.
-            Create an account, open Connect and copy your token.
+            Sign up, open Connect and copy your token.
           </p>
         </div>
         <pre className="snippet">
