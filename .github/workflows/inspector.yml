@@ -1,0 +1,21 @@
+name: MCP Inspector on the live site
+
+# The official client places, tracks and cancels one order over the public address.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site to test
+        default: https://twiggy-genie-pearl-kappa.vercel.app
+
+jobs:
+  inspector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: bash evals/inspector.sh "$URL"
+        env:
+          URL: ${{ inputs.url }}
