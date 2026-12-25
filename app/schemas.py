@@ -162,6 +162,8 @@ class Profile(BaseModel):
     )
     default_budget: int | None
     city: str
+    area: str | None
+    street: str
     address_line: str
 
 

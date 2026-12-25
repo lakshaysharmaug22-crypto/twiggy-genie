@@ -32,6 +32,8 @@ class User:
     allergens: tuple[str, ...]
     default_budget: int | None
     city: str
+    area: str | None
+    street: str
     address_line: str
     lat: float
     lng: float
@@ -71,7 +73,7 @@ def revoke_token(conn: Connection, token: str) -> None:
 
 
 _USER_COLUMNS = """u.id::text, u.name, u.email, p.diet, p.allergens, p.default_budget,
-                   p.city, p.address_line, p.lat, p.lng"""
+                   p.city, p.area, p.street, p.address_line, p.lat, p.lng"""
 
 
 def user_for_token(conn: Connection, token: str) -> User | None:
@@ -108,10 +110,9 @@ def create_user(
     default_budget: int | None,
     city: str,
     area: str | None = None,
-    address_line: str | None = None,
+    street: str = "",
     is_eval: bool = False,
 ) -> str:
-    lat, lng = locate(city, area) if city in CITY_CENTRES else (0.0, 0.0)
     try:
         user_id = conn.execute(
             "insert into users (email, password_hash, name, is_eval) values (%s, %s, %s, %s) returning id::text",
@@ -120,21 +121,22 @@ def create_user(
     except UniqueViolation:
         raise Refused("EMAIL_TAKEN", "An account with this email already exists. Log in instead.") from None
     conn.execute(
-        """insert into profiles (user_id, diet, allergens, default_budget, city, address_line, lat, lng)
-           values (%s, %s, %s, %s, %s, %s, %s, %s)""",
-        (
-            user_id,
-            diet,
-            read_allergens(allergens),
-            default_budget,
-            city,
-            address_line or f"{area or 'City centre'}, {city}",
-            lat,
-            lng,
-        ),
+        """insert into profiles (user_id, diet, allergens, default_budget, city, area, street, address_line, lat, lng)
+           values (%(id)s, %(diet)s, %(allergens)s, %(budget)s, %(city)s, %(area)s, %(street)s, %(address_line)s,
+                   %(lat)s, %(lng)s)""",
+        _address(city, area, street)
+        | {"id": user_id, "diet": diet, "allergens": read_allergens(allergens), "budget": default_budget},
     )
     conn.execute("insert into carts (user_id) values (%s)", (user_id,))
     return user_id
+
+
+def _address(city: str, area: str | None, street: str) -> dict:
+    """The address as columns: its parts, the line that is shown, and the point that deliveries go to."""
+    lat, lng = locate(city, area) if city in CITY_CENTRES else (0.0, 0.0)
+    street = " ".join(street.split()).strip(" ,")
+    line = ", ".join(part for part in (street, area or "City centre", city) if part)
+    return {"city": city, "area": area, "street": street, "address_line": line, "lat": lat, "lng": lng}
 
 
 def log_in(conn: Connection, email: str, password: str) -> str:
@@ -155,11 +157,11 @@ def update_profile(conn: Connection, user: User, changes: dict) -> User:
     """Change only the given fields. A new city or area also moves the delivery point."""
     if "allergens" in changes:
         changes["allergens"] = read_allergens(changes["allergens"])
-    if "city" in changes or "area" in changes:
-        city, area = changes.get("city", user.city), changes.pop("area", None)
-        changes["lat"], changes["lng"] = locate(city, area)
-        changes["city"] = city
-        changes.setdefault("address_line", f"{area or 'City centre'}, {city}")
+    if changes.keys() & {"city", "area", "street"}:
+        city = changes.get("city") or user.city
+        stays = city == user.city  # an area and a street belong to their city
+        area = changes.get("area", user.area if stays else None)
+        changes |= _address(city, area, changes.get("street", user.street if stays else "") or "")
     if changes:
         # Column names come from the request model, never from the user, so this string is safe.
         sets = ", ".join(f"{column} = %({column})s" for column in changes)
@@ -177,6 +179,8 @@ def profile_of(user: User) -> Profile:
         unrecorded_allergens=unrecorded(user.allergens),
         default_budget=user.default_budget,
         city=user.city,
+        area=user.area,
+        street=user.street,
         address_line=user.address_line,
     )
 

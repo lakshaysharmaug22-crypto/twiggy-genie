@@ -40,6 +40,7 @@ export default function Account({ start, onClose, onEnter }: Props) {
               default_budget: form.budget ? Number(form.budget) : null,
               city,
               area: form.area || null,
+              street: form.street,
             }),
       );
     } catch (error) {
@@ -93,6 +94,10 @@ export default function Account({ start, onClose, onEnter }: Props) {
                 </select>
               </label>
             </div>
+            <label className="field">
+              Flat, building and street
+              <input name="street" maxLength={120} autoComplete="street-address" />
+            </label>
             <label className="field">
               Usual budget for one order, in rupees
               <input name="budget" type="number" min={50} max={100000} defaultValue={500} inputMode="numeric" />

@@ -39,6 +39,7 @@ class SignUp(BaseModel):
     default_budget: int | None = Field(default=500, ge=50, le=100_000)
     city: CityIn
     area: str | None = None
+    street: str = Field(default="", max_length=120)
 
 
 class LogIn(BaseModel):
@@ -52,6 +53,7 @@ class ProfileChange(BaseModel):
     default_budget: int | None = Field(default=None, ge=50, le=100_000)
     city: CityIn | None = None
     area: str | None = None
+    street: str | None = Field(default=None, max_length=120)
 
 
 class EvalProfile(BaseModel):

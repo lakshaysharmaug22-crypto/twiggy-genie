@@ -73,6 +73,8 @@ export interface Profile {
   unrecorded_allergens: string[];
   default_budget: number | null;
   city: string;
+  area: string | null;
+  street: string;
   address_line: string;
 }
 
@@ -116,6 +118,7 @@ export interface SignUp {
   default_budget: number | null;
   city: string;
   area: string | null;
+  street: string;
 }
 
 /** The server said no, with a reason a person can read. */
@@ -154,7 +157,7 @@ export const api = {
   logIn: (email: string, password: string) => ask<Me>("POST", "/api/auth/login", { email, password }),
   signUp: (form: SignUp) => ask<Me>("POST", "/api/auth/signup", form),
   logOut: () => ask<void>("POST", "/api/auth/logout"),
-  saveProfile: (changes: Partial<Profile> & { area?: string }) => ask<Me>("PATCH", "/api/me/profile", changes),
+  saveProfile: (changes: Partial<Profile>) => ask<Me>("PATCH", "/api/me/profile", changes),
   mcpToken: () => ask<{ token: string }>("POST", "/api/me/mcp-token"),
   places: () => ask<Record<string, string[]>>("GET", "/api/places"),
   suggestions: () => ask<Suggestions>("GET", "/api/suggestions"),

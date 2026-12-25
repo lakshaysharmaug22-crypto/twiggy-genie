@@ -129,12 +129,17 @@ test("sign up, log out, log in, and get a token that works over MCP", async ({ p
   await page.getByLabel("Name").fill("Meera Nair");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("a long password");
+  await page.getByLabel("Flat, building and street").fill("12, Lake View");
   await page.getByRole("dialog").getByRole("button", { name: "Sign up" }).click();
   await page.getByRole("button", { name: "Log out" }).click();
   await page.getByRole("button", { name: "Log in" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("a long password");
   await page.getByRole("dialog").getByRole("button", { name: "Log in", exact: true }).first().click();
+
+  await page.getByRole("button", { name: "Meera Nair, your profile" }).click();
+  await expect(page.getByLabel("Flat, building and street")).toHaveValue("12, Lake View");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
 
   await page.getByRole("button", { name: "Connect" }).click();
   await page.getByRole("button", { name: "Create a token" }).click();

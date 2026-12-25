@@ -21,6 +21,8 @@ create table if not exists profiles (
     lng            double precision not null,
     updated_at     timestamptz not null default now()
 );
+alter table profiles add column if not exists area text;               -- one of the city's areas, null for its centre
+alter table profiles add column if not exists street text not null default '';  -- flat, building and street
 
 -- One table for web sessions, MCP tokens and eval tokens. Only the SHA-256 is stored,
 -- so a leaked database cannot be used to log in as anyone.

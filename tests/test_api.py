@@ -5,6 +5,8 @@ import uuid
 import httpx
 import pytest
 
+from app.services import accounts
+
 APP = {"X-Twiggy": "1"}  # what the web app sends with every change
 
 
@@ -127,6 +129,16 @@ def test_every_eval_token_is_a_new_user(site):
 
 def test_an_unknown_diet_is_refused_not_guessed(site):
     assert httpx.post(f"{site}/api/eval/token", json={"diet": "pescatarian"}).status_code == 422
+
+
+def test_the_address_keeps_its_parts_when_one_of_them_changes(run, make_user):
+    user = make_user(city="Pune", area="Kothrud", street=" 12,  Paud Road ")
+    assert user.address_line == "12, Paud Road, Kothrud, Pune"
+    moved = run(accounts.update_profile, user, {"area": "Camp"})
+    assert moved.address_line == "12, Paud Road, Camp, Pune"
+    assert (moved.lat, moved.lng) != (user.lat, user.lng)
+    away = run(accounts.update_profile, moved, {"city": "Mumbai"})
+    assert away.address_line == "City centre, Mumbai", "an area and a street belong to their city"
 
 
 def test_every_demo_visitor_gets_their_own_account_with_a_usual(site):

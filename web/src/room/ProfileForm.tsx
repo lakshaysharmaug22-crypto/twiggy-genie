@@ -13,7 +13,8 @@ export default function ProfileForm({ me, onMe, onClose }: { me: Me; onMe: (me: 
   const [budget, setBudget] = useState(profile.default_budget?.toString() ?? "");
   const [places, setPlaces] = useState<Record<string, string[]>>({});
   const [city, setCity] = useState(profile.city);
-  const [area, setArea] = useState("");
+  const [area, setArea] = useState(profile.area ?? "");
+  const [street, setStreet] = useState(profile.street);
   const [problem, setProblem] = useState("");
 
   useEffect(() => {
@@ -23,14 +24,15 @@ export default function ProfileForm({ me, onMe, onClose }: { me: Me; onMe: (me: 
   async function save(event: FormEvent) {
     event.preventDefault();
     const extra = others.split(",").map((word) => word.trim()).filter(Boolean);
-    const moved = city !== profile.city || area ? { city, ...(area && { area }) } : {};
     try {
       onMe(
         await api.saveProfile({
           diet,
           allergens: [...allergens, ...extra],
           default_budget: budget ? Number(budget) : null,
-          ...moved,
+          city,
+          area: area || null,
+          street,
         }),
       );
       onClose();
@@ -78,13 +80,23 @@ export default function ProfileForm({ me, onMe, onClose }: { me: Me; onMe: (me: 
           <label className="field">
             Area
             <select value={area} onChange={(event) => setArea(event.target.value)}>
-              <option value="">{city === profile.city ? profile.address_line.split(",")[0] : "City centre"}</option>
+              <option value="">City centre</option>
               {(places[city] ?? []).map((name) => (
                 <option key={name}>{name}</option>
               ))}
             </select>
           </label>
         </div>
+        <label className="field">
+          Flat, building and street
+          <input
+            value={street}
+            maxLength={120}
+            autoComplete="street-address"
+            onChange={(event) => setStreet(event.target.value)}
+          />
+          <small>Orders only go to this address. No message and no menu can change it.</small>
+        </label>
         <p className="form-problem" role="alert">
           {problem}
         </p>
