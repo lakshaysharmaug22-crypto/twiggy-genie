@@ -57,7 +57,7 @@ _EITHER = re.compile(r"\b(?:or|ya|diff(?:erence)?|vs|versus)\b")
 # Something to eat is wanted, and no dish is named: then the best dish that fits is an answer.
 _ANYTHING = re.compile(
     r"\b(?:something|anything|some|kuch|food|khana|eat|hungry|bhook\w*|meal|lunch|dinner|breakfast|snack|surprise|"
-    r"choose|decide|pick|recommend|suggest|order|craving|delicious|tasty|feed|near(?:by| me)|closest|whatever|quick|try)\b"
+    r"choose|decide|pick|recommend|suggest|order|craving|delicious|tasty|feed|near(?:by| me)|closest|whatever|quick|try|side)\b"
 )
 # "Something milder": what the new dish must be, next to the one it replaces.
 _CHEAPER = "cheaper"
@@ -86,7 +86,7 @@ _ORDER_BY = {
         r"\b(?:cheap|cheapest|lowest price|sast[aei]|affordable|(?:budget|pocket)[- ]friendly|on a (?:tight )?budget)\b"
     ),
     "eta": re.compile(r"\b(?:fastest|quick(?:est)?|asap|jaldi|hurry|rush|near(?:est|by| me)|closest)\b"),
-    "rating": re.compile(r"\b(?:top|best|highest) rated\b"),
+    "rating": re.compile(r"\b(?:top|best|better|highest|higher) rat(?:ed|ing)\b|\bbetter one\b"),
 }
 
 
@@ -320,6 +320,9 @@ async def _order(desk: Desk, text: str, many: int | None) -> str:
     if not wants_food(text) and not many:
         if _WHY.search(text) and desk.memory.offered and desk.history:  # the reason was in the last reply
             return without_questions(desk.history[-1][1])
+        if desk.hands.cart["lines"] and is_vague(text):  # "great choice", "hmm okay": the bill once more
+            desk.hands.cart_changed = True
+            return ""
         return phrases.lost(desk.memory.hinglish)
     if desk.hands.cart["lines"] and not adds(text):
         return await _refine(desk, text)

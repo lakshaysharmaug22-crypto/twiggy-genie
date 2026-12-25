@@ -34,7 +34,8 @@ WITH_A_BILL = {
     "and 2 for my parents | remove everything except dosa | ok let's do one | double it | I want 3 | reduce it to 1 | go with 2 | "
     "cancel one | take one off",
     # Questions that code can answer
-    "the_bill": "how long will it take | when will it reach | how much is it | will it reach before that? | is that the fastest you can do?",
+    "the_bill": "how long will it take | when will it reach | how much is it | will it reach before that?",
+    "sooner": "is that the fastest you can do? | too slow | that's too long | anything quicker? | I can't wait that long | can it come sooner",
     "contains": "isme nuts to nahi hai? | is there any dairy in this? | are you sure it has no peanuts? | without egg right?",
     "how_far": "how far is the restaurant?",
     "per_head": "how much is that per person?",
@@ -43,12 +44,12 @@ WITH_A_BILL = {
     "facts": "what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai",
     "not_in_it": "ok without coffee then | skip the naan",
     "the_cart": "show cart | what's in my cart? | what did you pick for me?",
-    "why": "why this one | whats the rating of this place | why is it the best | is that the one you'd recommend?",
+    "why": "why this one | do you recommend it | whats the rating of this place | why is it the best | is that the one you'd recommend?",
     "my_profile": "where will you deliver",
     "something_else": "i don't want dosa | not dosa, something else | any other options? | what else do they have",
     "elsewhere": "other restaurants? | not this restaurant | same thing from another restaurant",
     # The bill stays, with a fixed answer above it
-    "again": "fine, I'll take the dosa | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | fine whatever | "
+    "again": "fine, I'll take the dosa | does it come with chutney? | can i pay later | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | fine whatever | "
     "how big is it? | is this enough for two people?",
     # Somebody has to choose, or to understand more
     "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | still too much | nope, too spicy | "

@@ -164,7 +164,7 @@ _THERE = re.compile(r"\b(?:there|their|they|wahan)\b")
 _MY_PROFILE = re.compile(
     r"\b(?:what|which|kya)\b.*\b(?:my|mera|meri) (?:address|budget|diet|allerg\w+|profile)\b|"
     r"\bwhere (?:will|do|are|is) (?:you|it|this|they) (?:be )?(?:deliver\w*|going|sen[dt])\b|"
-    r"\bam i allergic\b|\bdo i have (?:any )?allerg\w+\b"
+    r"^\W*(?:my |the |delivery )*address\W*$|\bam i allergic\b|\bdo i have (?:any )?allerg\w+\b"
 )
 
 
@@ -305,25 +305,29 @@ async def something_else(desk: Desk, scene: Scene) -> str:
 # ---- about what is in the cart. `check` prints the bill again under the answer.
 
 _CART = re.compile(
-    r"\b(?:show|view|see|open|check|what(?:'?s| is) in)\b.*\b(?:cart|order)\b|\bwhat did you (?:pick|choose|add|get)\b"
+    r"\b(?:show|view|see|open|check|what(?:'?s| is) in)\b.*\b(?:cart|order)\b|\bwhat did you (?:pick|choose|add|get)\b|"
+    r"\brepeat (?:my |the )?order details\b|\bread (?:it|that|(?:my |the )?order) back\b"
 )
 _TOTAL = re.compile(r"^(?:(?:so|and|ok|what(?:'?s| is))\W+)*(?:the |my )?(?:total|bill)\b(?! of)")
 _BILL = re.compile(  # the total and the time are on it
     r"\btotal\b|^(?:the |my )?bill\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
     r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how much\W*$|\bhow long\b|"
-    r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come|arrive|get here|be here)\b|"
-    r"\b(?:fastest|quickest) you\b"
+    r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come(?! with)|arrive|get here|be here)\b|"
+    r"\bhow much (?:did you say|was (?:it|that))\b"
+)
+_SOONER = re.compile(
+    r"\b(?:faster|quicker|sooner)\b|\b(?:fastest|quickest) you\b|\b(?:too|so) (?:long|slow)\b|\bcan't wait (?:that|so|this) long\b"
 )
 _PER_HEAD = re.compile(
     r"\bper (?:head|person|kid|child|plate|guest|friend)\b|\bsplit\b|\b(?:pay|owe|cost|much)\b.*\beach\b|\bek (?:ka|bande ka) kitna\b"
 )
 _WHOSE = re.compile(r"\bwhich\b.*\b(jain|veg|vegetarian|non[ -]?veg)\b")  # "which one is the jain one?"
 _WHY = re.compile(
-    r"\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
+    r"\bdo you (?:really )?recommend (?:it|this|that)\b|\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
     r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bis (?:this|that|it) (?:the one|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
 )
 _HOW_FAR = re.compile(
-    r"\bhow (?:far|close|near)\b|\bdistance\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b"
+    r"\bhow (?:far|close|near)\b|\bdistance\b|\bwho (?:makes|made|cooks|sells) (?:it|this)\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b"
 )
 _IN_IT = re.compile(
     r"\b(?:it|this|that|these|they|first one|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|(?:ok|okay|fine) for|right(?=\W*$)|"
@@ -348,6 +352,18 @@ async def per_head(desk: Desk, scene: Scene) -> str:
 @_when(lambda s: s.lines and _CART.search(s.text) and not food_words(s.text))
 async def the_cart(desk: Desk, scene: Scene) -> str:
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+
+
+@_when(lambda s: s.lines and _SOONER.search(s.text) and not food_words(s.text))
+async def sooner(desk: Desk, scene: Scene) -> str:
+    """ "That's too slow": what arrives before it, or that nothing does."""
+    minutes, hinglish = desk.hands.cart["eta_minutes"], desk.memory.hinglish
+    want = {"max_eta_minutes": minutes - 1, "sort_by": "eta"}
+    found = (await desk.hands.use("search_restaurants", want, desk.heard)).data
+    if not found["exact_match"] or not found["restaurants"]:
+        return phrases.nothing_sooner(hinglish)
+    desk.offer(different_dishes(found["restaurants"]), scene.lines[-1]["dish_id"])
+    return phrases.sooner(minutes, hinglish)
 
 
 @_when(lambda s: s.about_cart and _BILL.search(s.text) and listen(s.text).max_total is None)

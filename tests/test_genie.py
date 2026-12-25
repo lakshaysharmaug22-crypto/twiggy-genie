@@ -455,6 +455,15 @@ def test_changes_of_an_order_with_two_dishes(talk, edit, left):
     assert {catalog.base_name(line["name"]): line["quantity"] for line in reply.cart["lines"]} == left
 
 
+def test_too_slow_shows_what_arrives_sooner(talk):
+    bill, quicker = talk(VEG, "idli", "too slow")
+    for dish in quicker.options:
+        assert dish["eta_minutes"] < bill.cart["eta_minutes"]
+    assert (
+        "arrive sooner" in quicker.text or "Nothing that fits your rules arrives in less than" in quicker.text
+    )
+
+
 def test_another_after_a_no_is_another_dish(talk):
     """ "Surprise me", "nah", "another": it once made that two plates of the first one."""
     first, _, others = talk(VEG, "surprise me", "nah", "another")

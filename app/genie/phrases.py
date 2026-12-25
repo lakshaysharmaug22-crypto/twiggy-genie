@@ -182,6 +182,20 @@ def nothing_else(hinglish: bool) -> str:
     )
 
 
+def sooner(minutes: int, hinglish: bool) -> str:
+    if hinglish:
+        return f"Isme lagbhag {minutes} minute lagenge. Yeh jaldi aayenge. Kaunsa chahiye?"
+    return f"This order takes about {minutes} minutes. These arrive sooner. Which one would you like?"
+
+
+def nothing_sooner(hinglish: bool) -> str:
+    return (
+        "Isse jaldi aapke liye kuch nahi aa sakta."
+        if hinglish
+        else "Nothing that fits your rules is quicker."
+    )
+
+
 def choices(count: int, hinglish: bool) -> str:
     if hinglish:
         return (

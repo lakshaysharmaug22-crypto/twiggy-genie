@@ -228,7 +228,7 @@ _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
 _SOMETHING_VEG = re.compile(
     r"(?<!\d )(?<!one )(?<!ek )(?<!two )(?<!and )(?<!aur )(?<!the )(?<!non )(?<!non-)\bveg (?:food|khana|meal|dinner|lunch|only|please|pls|"
     r"options?|dish(?:es)?|items?|things?|stuff|wal[aei]|hi|today|tonight)\b|^\W*veg\W*$|"
-    r"\b(?:something|anything|kuch|make it|all|going|want|sirf|only|just) (?:pure )?veg\b(?! (?:dum|biryani|hakka|noodles?|"
+    r"\b(?:something|anything|kuch|make it|all|going|want|sirf|only|just|but) (?:pure )?veg\b(?! (?:dum|biryani|hakka|noodles?|"
     r"manchurian|thali|fried|rice|rolls?|curry|pulao|pizza|burger|momos?|sandwich|salad|soup)\b)"
 )
 _NO_MEAT = re.compile(
@@ -422,7 +422,7 @@ def is_cancel(message: str) -> bool:
 
 _ASKS = re.compile(
     r"^(?:(?:so|and|but|wait|ok|okay|aur|hmm+|nice|great|(?:sounds|looks) \w+)\W+)*(?:"
-    r"(?:is|are|does|will|can|has) (?:it|this|that|they|these|those|the|my)\b|"
+    r"(?:is|are|does|will|can(?! \w+ be\b)|has) (?:it|this|that|they|these|those|the|my)\b|"  # "can it be milder?" is a wish
     r"(?:(?:is|are) (?:[a-z']+ ){1,4}?|how )(?:spicy|mild|hot|sweet|veg|vegetarian|vegan|jain|safe|ok|okay|good|big|enough|fresh|oily)\b|"
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
     r"how [a-z]+ is (?:the|my)\b|what(?:'s| is) in (?:the|my)\b|"
@@ -464,12 +464,12 @@ def is_no(message: str) -> bool:
 
 SMALL_TALK = set(
     """
-    hmm hm um uh oh ah well hungry eat eating nice good better great tasty yummy delicious special whatever else different new
+    hmm hm um uh oh ah ok okay well hungry eat eating nice good better great tasty yummy delicious special whatever else different new
     hello hi hey genie namaste favourite favorite can could would will should like love have having got
     let lets just really very quickly soon kuch accha acha achha khana khaana bhook lagi lag rahi
     raha hai hain mujhe mujhko chahiye do dedo de karo kar kardo mangwa mangao mangwao manga bhej
     bhejo bhejna bhejdo yaar bhai aaj abhi wala wali lao khilao krdo we us you your u pls plz thing things looking
-    feel feeling craving mood am are be recommend suggest suggestion choose pick decide help what
+    feel feeling craving mood am are be recommend suggest suggestion choose choice pick decide help what wow interesting lol haha
     which here there menu options available popular famous specials feed bored tired usual stuff
     sa si na batao bolo zara thoda venum beku kavali
     one everyone everybody all both them together share each enough team office family group party table people log aa keep total

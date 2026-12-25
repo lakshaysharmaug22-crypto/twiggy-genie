@@ -84,7 +84,7 @@ FEES = Topic(
 PAYMENT = Topic(
     _any(
         rf"\b(?:(?:i'll|i will|i want to|can i|let me) )?pay(?:ing)? (?:(?:by|with|via|using|through|on|in) )?(?:my )?(?:{_PAY}|cash|card|delivery)\b",
-        rf"\b(?:{_PAY})\b",
+        rf"\b(?:{_PAY})\b|\b(?:can i |i'll )?pay (?:later|after (?:delivery|that|i get it))\b",
         r"\b(?:how|when) (?:do|can|should|will) (?:i|we) pay\b|\bpayment (?:options?|methods?|modes?|link)\b|\brefund\b",
         r"\b(?:paise|paisa|payment) (?:kab|kaise|kahan)(?: \w+){0,2}",
     ),
@@ -106,6 +106,7 @@ PORTION = Topic(
     _any(
         r"\bhow (?:big|large) (?:is|are) (?:it|they|(?:the |a |one )?[a-z]+)\b|\bportion sizes?\b|\bhow many pieces\b[^.!?]*",
         r"\b(?:an? )?half (?:a )?(?:plate|portion)s?\b[^.!?]*|\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) enough for\b[^.!?]*",
+        r"\b(?:is there |do you have )?(?:an? |the )?(?:bigger|larger|smaller) (?:one|portion|size|plate|serving)s?\b[^.!?]*",
         r"\bkitn[ei] log(?:on)? ke liye\b[^.!?]*|\bwhich\b[^.!?]*\bfilling\b[^.!?]*",
     ),
     "Restaurants don't tell me how big a portion is, so I count one plate for each person.",
@@ -244,6 +245,7 @@ ONLY_THE_MENU = Topic(
     _any(
         r"\bhow (?:do|can) (?:i|we) (?:know|be sure)\b[^.!?]*|\b(?:is (?:it|this|that|the [a-z]+) )?halal\b",
         r"\bis (?:it|this|that|the [a-z]+) (?:really )?(?:fresh|organic|hygienic|clean|frozen|homemade|authentic)\b",
+        r"\b(?:does|do|will) (?:it|this|that|they) come with\b[^.!?]*|\bwhat (?:does it come|comes) with\b[^.!?]*",
     ),
     "I only know what a restaurant writes on its menu, so I can't say. Please ask them.",
     "Main sirf restaurant ka menu jaanta hoon, isliye pakka nahi keh sakta. Unse pooch lijiye.",
