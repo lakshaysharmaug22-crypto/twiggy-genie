@@ -43,7 +43,7 @@ from app.genie.claims import (
 )
 from app.genie.desk import Desk, Memory
 from app.genie.faq import fixed_answers
-from app.genie.foods import dishes_named
+from app.genie.foods import dishes_named, food_words
 from app.genie.loop import ask_model
 from app.genie.planner import group, meal_for, plan
 from app.genie.spelling import tidy
@@ -64,7 +64,7 @@ from app.genie.words import (
 )
 from app.rules.food import problems, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
-from app.services.catalog import base_name
+from app.services.catalog import base_name, split_words
 from app.services.memory import Past
 
 
@@ -102,15 +102,16 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
         (picks, "accept"),
         # a yes with no preview waiting, so show one; and "ok add it", about a dish that is on the bill already
         (cart_lines and (yes or thanks or quick.takes_what_is_there(message, cart_lines)), "again"),
+        (cart_lines and no and memory.on_screen, "again"),  # none of those: what is in the cart stays
         (thanks, "welcome"),
         (quick.question(message, cart_lines, memory.on_screen, memory.place), "tell"),
         (before and past.dishes(before[0]), "repeat"),
         (group(message) and not cart_lines, "work"),  # "we are five": that is enough to plan a meal
         (is_greeting(message) and vague, bill_or_ask),
-        (memory.asked, "work"),  # one question per request; after that, act on the best guess
+        (memory.asked and not no, "work"),  # one question per request; after that, act on the best guess
         (before, "clarify"),  # an earlier order that is not there
-        (points_back(message) and nothing_there, "clarify"),
-        (vague or yes or no, "clarify"),
+        (points_back(message) and nothing_there and not dishes_named(message), "clarify"),
+        (yes or no or (vague and not cart_lines), "clarify"),
     ]
     return next((node for holds, node in rules if holds), "work")
 
@@ -123,6 +124,13 @@ async def hear(state: Turn, runtime: Node) -> dict:
         memory.heard["diet"] = None
     new = listen(message)
     memory.add(new)
+    # "Nothing is under ₹150. The cheapest is Idli Sambar at ₹184", Genie said last, and they want it: the limit is gone.
+    nearest = phrases.nearest_told(desk.history[-1][1]) if desk.history else ""
+    foods, told = set(food_words(message)), set(split_words(nearest))
+    if nearest and (foods & told or (is_yes(message) and not memory.on_screen)):
+        memory.heard |= {"max_total": None, "max_price": None, "max_eta": None}
+        if foods <= told:
+            message = f"{quantity(message) or ''} {nearest}".strip()
     memory.many = quantity(message) or memory.many
     memory.hinglish = in_hinglish(state["message"]) or (
         memory.hinglish and len(state["message"].split()) <= 3
@@ -278,9 +286,12 @@ async def _put_in_cart(desk: Desk, dish_id: str) -> str:
 
 async def tell(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
-    answer, scene = quick.question(state["message"], desk.hands.cart["lines"], memory.on_screen, memory.place)
+    choosing = memory.on_screen
+    answer, scene = quick.question(state["message"], desk.hands.cart["lines"], choosing, memory.place)
     memory.waiting_for = "nothing"  # `check` prints an open bill again under the answer
-    return {"say": await answer(desk, scene)}
+    say = await answer(desk, scene)
+    desk.still_choosing(choosing)
+    return {"say": say}
 
 
 async def repeat(state: Turn, runtime: Node) -> dict:
@@ -341,23 +352,21 @@ async def clarify(state: Turn, runtime: Node) -> dict:
 
 async def work(state: Turn, runtime: Node) -> dict:
     desk, message = runtime.context, state["message"]
-    desk.memory.waiting_for = "nothing"
+    choosing, desk.memory.waiting_for = desk.memory.on_screen, "nothing"
     if not state.get("tries"):
         desk.hands.safe_point = desk.hands.cart
     say = None
     # A meal for a group is arithmetic. And after one more try, the model had its chance.
     if state.get("tries", 0) <= 1 and not meal_for(desk, message):
         say = await ask_model(desk, message, state.get("aside"), state.get("fix"))
-        if say is None:  # the app then says that the AI did not answer
-            desk.usage.failed = desk.usage.failed or ["no model is set up"]
     if say is None:
         await _take_back(desk)
         desk.model = None
         say = await plan(desk, message, state.get("lost", []))
+    desk.still_choosing(choosing)
     nothing_shown = not desk.hands.cart["lines"] and not desk.memory.offered
-    desk.memory.asked = (
-        say.endswith("?") and nothing_shown
-    )  # then the next message is the answer, so act on it
+    # then the next message is the answer, so act on it
+    desk.memory.asked = say.endswith("?") and nothing_shown
     return {"say": say, "fix": None}
 
 
@@ -506,9 +515,10 @@ def _checked(desk: Desk, say: str, message: str) -> str:
     if made_up:
         return phrases.cart_now(hands.cart, hinglish)
     if desk.memory.on_screen:
-        if desk.why_not and not says_why_not(say):
+        why = phrases.reason(desk.why_not)
+        if why and (phrases.nearest_told(why) or not says_why_not(say)):
             # "These are great too!", it once wrote, without a word about the peanut chikki
-            return phrases.offer(phrases.reason(desk.why_not), hinglish)
+            return phrases.offer(why, hinglish)
         return say or phrases.choices(len(desk.memory.on_screen), hinglish)
     return say
 

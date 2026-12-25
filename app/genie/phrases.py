@@ -470,6 +470,22 @@ def reason(message: str) -> str:
     return for_people(message).split(" Cuisines open")[0]
 
 
+_NEAREST = re.compile(r"\bThe (cheapest|fastest) is (.+?) (?:at ₹|in )\d")
+
+
+def nearest_told(reply: str) -> str:
+    """'Nothing that matches is under ₹150. The cheapest is Idli Sambar at ₹184.' -> 'cheapest Idli Sambar'"""
+    found = _NEAREST.search(reply)
+    return f"{found[1]} {found[2]}" if found else ""
+
+
+def nothing_fits(why: str, hinglish: bool) -> str:
+    """No dish at all is inside their limit. The nearest one costs more, so it needs a yes of its own."""
+    if not nearest_told(why):
+        return why
+    return f"{why} " + ("Phir bhi wahi le loon?" if hinglish else "Shall I take that one anyway?")
+
+
 def offer(why: str, hinglish: bool) -> str:
     return f"{why} " + ("Inmein se kuch chalega?" if hinglish else "Would one of these work instead?")
 

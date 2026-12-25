@@ -304,6 +304,25 @@ def test_something_spicier_from_the_same_menu(talk):
     assert after["spice_level"] > before["spice_level"]
 
 
+def test_the_nearest_dish_above_the_limit_needs_a_yes_of_its_own(talk):
+    hyderabad = {"diet": "veg", "allergens": [], "city": "Hyderabad", "budget": 500}
+    told, taken = talk(hyderabad, "something under 100", "ok fine")
+    assert not told.cart["lines"] and not told.options
+    assert "The cheapest is Idli Sambar at ₹184. Shall I take that one anyway?" in told.text
+    assert taken.cart["total"] == 184  # that very dish, and not a better one for more
+
+
+def test_a_named_dish_takes_the_place_of_what_genie_chose(talk):
+    chosen, named = talk(VEG, "I'm hungry, you decide", "idli")
+    assert chosen.cart["lines"]
+    assert [line["name"].split(" (")[0] for line in named.cart["lines"]] == ["Idli Sambar"]
+
+
+def test_amounts_of_dishes_on_the_bill_are_set_and_not_added(talk):
+    *_, both = talk(VEG, "masala dosa and medu vada", "one masala dosa and two medu vada")
+    assert [line["quantity"] for line in both.cart["lines"]] == [1, 2]
+
+
 def test_one_clarifying_question_then_it_acts(talk):
     vague, still_vague = talk(VEG, "something nice", "anything")
     assert vague.text.endswith("?")

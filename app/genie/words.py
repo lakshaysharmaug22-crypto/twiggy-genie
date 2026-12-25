@@ -54,7 +54,8 @@ _LIMIT_AFTER = re.compile(
 # "I have 200 rupees", "₹200 lunch", "300 mein kya milega": money without a word like "under" is a limit as well.
 _ANY_MONEY = re.compile(
     r"(?<!above )(?<!over )(?<!more than )(?<!at least )"
-    r"(?:(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)|\b(\d[\d,]*)\s*(?:₹|rs\b|rupees?|rupaye|rupay|rupaiye|bucks)|\b(\d{3,4}) (?:mein|me)\b)"
+    r"(?:(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)|\b(\d[\d,]*)\s*(?:₹|rs\b|rupees?|rupaye|rupay|rupaiye|bucks)|\b(\d{3,4}) (?:mein|me)\b|"
+    r"^(?:(?:ok|okay|no|then|make it)\W+)*(\d{3,4})(?: (?:then|max|only))*\W*$)"  # "150 then"
 )
 _FROM_TO = re.compile(  # "200 to 300 rupees", "20-30 minutes": the higher one is the limit
     r"\b(?:between \d{2,5} and|\d{2,5} ?(?:-|–|to)) ?(?=(?:₹|rs\.?)? ?\d{2,5}\b)"
@@ -197,12 +198,13 @@ _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
 
 
 # "She is vegetarian, I want chicken biryani": that diet is for her dish only, and the model picks one for each.
+_MEAT = re.compile(r"\b(?:chicken|mutton|(?:sea ?)?fish|seafood|prawns?|crab|eggs?|rogan josh|non ?-?veg)\b")
 _FOR_SOMEONE_ELSE = re.compile(
     r"\b(?:she|he|they|wife|husband|mom|mum|mother|dad|father|friends?|kids?|son|daughter|brother|sister|girlfriend|"
-    r"boyfriend|roommate|colleague|(?:one|two|some) of (?:us|them))(?:'s| is| are| eats?)? (?:a |an |pure |only )*"
-    r"(?:veg|vegetarian|vegan|jain|eggetarian)\b"
+    r"boyfriend|roommate|colleague|(?:one|two|some) of (?:us|them))"
+    r"(?:(?:'s| is| are| eats?)? (?:a |an |pure |only )*(?:veg|vegetarian|vegan|jain|eggetarian)\b|"
+    rf" (?:doesn't|does not|don't|do not|can't|won't) (?:eat|like|have|want) (?:any )?{_MEAT.pattern})"
 )
-_MEAT = re.compile(r"\b(?:chicken|mutton|fish|prawns?|crab|egg|rogan josh|non ?-?veg)\b")
 
 
 def eat_differently(message: str) -> bool:
@@ -216,8 +218,10 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
     """An allergy counts wherever it is mentioned, also in a question. A diet has to be a wish."""
     diet: Diet | None = None
     avoid: list[str] = []
+    if eat_differently(wishes):
+        wishes = _FOR_SOMEONE_ELSE.sub(" ", wishes)
     for pattern, kind, also_avoid in _DIETS:
-        if pattern.search(wishes) and not eat_differently(wishes) and not party(wishes):
+        if pattern.search(wishes) and not party(wishes):
             diet = stricter(kind, diet)
             avoid.extend(also_avoid)
     named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(wishes)]
@@ -295,7 +299,7 @@ YES = set(
 )
 _YES_PHRASES = re.compile(
     r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|order (?:it|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
-    r"(?:get|send|book|take) it|that's the one|^go(?: on)?$|"
+    r"(?:get|send|book|take) it|that's the one|^go(?: on)?$|^order(?: now)?$|"
     r"(?:sounds|looks|all) good|(?:sounds|looks) great|please do|of course|that works|works for me|"
     r"(?:theek|thik|sahi) hai|kar ?do|de ?(?:do|dijiye)|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
 )
@@ -303,11 +307,11 @@ AROUND_YES = set(
     """
     please thanks thank you it the my this order place get send book take now go ahead for do sounds looks good theek thik sahi
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
-    also is let's mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de
+    also is let's mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice awesome lovely
     """.split()
 )
 _NO = re.compile(
-    r"^(?:(?:actually|ok(?:ay)?|oh|hmm+|sorry|no|wait)\W+)*"
+    r"^(?:(?:actually|ok(?:ay)?|oh|hmm+|sorry|no|wait|then)\W+)*"
     r"(?:no|nope|nah|nahi|nahin|cancel(?: it| that| this| the order)?|stop|wait|not now|don't|do not|never ?mind|nvm|"
     r"leave it|forget it|nothing|kuch nahi|mat karo|rehne do|chhodo|chodo)"
     r"[\s.!]*(?:please|thanks|thank you)?[\s.!]*$"
@@ -347,9 +351,10 @@ def is_cancel(message: str) -> bool:
 _ASKS = re.compile(
     r"^(?:(?:so|and|but|wait|ok|okay|aur)\W+)*(?:"
     r"(?:is|are|does|will|can|has) (?:it|this|that|they|these|those|the|my)\b|"
+    r"(?:(?:is|are) (?:[a-z']+ ){1,4}?|how )(?:spicy|mild|hot|sweet|veg|vegetarian|vegan|jain|safe|good|big|enough|fresh|oily)\b|"
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
     r"how [a-z]+ is (?:the|my)\b|what(?:'s| is) in (?:the|my)\b|"
-    r"(?:kitn[aei]|kab)\b|kya (?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\bkya\b)"
+    r"(?:kitn[aei]|kab)\b|kya (?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\b(?:kya|kitn[aei])\b)"
 )
 _ANYTHING_LIKE_IT = re.compile(r"\b(?:there|anything|something|(?:do|have) you|you (?:have|got))\b")
 
@@ -386,7 +391,7 @@ def is_no(message: str) -> bool:
 
 SMALL_TALK = set(
     """
-    hungry eat eating nice good great tasty yummy delicious special whatever else different new
+    hmm hm um uh oh ah well hungry eat eating nice good great tasty yummy delicious special whatever else different new
     hello hi hey namaste favourite favorite can could would will should like love have having got
     let lets just really very quickly soon kuch accha acha achha khana khaana bhook lagi lag rahi
     raha hai hain mujhe mujhko chahiye do dedo de karo kar kardo mangwa mangao mangwao manga bhej
@@ -401,6 +406,7 @@ SMALL_TALK = set(
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.
 _YOUR_CALL = re.compile(
     r"\b(?:surprise me|(?<!would )(?<!do )(?<!did )you (?:choose|decide|pick)|your (?:choice|call)|anything is fine|kuch bhi|dealer's choice|up to you|"
+    r"what you(?:'d| would) (?:have|pick|get|order|eat)|"
     r"whatever you (?:like|think|want|say|recommend|suggest))\b"
 )
 
@@ -408,7 +414,8 @@ _YOUR_CALL = re.compile(
 def leaves_it_to_you(message: str) -> bool:
     """With dishes on screen, "any one" says the same."""
     text = message.lower()
-    return bool(_YOUR_CALL.search(text) or re.fullmatch(r"\W*any(?:thing|one| one| of them)?\W*", text))
+    any_one = r"\W*(?:ok(?:ay)?\W+)?(?:any(?:thing|one| one| of them)?|whatever|koi bhi)\W*"
+    return bool(_YOUR_CALL.search(text) or re.fullmatch(any_one, text))
 
 
 _POINTS_BACK = re.compile(
@@ -446,7 +453,7 @@ _ORDINALS = {
     "dusra": 1, "dusri": 1, "third": 2, "3rd": 2, "teesra": 2, "teesri": 2, "last": -1, "aakhri": -1,
 }  # fmt: skip
 _AROUND_CHOICE = set(
-    "the one ones option number wala wali dish plate plates portion portions x ll with".split()
+    "the one ones option number wala wali dish plate plates portion portions x ll with instead".split()
 )
 _BY_NUMBER = re.compile(r"\W*(?:(?:option|number|no) ?)?([1-3])\W*")  # "2", under three dishes to choose from
 
@@ -478,7 +485,7 @@ def clauses(message: str) -> list[str]:
 
 _ADDS = re.compile(  # and a dessert or a drink goes with a meal, unless it is "instead"
     r"\b(?:add|also|plus|bhi|along with|(?:goes )?with (?:it|this|that)|one more|as well|(?:on the|a) side|"
-    r"to (?:that|it|my (?:cart|order)))\b|\btoo\W*(?:please\W*)?$|^(?:and|aur) (?:an?|some|one|two|ek|do|\d+)\b|"
+    r"to (?:that|it|my (?:cart|order)))\b|\btoo\W*(?:please\W*)?$|^(?:and|aur|with) (?!(?:s?he|they|it|i|we|my|is|are|does|how|what|when|no|not)\b)(?!.*\b(?:less|instead|cheaper|milder)\b)|"
     r"\b(?:desserts?|something sweet|meetha|drinks?|coffee|tea|chai|lassi|juice)\b(?!.*\binstead\b)"
 )
 
@@ -491,7 +498,8 @@ def adds(message: str) -> bool:
 _USUAL = re.compile(r"\b(?:my |the )?usual\b|\b(?:hamesha|roz) (?:wala|wali)\b")
 _LAST_ORDER = re.compile(
     r"\bsame (?:as|like) (?:last time|before|yesterday)\b|\b(?:the )?same (?:order |thing )?again\b|"
-    r"\b(?:my |the )?(?:last|previous) (?:order|time)\b|\byesterday'?s (?:order|one|food|dinner|lunch)\b|"
+    r"\b(?:my |the )?(?:last|previous) order\b|\b(?:like|had|got|ordered|from) last time\b|"
+    r"\byesterday'?s (?:order|one|food|dinner|lunch|meal|thing)\b|"
     r"\b(?:repeat|re-?order)\b(?: (?:it|that|my|the)\b)?(?: last\b)?(?: order\b)?|\border (?:it|that|this) again\b|"
     r"\b(?:kal|pichl[ai]) (?:baar )?(?:wala|wali|jaisa)\b|\bpichl[ai] (?:baar|order)\b|\b(?:phir se )?wahi (?:wala|wali|phir)\b"
 )

@@ -41,20 +41,25 @@ from app.services.catalog import (
 
 # ------------------------------------------------------------ changes of an amount
 
-REMOVE = re.compile(r"\b(?:remove|delete|drop|take out|hata ?o|hata do|nikal do)\b")
+REMOVE = re.compile(
+    r"\b(?:remove|delete|drop|skip|leave out|take out|hata ?o|hata do|nikal do|chh?odo|rehne do)\b"
+)
 _EVERYTHING = re.compile(
     r"\b(?:remove|delete|clear|empty|take out|hata do|hatao)\b.*\b(?:everything|all|sab|cart)\b|"
     r"\b(?:sab|cart) (?:kuch )?(?:hata do|hatao|khaali)\b|\bstart (?:over|again|afresh)\b|"
     r"^\W*(?:please )?(?:empty|clear)(?: (?:it|that|out))*\W*(?:please)?\W*$"
 )
 _ONLY_THE = re.compile(r"\b(?:just|only|sirf) (?:the|that|this)\b")  # "just the dosa then"
-_AMOUNT_OF = re.compile(r"\b(?:make|change|set) the\b")  # "make the biryani two"
+_AMOUNT_OF = re.compile(
+    r"\b(?:make|change|set) (?!me\b)"
+)  # "make the biryani two", but not "make me two biryanis"
 _KNOWN = set(
     split_words(
         """
-        make change set it them that this those these to just only sirf remove delete drop take out off hata hatao nikal
+        make change set it them that this those these to just only sirf remove delete drop skip leave take out off hata hatao nikal
         add more less fewer kam another plate portion serving then but instead actually oh wait sorry no not quantity x double
         everything all cart clear empty start over again afresh sab one too much many enough ll d ve re m s gimme lemme with wahi
+        nahi nahin hi aur chhodo chodo rehne keep
         arrive arriving deliver delivery fast quick soon
         """
     )
@@ -64,7 +69,7 @@ _KNOWN = set(
     for w in words
     for word in split_words(w)
 }
-_NEXT_PART = re.compile(r"\s*(?:[,.;!]|\band\b|\baur\b|\bthen\b)+\s*")
+_NEXT_PART = re.compile(r"\s*(?:[,.;!]|\band\b|\baur\b(?!\W*$)|\bthen\b)+\s*")  # "ek aur" is one more
 
 
 def first_part(message: str) -> tuple[str, str]:
@@ -102,7 +107,8 @@ def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
     if extra := more(text):
         return [(line, max(line["quantity"] + extra, 0))]
     many = 0 if REMOVE.search(text) else quantity(f"just {text}" if is_number(text) else text)
-    sets_it = many == 0 or points_back(text) or _AMOUNT_OF.search(text) or not food_words(text)
+    # "2 masala dosas", with one on the bill, is how many they want. "Add 2 masala dosas" is not.
+    sets_it = many == 0 or points_back(text) or _AMOUNT_OF.search(text) or not adds(text)
     return [(line, many)] if many is not None and sets_it else None
 
 
@@ -153,7 +159,7 @@ _THE_ONE = re.compile(
 )
 _TAKE_IT = re.compile(  # "ok add it" with dishes on screen. With a bill on screen it is not a yes.
     r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order)?(?: me)? ?(?:it|that|this)(?: one)?"
-    r"\W*(?:then|please)?\W*$"
+    r"\W*(?:then|please)?\W*$|^(?!.*(?:n't|not)\b).*\bkeep (?:it|that|this)\W*$"
 )
 _ASKS = re.compile(
     r"\?\s*$|\bkya\W*$|^(?:(?:so|and|but|wait|ok|okay)\W+)*"
@@ -288,7 +294,8 @@ def question(
 
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
 _LAST = re.compile(
-    r"\bwhat (?:did|have) (?:i|we) (?:just |last )?order(?:ed)?\b|\bwhat was (?:my|our|the) (?:last |previous )?order\b"
+    r"\bwhat (?:did|have) (?:i|we) (?:just |last )?order(?:ed)?\b|\bwhat was (?:my|our|the) (?:last |previous )?order\b|"
+    r"\bdid (?:i|we) (?:spend|pay|have|get|eat) last time\b"
 )
 _TRACK = re.compile(
     r"\b(?:track|where is|where's|wheres|status|kahan|kaha)\b.*\b(?:order|food|khana|rider|delivery)\b|\btrack\b|"
@@ -308,7 +315,7 @@ async def _about_order(desk: Desk, tool: str, scene: Scene) -> str:
     return phrases.for_people(outcome.data["message"])
 
 
-@_when(lambda s: _CANCEL.search(s.text) or (is_cancel(s.text) and not s.lines))
+@_when(lambda s: _CANCEL.search(s.text) or (is_cancel(s.text) and not s.lines and not s.offered))
 async def cancel(desk: Desk, scene: Scene) -> str:
     return await _about_order(desk, "cancel_order", scene)
 
@@ -386,6 +393,7 @@ _AROUND_ELSE = (
         """
         no nah nope nahi hmm ok okay actually yaar lol ugh sorry but i don't dont do not like want this that it these those them
         any of one show give find get me something anything some choice choices option options dish dishes what are there have
+        without skip forget except than
         you got is please plz then can see kuch dikhao batao chahiye they the a
         """.split()
     )
@@ -394,10 +402,20 @@ _AROUND_ELSE = (
 _DISLIKE = re.compile(r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b")
 
 
+_LEFT_OUT = re.compile(r"\b(?:without|skip|no|forget|leave out)\b")
+
+
+def _only_not(scene: Scene) -> str:
+    """'ok without coffee then' -> 'coffee', with a bill on screen and when the message says nothing else."""
+    unwanted = not_wanted(scene.text)
+    around = set(re.findall(r"[a-z']+", scene.text.replace(unwanted, "")))
+    return unwanted if scene.lines and around <= _AROUND_ELSE else ""
+
+
 def _wants_another(scene: Scene) -> bool:
     """Nothing but that: "something else", "any other options?", "nah i don't like that", "no dosa"."""
-    if (unwanted := not_wanted(scene.text)) and scene.lines and line_meant(unwanted, scene.lines):
-        return set(re.findall(r"[a-z']+", scene.text.replace(unwanted, ""))) <= _AROUND_ELSE
+    if unwanted := _only_not(scene):
+        return line_meant(unwanted, scene.lines) is not None
     words = set(re.findall(r"[a-z']+", scene.text))
     return words <= _AROUND_ELSE and bool(words & _ELSE or _DISLIKE.search(scene.text))
 
@@ -405,6 +423,19 @@ def _wants_another(scene: Scene) -> bool:
 @_when(lambda s: not s.lines and (REMOVE.search(s.text) or _EVERYTHING.search(s.text)))
 async def nothing_to_remove(desk: Desk, scene: Scene) -> str:
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+
+
+@_when(
+    lambda s: (
+        (gone := _only_not(s))
+        and _LEFT_OUT.search(s.text)
+        and not line_meant(gone, s.lines)
+        and not s.allergens
+    )
+)
+async def not_in_it(desk: Desk, scene: Scene) -> str:
+    [gone] = dishes_named(_only_not(scene))[:1]
+    return phrases.not_in_cart(gone[0], desk.hands.cart, desk.memory.hinglish)
 
 
 @_when(lambda s: len(s.offered) > 1 and _ASKS.search(s.text) and _best_by(s.text, s.offered))
@@ -434,7 +465,7 @@ async def something_else(desk: Desk, scene: Scene) -> str:
 # ---- about what is in the cart. `check` prints the bill again under the answer.
 
 _BILL = re.compile(  # the total and the time are on it
-    r"\btotal\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
+    r"\btotal\b|^(?:the |my )?bill\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
     r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how much\W*$|\bhow long\b|"
     r"\bwhen (?:will|does) (?:it|this|they|(?:the |my )?food) (?:reach|come|arrive|get here|be here)\b"
 )
@@ -443,14 +474,14 @@ _PER_HEAD = re.compile(
 )
 _WHOSE = re.compile(r"\bwhich\b.*\b(jain|veg|vegetarian|non[ -]?veg)\b")  # "which one is the jain one?"
 _WHY = re.compile(
-    r"\bwhy (?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
-    r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)"
+    r"\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
+    r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bis (?:this|that|it) (?:the one|(?:any )?good\b(?! for)|worth it)"
 )
 _HOW_FAR = re.compile(
     r"\bhow (?:far|close|near)\b|\bdistance\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b"
 )
 _IN_IT = re.compile(
-    r"\b(?:it|this|that|these|they|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|(?:ok|okay|fine) for|"
+    r"\b(?:it|this|that|these|they|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|(?:ok|okay|fine) for|right(?=\W*$)|"
     r"can (?:i|he|she|they|my \w+) (?:eat|have))\b"
 )
 _FACT = re.compile(
@@ -493,7 +524,11 @@ async def how_far(desk: Desk, scene: Scene) -> str:
     return phrases.how_far(menu.data["restaurant"], desk.memory.hinglish)
 
 
-@_when(lambda s: s.about_cart and _ASKS.search(s.text) and _IN_IT.search(s.text) and s.not_labelled)
+@_when(
+    lambda s: (
+        (s.about_cart or s.offered) and _ASKS.search(s.text) and _IN_IT.search(s.text) and s.not_labelled
+    )
+)
 async def nobody_labels_that(desk: Desk, scene: Scene) -> str:
     return phrases.not_labelled(scene.not_labelled, desk.memory.hinglish)
 

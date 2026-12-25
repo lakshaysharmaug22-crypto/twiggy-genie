@@ -45,8 +45,14 @@ _ALL_OF_US = re.compile(
 )
 
 
+_EACH_THEIR_OWN = re.compile(r"(?<!one )\bfor (?:me|my)\b.*(?<!one) for (?:me|my|her|him)\b")
+
+
 def _company(text: str) -> int | None:
-    """'dinner for me, my wife and two kids' -> 4. None when nobody eats with somebody else."""
+    """'dinner for me, my wife and two kids' -> 4. None when nobody eats with somebody else, or each has a dish of
+    their own: "a dosa for me and an idli for my brother"."""
+    if _EACH_THEIR_OWN.search(text):
+        return None
     people, with_me, counted = 0, bool(_AND_ME.search(text)), False
     for who in _SOMEBODY.finditer(text):
         if who["many"]:
@@ -64,22 +70,24 @@ _SAME_AS = [
     (re.compile(r"\bhalf (?:a )?dozen\b"), "6"),
     (re.compile(r"\ba (?:dozen|darjan)\b"), "12"),
     (re.compile(r"\ba couple of\b"), "2"),
+    (re.compile(rf"\b{COUNT} (?:is|are) too (?:much|many)\b\W*"), "make it "),  # "3 is too much, 2"
     (re.compile(r"\b(?:for )?(?:both|the two) of (?:us|them)\b|\b(?:hum|un) dono\b"), "for 2"),
 ]
 _HOW_MANY = [
     re.compile(pattern)
     for pattern in (
-        rf"\b(?:make|change|set) (?:it|that|them|the [a-z ]+?)\s+(?:to )?{COUNT}\b",
+        rf"\b(?:make|change|set) (?!sure)(?:[a-z]+ ){{1,4}}?(?:to )?{COUNT}\b",
         rf"\b(?:quantity |x ?){COUNT}\b",
         rf"\b(?:only|just) {COUNT}\W*$",
-        rf"^(?:(?:actually|no|nahi|wait|sorry|oh|ok|okay|hmm+|make|sirf|bas|arre|yaar)\W+)+{COUNT}(?: only| hi| please| plz| then)*\W*$",
+        rf"^(?:(?:actually|no|nahi|wait|sorry|oh|ok|okay|hmm+|make|get|give|me|take|order|send|then|sirf|bas|arre|yaar)\W+)+"
+        rf"{COUNT}(?: only| hi| please| plz| then)*\W*$",
         rf"\b{COUNT} (?:is|are) (?:enough|fine|ok|okay)\b",
         rf"\b{COUNT} ?x\b",
         # but "one of them can't eat gluten" is no amount
         rf"\b{COUNT}\s+(?:plates?|portions?|servings?|of (?:it|this|these|those|that)|of them(?=\W*$|\W*(?:please|then|and)\b))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans"
         rf"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please)\s+){COUNT}"
-        r"\s+(?!min|rupee|rs\b|hour|km\b|star|more\b|for\b|of\b|is\b|are\b)[a-z]",
+        r"\s+(?!min|rupee|rs\b|hour|km\b|star|(?:more|for|of|is|are|with|without)\b)[a-z]",
     )
 ]
 # In Hinglish "do" is two: "bhai do dosa bhejo". In English it is a verb, so what follows matters.

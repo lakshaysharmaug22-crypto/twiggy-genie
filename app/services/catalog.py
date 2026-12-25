@@ -459,7 +459,8 @@ def _come_close(
         )
     else:
         names = {r["restaurant_name"] for r in rows}
-        similar = difflib.get_close_matches(want.text.title(), names, n=2, cutoff=0.6)
+        a_name = len(want.text.split()) > 1  # "chaat" is no mistake for Chaat Hub 1
+        similar = difflib.get_close_matches(want.text.title(), names, n=2, cutoff=0.6) if a_name else []
         near = [r for r in rows if r["restaurant_name"] in similar]
         why = f"There is no {want.text!r} in {user.city}. The closest name is {' or '.join(similar)}."
         why = why if similar else ""
@@ -510,12 +511,13 @@ def _order(user: User, want: Want, sort_by: SortBy) -> Callable[[dict], tuple]:
 
 def _sort_key(user: User, want: Want, sort_by: SortBy) -> Callable[[dict], tuple]:
     def best(row: dict) -> tuple:
-        """Mostly the dish's rating, then the restaurant's, then speed. Hotter first when spicy was asked for, and
-        nobody who just wants lunch means a dessert."""
+        """Mostly the dish's rating, then the restaurant's, then speed. Hotter first when spicy was asked for, nobody
+        who just wants lunch means a dessert, and what is above the usual budget comes after what is not."""
         score = 0.6 * row["rating"] / 5 + 0.2 * row["restaurant_rating"] / 5
         score += 0.2 * (1 - min(minutes_to(user, row), 90) / 90)
         score += 0.05 * row["spice_level"] if want.min_spice else 0
         score -= 0.2 if row["cuisine"] == "Desserts" and not (want.words or want.cuisine) else 0
+        score -= 0.2 if user.default_budget and row["price"] > user.default_budget else 0
         return (-score,)
 
     return {
@@ -566,11 +568,14 @@ def _how_many(user: User, places: int, unsafe: Counter[str]) -> str:
 
 def _nothing_like_that(user: User, want: Want, rows: list[dict]) -> str:
     cuisines = ", ".join(sorted({r["cuisine"] for r in rows if r["is_open"]}))
-    return f"Nothing in {user.city} matches {want.text!r}. Cuisines open in {user.city}: {cuisines}."
+    nothing = f"Nothing in {user.city} matches {want.text!r}."
+    if want.cuisine and not want.words:  # "something light", in a city without a kitchen for it
+        nothing = f"There is no {want.cuisine} restaurant in {user.city}."
+    return f"{nothing} Cuisines open in {user.city}: {cuisines}."
 
 
 def _too_narrow(user: User, want: Want, stopped_at: str, before: list[dict]) -> str:
-    cheapest = min(before, key=lambda r: r["price"])
+    cheapest = min(before, key=lambda r: (r["price"], -r["rating"]))
     fastest = min(before, key=lambda r: minutes_to(user, r))
     match stopped_at:
         case "closed":

@@ -10,6 +10,7 @@ from app.genie.tools import Emit, Hands
 from app.genie.words import Heard
 from app.rules.food import stricter
 from app.services.accounts import User
+from app.services.catalog import base_name, split_words
 from app.services.memory import Past
 from app.services.suggestions import Idea
 
@@ -98,8 +99,24 @@ class Desk:
     def heard(self) -> Heard:
         return Heard(**self.memory.heard)
 
+    def asked_for(self, dish: str) -> bool:
+        """Whether the user named this dish, or Genie chose it. "Idli!" then takes its place, or comes on top."""
+        said = {word for who, text in self.history if who == "user" for word in split_words(text)}
+        return bool(said & set(split_words(base_name(dish))))
+
+    def on_bill(self, food: str) -> dict | None:
+        """The line of the cart with this food in its name: 'mutton' -> 1 x Mutton Biryani."""
+        words = set(split_words(food))
+        lines = self.hands.cart["lines"] if words else []
+        return next((line for line in lines if words <= set(split_words(line["name"]))), None)
+
     def offer(self, dishes: list[dict], instead_of: str | None = None) -> None:
         """Put up to three dishes on screen to choose from. An empty list takes them off again."""
         self.memory.offered, self.memory.instead_of = dishes, instead_of
         self.memory.waiting_for = "choice" if dishes else "nothing"
         self.emit("options", {"dishes": dishes})
+
+    def still_choosing(self, dishes: list[dict]) -> None:
+        """A question in between, with these on screen: "the second one" still means one of them."""
+        if dishes and dishes == self.memory.offered and not self.hands.cart["lines"]:
+            self.memory.waiting_for = "choice"

@@ -7,7 +7,7 @@ every unknown word counted as a dish.
 import re
 from collections.abc import Iterator
 
-from app.genie.amounts import NUMBER_WORDS, quantity
+from app.genie.amounts import NUMBER_WORDS, party, quantity
 from app.genie.words import without_rules
 from app.services.catalog import CUISINE_WORDS, closest_spelling, split_words
 
@@ -29,7 +29,7 @@ NOT_HERE = set(
     doughnut muffin kulfi jalebi ladoo laddu barfi halwa kheer samosa kachori pakora poha maggi naan roti chapati kulcha
     rajma kadhi korma tandoori haleem nihari keema lassi raita papad pickle coffee tea chai juice coke cola pepsi soda
     drink shake milkshake smoothie beer wine icecream popcorn oats dhokla misal modak appam uttapam pongal lamb beef pork
-    turkey duck
+    turkey duck thai italian mexican japanese korean lebanese continental
     """.split()
 )
 DIET_WORDS = {"veg", "vegetarian", "jain"}
@@ -74,7 +74,8 @@ def _one_by_one(text: str) -> Iterator[str]:
 
 
 _NOT_WANTED = re.compile(
-    r"\b(?:not in the mood for|(?:anything|everything|nothing) (?:but|except)|other than|instead of|except|forget|skip|"
+    r"\b(?:not (?:in the mood|hungry|up) for|not (?:feeling|craving|into)|(?:anything|everything|nothing) (?:but|except)|"
+    r"other than|instead of|except|forget|skip|(?:had|ate)(?=.*\b(?:different|else|new|other)\b)|"
     r"(?:bored|tired|sick) of|(?:don't|do not) (?:want|like)|no more|(?<!why )not|no|isn't|aren't|without)\s+"
     r"(?:(?:the|a|an|any|my|this|that|another|more|from|at|to eat|eating|having) )*(.+?)(?=\s*(?:[,.;!?]|$|\b(?:but|so|get|give|"
     r"show|find|make|i|something|anything|today|tonight|again|this time|please)\b))"
@@ -95,6 +96,8 @@ def dishes_named(message: str) -> list[tuple[str, int | None]]:
     if unwanted := not_wanted(text):
         text = text.replace(unwanted, " ; ")
     text = re.sub(r"\bice[ -]cream\b", "icecream", text)
+    if not party(message):  # there it says who eats what, and here it is a wish
+        text = re.sub(r"\bnon[ -]?veg\b", "chicken", text)
     dishes = []
     for part in _one_by_one(text):
         places, words = _PLACE.findall(part), re.findall(r"[a-z0-9]+", _PLACE.sub(" ", part))

@@ -38,17 +38,18 @@ CARRY_REPLY = ("add_to_cart", SHOW_OPTIONS["name"])
 
 
 async def ask_model(desk: Desk, message: str, aside: str | None = None, fix: str | None = None) -> str | None:
-    """Let the model call tools until it has something to say. None when no model can answer.
+    """Let the model call tools until it has something to say. None when plain rules have to answer.
 
     `aside` is what code has done already. `fix` is why the preview of the model's cart was refused.
     """
     try:
         return await _work(desk, message, aside, fix)
-    except NoModel:
+    except NoModel:  # the app then says that the AI did not answer
+        desk.usage.failed = desk.usage.failed or ["no model is set up"]
         return None
 
 
-async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) -> str:
+async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) -> str | None:
     if desk.model is None:
         tools = [_with_reply(tool) for tool in (*await desk.hands.for_model(), SHOW_OPTIONS)]
         history = [*desk.history, ("user", message)]
@@ -61,11 +62,14 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
         for call in _first_calls(desk, message):
             found = await _run(desk, call, message)
             desk.model.already([(call, found)])
-            if call.id == "first_search" and food_words(message) and not found.get("exact_match", True):
+            nothing = not found.get("exact_match", True) or not found.get("restaurants", True)
+            if call.id == "first_search" and food_words(message) and nothing:
                 desk.why_not = found["message"]
         if desk.hands.found_nothing:  # no pizza in town: have something else ready to offer
             call = ToolCall("search_restaurants", {}, "first_others")
             desk.model.already([(call, await _run(desk, call, message))])
+        if desk.hands.found_nothing:  # nor anything else inside their limits: nothing is left to choose
+            return None
     if fix:
         desk.changes.clear()
         desk.model.tell(
@@ -170,7 +174,7 @@ async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
         )
     if no := await _stopped(desk, call, message):
         return no
-    if call.name == "add_to_cart" and leaves and not food_words(message):
+    if call.name == "add_to_cart" and leaves:
         new = desk.hands.seen.get(call.arguments.get("dish_id"), {})
         if new.get("restaurant_id") == desk.hands.cart_restaurant and new["dish_id"] != leaves:
             call.arguments.setdefault("replace_dish_id", leaves)
@@ -207,8 +211,12 @@ def _show(desk: Desk, dish_ids: list[str], instead_of: str | None, message: str)
 
 def _makes_room(desk: Desk, message: str) -> str | None:
     """The dish whose place a new one takes: "something crunchy" with a dosa in the cart. None when they want both."""
-    lines, both = desk.hands.cart["lines"], adds(message) or without_people(message) != message
-    return lines[-1]["dish_id"] if lines and not both else None
+    lines, foods = desk.hands.cart["lines"], food_words(message)
+    if not lines or adds(message) or without_people(message) != message:
+        return None
+    if same := next(filter(None, map(desk.on_bill, foods)), None):  # "mutton under 300"
+        return same["dish_id"]
+    return None if foods and desk.asked_for(lines[-1]["name"]) else lines[-1]["dish_id"]
 
 
 # ------------------------------------------------------------ calls that go no further, with the reason
@@ -286,9 +294,11 @@ def _done_already(desk: Desk, change: dict, message: str) -> dict | None:
     if desk.changes[dish_id] and adding:
         return _no("ALREADY_DONE", "It is in the cart already. Use mode 'set' to change it.")
     on_the_bill = any(line["dish_id"] == dish_id for line in desk.hands.before["lines"])
-    if on_the_bill and adding and not (adds(message) or more(message) or quantity(message)):
-        why = "It is on the bill already, and the user did not ask for one more. Change nothing, and say it is there."
-        return _no("ALREADY_DONE", why)
+    if on_the_bill and adding and not (adds(message) or more(message)):
+        if not quantity(message):
+            why = "It is on the bill already, and the user did not ask for one more. Change nothing, and say it is there."
+            return _no("ALREADY_DONE", why)
+        change["mode"] = "set"  # "one idli and one vada" says how many they want, and not how many more
     desk.changes[dish_id] += 1
     if desk.changes[dish_id] > 2:  # it can go back and forth between "make it two" and "under 300"
         return _no("ALREADY_DONE", "The cart is settled. Reply to the user now.")

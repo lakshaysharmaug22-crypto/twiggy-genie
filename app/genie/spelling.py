@@ -41,17 +41,20 @@ _IMPORTANT = """
 """.split()
 
 
-_ONION_AND_GARLIC = (
+_SAME_AS = (
     (re.compile(r"\bpyaa?z\b", re.I), "onion"),
     (re.compile(r"\bl[ea]h?sun\b", re.I), "garlic"),
+    (re.compile(r"\b(?:from (?:the )?south|south (?:style|food))\b", re.I), "south indian"),
+    (re.compile(r"\b(idl[iy]) ([vw]ada)\b", re.I), r"\1 and \2"),  # two dishes that are named in one breath
+    (re.compile(r"\b(daa?l|chole) (rice|chawal)\b", re.I), r"\1 and rice"),
 )
 
 
 def tidy(message: str) -> str:
     """'🌶️ dosa, no penuts' -> 'spicy dosa, no peanuts'"""
     text = _typed_right(_in_latin(_without_pictures(message)))
-    for hindi, english in _ONION_AND_GARLIC:
-        text = hindi.sub(english, text)
+    for said, meant in _SAME_AS:
+        text = said.sub(meant, text)
     return text
 
 

@@ -103,7 +103,7 @@ HEALTH = Topic(
 )
 NOTES = Topic(
     _any(
-        rf"\b(?:with |add |put )?extra (?:cheese|chutney|gravy|raita|sauce|ketchup|salt|coriander|cutlery|ghee|butter){_END}",
+        rf"\b(?:with |add |put )?extra (?:[a-z]+ )?(?:cheese|chutney|gravy|raita|sauce|ketchup|salt|coriander|cutlery|ghee|butter){_END}",
         r"\bmake (?:it|them) (?:a (?:bit|little) )?(?:less |not (?:too )?|extra |more )?(?:oily|salty|crispy|crunchy|hot)\b|\bless (?:oil|salt)\b",
         r"\b(?:no|without) (?:oil|salt|coriander|cutlery|ice|spoons?|napkins?|tissues?)\b",
         rf"\b(?:tell|ask) (?:the |your )?(?:{_RIDER})\b{_REST}",
@@ -147,7 +147,7 @@ ME = Topic(
 )
 HOW = Topic(
     _any(
-        r"\bhow (?:do|did|can|will) you (?:know|check|decide|make sure)\b[^.!?]*",
+        r"\bhow (?:do|did|can|will) you (?:know|check|decide|make sure)\b[^.!?]*|\b(?:can|do|should|could) i trust\b[^.!?]*",
         r"\bwhat do you know about me\b",
     ),
     "Your profile has your diet, allergies and budget, and restaurants label seven allergens. Code checks every dish against them.",
