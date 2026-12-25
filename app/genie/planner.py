@@ -19,6 +19,7 @@ from app.genie.words import (
     adds,
     asks_about_it,
     clauses,
+    cuisine_named,
     eat_differently,
     is_number,
     listen,
@@ -49,6 +50,9 @@ _ANOTHER = re.compile(
 _BUT_NOT = re.compile(  # "not in the mood for biryani, get me something else"
     r"\b(?:not in the mood for|(?:anything|everything) (?:but|except)|except|(?:bored|tired|sick) of)\s+(.+?)"
     r"(?=\s*(?:[,.;!?]|$|\b(?:but|so|get|give|something|anything|today|tonight)\b))"
+)
+_NOT_THAT_KITCHEN = re.compile(  # "not south indian please"
+    r"\b(?:no|not|don'?t want|bored of) ((?:north|south) indian|chinese|seafood|street food|desserts?)\b"
 )
 _TWO_OF_US = re.compile(
     r"\bme and my (?:wife|husband|girlfriend|boyfriend|gf|bf|partner|mom|mum|dad|mother|father|friend|brother|sister|roommate)\b"
@@ -252,8 +256,8 @@ class Planner:
         if len(named) > 1 and not self.lines:
             return await self._order_together(named)
         keep_cart = bool(self.lines) and adds(text)
-        if but_not := _BUT_NOT.search(text):
-            return await self._anything_but(set(split_words(but_not[1])), many or 1)
+        if but_not := _BUT_NOT.search(text) or _NOT_THAT_KITCHEN.search(text):
+            return await self._anything_but(but_not[1], many or 1)
         if self.lines and not keep_cart and not dishes_named(text):
             return await self._refine(text)
         said = []
@@ -288,18 +292,24 @@ class Planner:
             and line["spice_level"] <= (5 if heard.max_spice is None else heard.max_spice)
         )
 
-    async def _anything_but(self, unwanted: set[str], many: int) -> str:
+    async def _anything_but(self, unwanted: str, many: int) -> str:
+        kitchen, words = cuisine_named(unwanted), set(split_words(unwanted))
         found = (await self.hands.use("search_restaurants", {"limit": 20}, self.heard, many)).data
-        for place in found["restaurants"]:
-            place["dishes"] = [
-                d
-                for d in place["dishes"]
-                if not unwanted & set(split_words(f"{d['name']} {place['cuisine']}"))
-            ]
-        if not any(place["dishes"] for place in found["restaurants"]):
+
+        def fine(dish: dict, cuisine: str) -> bool:
+            if kitchen:
+                return cuisine != kitchen
+            return not words & set(split_words(f"{dish['name']} {cuisine}"))
+
+        places = [
+            r | {"dishes": [d for d in r["dishes"] if fine(d, r["cuisine"])]} for r in found["restaurants"]
+        ]
+        if not (dishes := different_dishes(places)):
             return _reason(found)
-        dish, same_place = self._best(found)
-        return await self._add(dish, many, replaces_cart=bool(self.lines) and not same_place)
+        if self.lines:  # what they do not want may be on the bill, so they choose what comes in its place
+            self.show(dishes, self.lines[-1]["dish_id"])
+            return phrases.choices(len(dishes), self.hinglish)
+        return await self._add(dishes[0], many)
 
     async def _find_and_add(self, want: dict, many: int, keep_cart: bool) -> str:
         found = (await self.hands.use("search_restaurants", want, self.heard, many)).data

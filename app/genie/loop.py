@@ -21,6 +21,7 @@ from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
 from app.genie.tools import different_dishes
 from app.genie.words import Heard, adds, cuisine_named
 from app.rules.food import read_allergens
+from app.services.catalog import base_name
 
 MAX_STEPS = 6  # model calls in one turn
 
@@ -117,19 +118,27 @@ def _show_what_was_found(desk: Desk, text: str) -> None:
     """Asked for a dessert in Mumbai, the model once wrote "here are some options" and showed none. So when it has
     searched and neither added nor offered a dish, what it writes about goes on screen, or else the best it found."""
     idle = not desk.hands.cart["lines"] and not desk.hands.order_seen and desk.memory.waiting_for != "choice"
-    if not idle:
-        return
-    places = desk.hands.last_search or []
-    talks_about = [r for r in places if r["name"] in text]
-    if talks_about:  # "the two best biryanis" have the same name, so here every restaurant counts
-        found = [
-            r["dishes"][0] | {"restaurant_id": r["restaurant_id"], "restaurant_name": r["name"]}
-            for r in talks_about
-        ]
-    else:
-        found = different_dishes(places)
-    if fits := [dish for dish in found if dish["can_order"]][:3]:
-        desk.offer(fits)
+    if idle and (dishes := _talked_about(desk, text) or different_dishes(desk.hands.last_search or [])):
+        desk.offer([dish for dish in dishes if dish["can_order"]][:3])
+
+
+def _talked_about(desk: Desk, text: str) -> list[dict]:
+    """The dishes a reply names. "Idli Sambar, or Fruit Custard" was once written above three other dishes."""
+    dishes = sorted(desk.hands.seen.values(), key=lambda dish: -dish["rating"])
+    if places := {dish["restaurant_name"] for dish in dishes if dish["restaurant_name"] in text}:
+        dishes = [dish for dish in dishes if dish["restaurant_name"] in places]
+    found: dict[tuple, tuple[int, dict]] = {}
+    for name in sorted({base_name(dish["name"]) for dish in dishes}, key=len, reverse=True):
+        if (
+            at := text.find(name)
+        ) >= 0:  # the longest first, so that a Mysore Masala Dosa is not a Masala Dosa too
+            text = text.replace(name, "*" * len(name))
+            for dish in (d for d in dishes if base_name(d["name"]) == name):
+                # "The two best biryanis" have the same name, so there every restaurant counts
+                found.setdefault((name, dish["restaurant_name"] if len(places) > 1 else ""), (at, dish))
+    if places and not found:
+        found = {place: (0, next(d for d in dishes if d["restaurant_name"] == place)) for place in places}
+    return [dish for _, dish in sorted(found.values(), key=lambda pair: pair[0])]
 
 
 def _with_reply(tool: dict) -> dict:

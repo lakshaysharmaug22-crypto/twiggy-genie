@@ -739,6 +739,14 @@ def test_options_that_are_promised_are_shown(site, make_user):
     assert 1 <= len(memory.offered) <= 3
 
 
+def test_the_dishes_on_screen_are_the_ones_the_model_writes_about(site, make_user):
+    """It wrote "Idli Sambar, or even Fruit Custard" above cards for three other dishes."""
+    search = call("search_restaurants", limit=20)
+    said = Step("How about Fruit Custard, or a mild Idli Sambar?", [])
+    _, _, memory = turn(site, make_user("veg"), "what can my kid eat?", search, said)
+    assert [catalog.base_name(dish["name"]) for dish in memory.offered] == ["Fruit Custard", "Idli Sambar"]
+
+
 def test_a_dish_the_model_adds_twice_is_added_once(site, make_user, run):
     """Seen on the live site: "masala dosa" put two on the bill."""
     user = make_user()
