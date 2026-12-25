@@ -22,7 +22,7 @@ export default function Conversation({ me, chat }: { me: Me; chat: Chat }) {
 
   const voice = useListening((words) => {
     setAloud(true); // someone who talks wants to hear the answer
-    chat.send(words).then(speak);
+    chat.send(words).then((answer) => (answer ? speak(answer) : setText(words))); // not sent: keep the words
   });
 
   const last = turns.findLast((turn) => !turn.update);

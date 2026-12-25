@@ -115,7 +115,7 @@ test("speaking works like typing, and the answer is read aloud", async ({ page }
     speechSynthesis.speak = (words) => void spoken.push(words.text);
   });
   await openDemo(page, "hello");
-  await expect(page.getByRole("button", { name: "Speak your order" })).toBeEnabled();
+  await expect(page.getByText(/^Hi Asha!/)).toBeVisible();
   await page.getByRole("button", { name: "Speak your order" }).click();
   await expect(page.getByText("do masala dosa bhejo")).toBeVisible();
   await expect(bill(page).locator("output")).toHaveText("2");

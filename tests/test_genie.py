@@ -340,6 +340,14 @@ def test_naming_an_amount_may_go_above_the_limit_and_says_so(site, make_user, ru
     assert memory.waiting_for == "yes"
 
 
+def test_a_dish_the_model_adds_twice_is_added_once(site, make_user, run):
+    """Seen on the live site: "masala dosa" put two on the bill."""
+    user = make_user()
+    once = call("add_to_cart", dish_id="D0005", quantity=1)
+    turn(site, user, "idli sambar", Step("", once.calls * 2), Step("Here it is.", []))
+    assert [line.quantity for line in run(carts.view, user).lines] == [1]
+
+
 def test_a_model_going_back_and_forth_is_stopped(site, make_user, run):
     user = make_user()
 

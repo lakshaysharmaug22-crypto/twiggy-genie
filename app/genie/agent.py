@@ -401,6 +401,12 @@ async def _stopped(desk: Desk, call) -> dict | None:
         dish_id = call.arguments.get("dish_id")
         if dish_id in desk.hands.only_close:
             return {"error": "ONLY_CLOSE", "message": ONLY_CLOSE}
+        # Small models repeat themselves: two calls that each add one dosa would make two.
+        if desk.changes[dish_id] and call.arguments.get("mode", "add") == "add":
+            return {
+                "error": "ALREADY_DONE",
+                "message": "It is in the cart already. Use mode 'set' to change it.",
+            }
         desk.changes[dish_id] += 1
         if desk.changes[dish_id] > 2:  # it can go back and forth between "make it two" and "under 300"
             return {"error": "ALREADY_DONE", "message": "The cart is settled. Reply to the user now."}
