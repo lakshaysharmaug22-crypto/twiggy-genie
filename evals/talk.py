@@ -5,6 +5,7 @@ python -m evals.talk --url https://... --city Pune --diet nonveg --allergens egg
 """
 
 import argparse
+import time
 
 from evals.client import Twiggy
 
@@ -20,6 +21,7 @@ def main() -> None:
     options.add_argument("--city", default="Bengaluru")
     options.add_argument("--budget", type=int, default=500)
     options.add_argument("--model", help="one of the site's models, 'rules' for none, or 'relay' for turns")
+    options.add_argument("--rpm", type=int, help="model requests per minute, to stay inside a free quota")
     args = options.parse_args()
 
     site = Twiggy(args.url, model=args.model)
@@ -28,7 +30,7 @@ def main() -> None:
     for message in args.messages:
         reply = site.say(token, message, conversation)
         conversation = reply.conversation_id
-        print(f"\n> {message}")
+        print(f"\n> {message.strip()}")
         for step in reply.steps:
             print(f"    {'x' if step['status'] == 'refused' else '-'} {step['label']}: {step['result']}")
         for dish in reply.options:
@@ -38,7 +40,9 @@ def main() -> None:
         for why in used.get("failed", []):
             print(f"  ! {why}")
         by = f"{used['calls']} x {', '.join(used['models'])}" if used.get("models") else "rules only"
-        print(f"  ({used.get('ms', 0) / 1000:.1f} s, {by})")
+        print(f"  ({used.get('ms', 0) / 1000:.1f} s, {by})", flush=True)
+        if args.rpm:
+            time.sleep(used.get("calls", 0) * 60 / args.rpm)
 
 
 if __name__ == "__main__":

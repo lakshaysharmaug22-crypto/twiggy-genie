@@ -1,11 +1,12 @@
 name: Talk to the live site
 
-# Type a conversation, one message per line, and read Genie's answers and tool calls in the log.
+# Type a conversation and read Genie's answers and tool calls in the log. Several are separated by ||, and each may
+# begin with its own options: --city Pune --diet nonveg :: biryani for two | yes || --city Delhi :: hi
 on:
   workflow_dispatch:
     inputs:
       messages:
-        description: Messages, separated by |
+        description: Messages, separated by |, and conversations by ||
         required: true
       options:
         description: For example --city Pune --diet nonveg --allergens egg
@@ -26,5 +27,10 @@ jobs:
           OPTIONS: ${{ inputs.options }}
           URL: ${{ inputs.url }}
         run: |
-          IFS='|' read -r -a messages <<<"$MESSAGES"
-          uv run python -m evals.talk --url "$URL" $OPTIONS "${messages[@]}"
+          while IFS= read -r talk; do
+            own=""
+            if [[ "$talk" == *::* ]]; then own="${talk%%::*}"; talk="${talk#*::}"; fi
+            IFS='|' read -r -a messages <<<"$talk"
+            echo "### $own"
+            uv run python -m evals.talk --url "$URL" $OPTIONS $own "${messages[@]}"
+          done <<<"${MESSAGES//||/$'\n'}"
