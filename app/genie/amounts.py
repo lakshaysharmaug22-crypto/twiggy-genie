@@ -87,7 +87,7 @@ _HOW_MANY = [
         rf"\b{COUNT} (?:is|are) (?:enough|fine|ok|okay)\b",
         rf"\b{COUNT} ?x\b",
         # but "one of them can't eat gluten" is no amount
-        rf"\b{COUNT}\s+(?:plates?|portions?|servings?|of (?:it|this|these|those|that)|of them(?=\W*$|\W*(?:please|then|and)\b))\b",
+        rf"\b{COUNT}\s+(?:plates?|portions?|servings?|of (?:it|this|these|those|that|each|both|the (?:first|second|third|last))|of them(?=\W*$|\W*(?:please|then|and)\b))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans", "order 100 biryanis"
         r"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please)\s+)"
         rf"({COUNT[1:-1]}|\d{{3}}(?! (?:k[aei]|wal[aei]|mein|me|tak|se|worth|gm|grams?|ml|k?cal\w*|or|under)\b))"
@@ -127,6 +127,7 @@ def quantity(message: str) -> int | None:
 
 
 _MORE = re.compile(
+    r"^\W*(?:(?:and|add|ok|an?|one)\W+)*(?:another|extra) (?!restaurant|place|option|dish|thing|kind|type|kitchen|round)[a-z]+(?: [a-z]+)?\W*$|"
     rf"\b{COUNT} (?:[a-z]+ )?(?:more\b|aur\W*$)|^(?:and|aur|plus) {COUNT} for (?:my|her|him)\b|"
     rf"\banother(?: one| plate|(?= for\b)|\W*$)|\bek aur\b|^(?:add|plus) {COUNT}\W*$|\b{COUNT} extra\W*$|\ban extra(?: one)?\W*$"
 )

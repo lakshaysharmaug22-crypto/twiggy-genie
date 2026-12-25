@@ -62,6 +62,14 @@ _SAME_AS = (
     (re.compile(rf"\b({'|'.join(_TENS)})(?= min)", re.I), lambda said: str(_TENS[said[1].lower()])),
     (re.compile(r"\bx ?(\d{1,2})\b|\b(\d{1,2}) ?(?:x|pcs|pieces?|nos)\b", re.I), r"\1\2 plates"),
     (re.compile(r"\bqty\b", re.I), "quantity"),
+    (
+        re.compile(
+            r"\binstead of (?:the |my )?([a-z ]+?),? (?:get|give|add|send|i want)(?: me)? (?!\d)", re.I
+        ),
+        r"swap \1 for ",
+    ),
+    (re.compile(r"\b([a-z]+(?: [a-z]+)?) ki jagah\b", re.I), r"swap \1 for"),
+    (re.compile(r"\bmake the ([a-z]+(?: [a-z]+)?) an? (?=[a-z])", re.I), r"swap the \1 for "),
     (re.compile(r"\b(\w+) (banda|bande|log|dost) aur\b", re.I), r"\1 more \2"),  # "ek banda aur aa raha hai"
     (re.compile(r"\bpyaa?z\b", re.I), "onion"),
     (re.compile(r"\bpotato(?:es)?\b", re.I), "aloo"),

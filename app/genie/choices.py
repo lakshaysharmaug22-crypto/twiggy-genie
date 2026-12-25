@@ -5,7 +5,7 @@ import re
 
 from app.genie.amounts import more, quantity
 from app.genie.edits import line_meant, says_more
-from app.genie.foods import food_words
+from app.genie.foods import dishes_named, food_words
 from app.genie.words import (
     Heard,
     adds,
@@ -60,9 +60,11 @@ def takes_it(message: str) -> bool:
 def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     """'fine, I'll take the paneer', with that paneer on the bill already. The model once added a second one."""
     text = message.lower()
-    another = ELSE & set(re.findall(r"[a-z]+", text))  # "not that one, something else with paneer"
-    asks_for_more = adds(text) or quantity(text) or more(text) or ASKS.search(text) or another
-    names_it = food_words(text) and all(line_meant(food, lines) for food in food_words(text))
+    another = (ELSE | {"change", "replace", "swap"}) & set(re.findall(r"[a-z]+", text))  # "change the vada"
+    named = dishes_named(text)
+    how_many = quantity(text) or any(amount for _, amount in named)  # "dosa 2, vada 3"
+    asks_for_more = adds(text) or how_many or more(text) or ASKS.search(text) or another
+    names_it = named and all(line_meant(food, lines) for food, _ in named)
     return (
         takes_it(text)
         or any_will_do(text)

@@ -216,7 +216,9 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
         return phrases.not_in_cart(food_words(old)[0], desk.hands.cart, hinglish)
     menu = await desk.hands.use("get_menu", {"restaurant_id": desk.hands.cart_restaurant}, desk.heard)
     wanted = " ".join(food_words(new))
-    choices = _instead_of(line, menu.data["dishes"], wanted, text)
+    on_bill = {base_name(other["name"]) for other in desk.hands.cart["lines"] if other is not line}
+    dishes = [dish for dish in menu.data["dishes"] if base_name(dish["name"]) not in on_bill]
+    choices = _instead_of(line, dishes, wanted, text)
     if choices:
         best = _closest_to(line, choices, less)
         change = {

@@ -221,6 +221,9 @@ _DISLIKE = re.compile(
 _WANTS_IT = re.compile(
     r"\b(?:order|get|want|give|send)\b.*\b(?:but|and|then)\b"
 )  # "order dabeli but remove the peanuts"
+_CHANGE = re.compile(
+    r"^\W*(?:(?:please|can you|ok)\W+)*(?:change|replace|swap) (?:the |my |that |this )?[a-z]+(?: [a-z]+)?\W*$"
+)
 _LEFT_OUT = re.compile(r"\b(?:without|skip|no|forget|leave out)\b")
 
 
@@ -236,6 +239,8 @@ def _wants_another(scene: Scene) -> bool:
     if unwanted := _only_not(scene):
         return line_meant(unwanted, scene.lines) is not None
     words = set(re.findall(r"[a-z']+", scene.text))
+    if _CHANGE.search(scene.text) and scene.about_cart:  # "change the vada"
+        return True
     return words <= _AROUND_ELSE and bool(words & ELSE or _DISLIKE.search(scene.text))
 
 
@@ -286,7 +291,7 @@ async def the_others(desk: Desk, scene: Scene) -> str:
 async def something_else(desk: Desk, scene: Scene) -> str:
     """Dishes that are neither in the cart nor on screen: from the cart's restaurant if it has more, or else from any."""
     seen = {base_name(dish["name"]) for dish in [*scene.lines, *scene.offered]}
-    instead_of = scene.lines[-1]["dish_id"] if scene.lines else None
+    instead_of = (line_meant(scene.text, scene.lines) or scene.lines[-1])["dish_id"] if scene.lines else None
     if scene.lines and (here := await _best_of(desk, desk.hands.cart_restaurant, seen)):
         return _show(desk, here, instead_of)
     found = (await desk.hands.use("search_restaurants", {"limit": 20}, desk.heard)).data

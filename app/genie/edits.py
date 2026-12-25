@@ -16,23 +16,27 @@ from app.genie.words import (
     YES,
     adds,
     asks_about_it,
+    ordinal,
     points_back,
     without_rules,
 )
 from app.services.catalog import CUISINE_WORDS, FILLER, SPICY_WORDS, closest_spelling, split_words
 
 REMOVE = re.compile(  # also "cancel the vada pav", but not "cancel the order"
-    r"\b(?:remove|delete|drop|skip|leave out|take out|hata ?o|hata do|nikal do|chh?odo|rehne do|"
+    r"\b(?:remove|delete|drop|skip|leave out|take (?:[a-z]+ ){0,3}(?:out|off|away)|get rid of|minus|hata ?o|hata do|nikal do|chh?odo|"
+    r"rehne do|mat (?:dena|dalna|bhejna)|(?<=\w )nahi chahiye|hold (?:the|my)|"
     r"cancel (?!(?:the |my |this |that |last )*(?:order|it|that|this|kar\w*)\b)(?=\w))"
 )
 EVERYTHING = re.compile(
-    r"\b(?:remove|delete|clear|empty|take out|hata do|hatao)\b.*\b(?:everything|all|sab|cart)\b|"
+    r"\b(?:remove|delete|clear|empty|cancel|take out|hata do|hatao)\b.*\b(?:everything|all|sab|both|cart)\b|"
     r"\b(?:sab|cart) (?:kuch )?(?:hata do|hatao|khaali)\b|\bstart (?:over|again|afresh)\b|"
     r"^\W*(?:please )?(?:empty|clear)(?: (?:it|that|out))*\W*(?:please)?\W*$"
 )
 _ONLY_THE = re.compile(  # "just the dosa then", "remove everything except the dosa"
     r"\b(?:just|only|sirf) (?:the|that|this)\b|\beverything (?:except|but)\b|\bkeep (?:just|only)\b"
 )
+_ONLY = {"just", "only", "sirf"}
+_ALL = re.compile(r"\b(?:both|each|everything|dono)\b")
 # "make the biryani two", but not "make me two biryanis"
 _AMOUNT_OF = re.compile(r"\b(?:make|change|set) (?!me\b)")
 _KNOWN = set(
@@ -43,7 +47,8 @@ _KNOWN = set(
         everything all cart clear empty start over again afresh sab one too much many enough ll d ve re m s gimme lemme with wahi
         nahi nahin hi aur chhodo chodo rehne keep except
         arrive arriving deliver delivery fast quick soon time cancel lot bit
-        said increase reduce decrease bump up down extra get rid away plus minus triple
+        said increase reduce decrease bump up down extra get rid away plus minus triple dena dalna bhejna mat dono
+        first 1st second 2nd third 3rd last without don t dont forget anymore any hold
         """
     )
 ) | {
@@ -64,7 +69,7 @@ def first_part(message: str) -> tuple[str, str]:
 
 
 def line_meant(text: str, lines: list[dict]) -> dict | None:
-    """The line that a message means: the one it names, or the last one when it names no food at all."""
+    """The line that a message means: the one it names, "the second one", or the last one when it names no food."""
     in_cart = {word for line in lines for word in split_words(line["name"])}
     words = set(closest_spelling(split_words(text), in_cart))
     score, line = max(
@@ -72,6 +77,8 @@ def line_meant(text: str, lines: list[dict]) -> dict | None:
     )
     if score:
         return line
+    if (place := ordinal(text)) is not None:
+        return (lines[place:] or [None])[0]
     return lines[-1] if lines and not food_words(text) else None
 
 
@@ -87,12 +94,20 @@ def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
     about_more = len(dishes_named(text)) > 1 or says_more(without_people(text), lines)
     if line is None or about_more or asks_about_it(text):  # "is this enough for two?" changes nothing
         return None
-    if _ONLY_THE.search(text) and (food_words(text) or not_wanted(text)):
+    names_it = food_words(text) or not_wanted(text)
+    said = set(split_words(text))
+    rest = said - _ONLY - AROUND_YES - YES - {"actually", "no", "oh"}
+    just_that = said & _ONLY and rest <= set(split_words(line["name"]))  # "dosa only"
+    if names_it and (_ONLY_THE.search(text) or just_that):
         return [(other, 0) for other in lines if other is not line]
-    if EVERYTHING.search(text):
+    if EVERYTHING.search(text) and not names_it:
         return [(line, 0) for line in lines]
-    many = _new_amount(text, line["quantity"])
-    return None if many is None else [(line, many)]
+    if len(lines) > 1 and (unwanted := not_wanted(text)) and (gone := line_meant(unwanted, lines)):
+        # "no vada". With one dish on the bill, and with "something else", that asks for another one
+        return None if said & {"else", "different", "other"} else [(gone, 0)]
+    those = lines if _ALL.search(text) and not names_it else [line]  # "2 of each"
+    changes = [(each, _new_amount(text, each["quantity"])) for each in those]
+    return None if any(many is None for _, many in changes) else changes
 
 
 def _new_amount(text: str, now: int) -> int | None:

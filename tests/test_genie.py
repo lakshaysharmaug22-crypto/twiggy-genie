@@ -434,6 +434,27 @@ def test_another_dish_for_everyone_is_as_many_plates(talk):
     assert six.cart["lines"][0]["quantity"] == instead.cart["lines"][0]["quantity"] == 3
 
 
+@pytest.mark.parametrize(
+    ("edit", "left"),
+    [
+        ("no vada", {"Masala Dosa": 1}),
+        ("get rid of the vada", {"Masala Dosa": 1}),
+        ("delete medu vada from my cart", {"Masala Dosa": 1}),  # it emptied the cart
+        ("remove the second one", {"Masala Dosa": 1}),
+        ("dosa only", {"Masala Dosa": 1}),
+        ("instead of the vada get idli", {"Masala Dosa": 1, "Idli Sambar": 1}),
+        ("swap the vada with something else", {"Masala Dosa": 1, "Mysore Masala Dosa": 1}),
+        ("another vada", {"Masala Dosa": 1, "Medu Vada": 2}),
+        ("make both 2", {"Masala Dosa": 2, "Medu Vada": 2}),
+        ("dosa 2, vada 3", {"Masala Dosa": 2, "Medu Vada": 3}),
+        ("cancel everything", {}),
+    ],
+)
+def test_changes_of_an_order_with_two_dishes(talk, edit, left):
+    *_, reply = talk(VEG | {"budget": 2000}, "masala dosa and a medu vada", edit)
+    assert {catalog.base_name(line["name"]): line["quantity"] for line in reply.cart["lines"]} == left
+
+
 def test_another_after_a_no_is_another_dish(talk):
     """ "Surprise me", "nah", "another": it once made that two plates of the first one."""
     first, _, others = talk(VEG, "surprise me", "nah", "another")
