@@ -1,0 +1,452 @@
+"""Restaurants and dishes: search, menus, and an honest reason when nothing fits."""
+
+import difflib
+import re
+import time
+from collections import Counter
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from typing import Literal
+
+from psycopg import Connection
+
+from app.errors import Refused
+from app.rules import eta
+from app.rules.food import Diet, label, problems, read_allergens, stricter
+from app.rules.limits import MAX_DELIVERY_KM
+from app.schemas import Dish, Menu, Restaurant, RestaurantMatch, SearchResult
+from app.services.accounts import User
+
+SortBy = Literal["best", "price", "rating", "eta"]
+CUISINES = (
+    "Biryani",
+    "Chinese",
+    "Desserts",
+    "Healthy",
+    "North Indian",
+    "Seafood",
+    "South Indian",
+    "Street Food",
+)
+
+# Words that say nothing about which dish is wanted.
+FILLER = set(
+    [
+        "a",
+        "an",
+        "the",
+        "some",
+        "any",
+        "something",
+        "anything",
+        "food",
+        "dish",
+        "item",
+        "order",
+        "get",
+        "give",
+        "want",
+        "need",
+        "bring",
+        "please",
+        "me",
+        "my",
+        "i",
+        "for",
+        "of",
+        "in",
+        "on",
+        "with",
+        "and",
+        "or",
+        "to",
+        "from",
+        "at",
+        "is",
+        "that",
+        "this",
+        "near",
+        "best",
+        "good",
+        "nice",
+        "tasty",
+        "restaurant",
+        "place",
+        "meal",
+        "lunch",
+        "dinner",
+        "breakfast",
+        "snack",
+        "today",
+        "tonight",
+        "now",
+        "free",
+    ]
+)
+# Words that are really a filter. Models often leave them in the search text, so they are honoured there too.
+CUISINE_WORDS = {
+    "dessert": "Desserts",
+    "sweet": "Desserts",
+    "meetha": "Desserts",
+    "healthy": "Healthy",
+    "light": "Healthy",
+}
+SPICY_WORDS = {"spicy", "teekha", "tikha"}
+SPICY = 4  # spice level that counts as "spicy"
+
+_ROWS = """select d.id as dish_id, d.name, d.price, d.veg_type, d.jain_friendly, d.spice_level, d.allergens,
+                  d.rating::float as rating, d.prep_minutes, r.id as restaurant_id, r.name as restaurant_name,
+                  r.city, r.cuisine, r.description, r.rating::float as restaurant_rating, r.price_band,
+                  r.open_hours, r.is_open, r.lat, r.lng
+           from dishes d join restaurants r on r.id = d.restaurant_id"""
+
+CACHE_SECONDS = 30
+_cache: dict[str, tuple[float, list[dict]]] = {}
+
+
+@dataclass
+class Want:
+    """What was asked for, once the search text has been read."""
+
+    text: str
+    words: list[str]
+    cuisine: str | None
+    diet: Diet
+    avoid: list[str]
+    max_price: int | None
+    min_rating: float | None
+    max_eta: int | None
+    min_spice: int | None
+    max_spice: int | None
+    include_closed: bool
+
+
+# ---------------------------------------------------------------- reading rows
+
+
+def _city_rows(conn: Connection, city: str) -> list[dict]:
+    """All dishes of a city (about 500 rows), kept for 30 seconds.
+
+    Only search reads this. Adding to a cart and placing an order always read the database, so a
+    restaurant that has just closed can never slip through a stale cache.
+    """
+    at, rows = _cache.get(city, (0.0, []))
+    if not rows or time.monotonic() - at > CACHE_SECONDS:
+        rows = conn.execute(f"{_ROWS} where r.city = %s order by d.id", (city,)).fetchall()
+        _cache[city] = (time.monotonic(), rows)
+    return rows
+
+
+def clear_cache() -> None:
+    _cache.clear()
+
+
+def fresh_dish(conn: Connection, dish_id: str) -> dict:
+    row = conn.execute(f"{_ROWS} where d.id = %s", (dish_id.strip().upper(),)).fetchone()
+    if row is None:
+        raise Refused(
+            "NOT_FOUND",
+            f"There is no dish with id {dish_id!r}. Use an id from search_restaurants or get_menu.",
+        )
+    return row
+
+
+def km_to(user: User, row: dict) -> float:
+    return eta.distance_km(row["lat"], row["lng"], user.lat, user.lng)
+
+
+def minutes_to(user: User, row: dict) -> int:
+    return row["prep_minutes"] + eta.travel_minutes(km_to(user, row))
+
+
+def to_dish(row: dict, user: User, diet: Diet, avoid: Iterable[str]) -> Dish:
+    found = problems(row, diet, avoid)
+    why_not = found[0].message if found else None
+    if why_not is None and not row["is_open"]:
+        why_not = f"{row['restaurant_name']} is closed."
+    return Dish(
+        dish_id=row["dish_id"],
+        name=row["name"],
+        price=row["price"],
+        veg_type=row["veg_type"],
+        jain_friendly=row["jain_friendly"],
+        spice_level=row["spice_level"],
+        allergens=row["allergens"],
+        rating=row["rating"],
+        prep_minutes=row["prep_minutes"],
+        eta_minutes=minutes_to(user, row),
+        can_order=why_not is None,
+        why_not=why_not,
+    )
+
+
+def _restaurant_fields(row: dict, user: User) -> dict:
+    km = km_to(user, row)
+    return {
+        "restaurant_id": row["restaurant_id"],
+        "name": row["restaurant_name"],
+        "city": row["city"],
+        "cuisine": row["cuisine"],
+        "description": row["description"],
+        "rating": row["restaurant_rating"],
+        "price_band": row["price_band"],
+        "open_hours": row["open_hours"],
+        "is_open": row["is_open"],
+        "distance_km": round(km, 1),
+        "travel_minutes": eta.travel_minutes(km),
+    }
+
+
+# ---------------------------------------------------------------- understanding the search text
+
+
+def split_words(text: str) -> list[str]:
+    """Lowercase words with simple plurals removed: 'Paneer Biryanis' -> ['paneer', 'biryani']."""
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words]
+
+
+def _read_want(user: User, query, cuisine, diet, avoid_allergens, min_spice, **filters) -> Want:
+    words = [w for w in split_words(query or "") if w not in FILLER]
+    rule = stricter(user.diet, diet)
+    kept = []
+    for word in words:
+        if word in SPICY_WORDS:
+            min_spice = max(min_spice or 0, SPICY)
+        elif word in CUISINE_WORDS:
+            cuisine = cuisine or CUISINE_WORDS[word]
+        elif word in ("veg", "vegetarian"):
+            rule = stricter(rule, "veg")
+        elif word == "jain":
+            rule = "jain"
+        else:
+            kept.append(word)
+    # "veg thali" and "veg noodles" are dish names, so the word stays when it is part of one.
+    if "veg" in words and kept:
+        kept_with_veg = [w for w in words if w in kept or w == "veg"]
+    else:
+        kept_with_veg = kept
+    avoid = list(dict.fromkeys([*user.allergens, *user.extra_avoid, *read_allergens(avoid_allergens)]))
+    return Want(
+        query or cuisine or "that", kept_with_veg, cuisine, rule, avoid, min_spice=min_spice, **filters
+    )
+
+
+def _match_words(rows: list[dict], want: Want) -> tuple[list[dict], bool]:
+    """Dishes that match the words, and whether the match is exact.
+
+    Dish names are tried first, then cuisine, then restaurant names, so "chicken biryani" does not
+    return grilled chicken from a place that happens to be called Biryani Hub.
+    """
+    if want.cuisine:
+        rows = [r for r in rows if r["cuisine"].lower() == want.cuisine.lower()]
+    for words in (want.words, [w for w in want.words if w != "veg"]):
+        if not words:
+            return rows, True
+        for columns in (("name",), ("name", "cuisine"), ("name", "cuisine", "restaurant_name")):
+            hits = [r for r in rows if set(words) <= set(split_words(" ".join(r[c] for c in columns)))]
+            if hits:
+                return hits, True
+    # Nothing has every word: offer dishes that have some of them, most words first.
+    overlap = {r["dish_id"]: len(set(want.words) & set(split_words(r["name"]))) for r in rows}
+    best = max(overlap.values(), default=0)
+    return [r for r in rows if best and overlap[r["dish_id"]] == best], False
+
+
+# ---------------------------------------------------------------- search
+
+
+def search(
+    conn: Connection,
+    user: User,
+    *,
+    query: str | None = None,
+    cuisine: str | None = None,
+    diet: Diet | None = None,
+    avoid_allergens: Iterable[str] = (),
+    max_price: int | None = None,
+    min_rating: float | None = None,
+    max_eta_minutes: int | None = None,
+    min_spice: int | None = None,
+    max_spice: int | None = None,
+    include_closed: bool = False,
+    sort_by: SortBy = "best",
+    limit: int = 5,
+    dishes_each: int = 3,
+) -> SearchResult:
+    """Find restaurants with dishes this user can eat.
+
+    Filters run one after another, so an empty result can say exactly which one ruled everything out.
+    """
+    want = _read_want(
+        user,
+        query,
+        cuisine,
+        diet,
+        avoid_allergens,
+        min_spice,
+        max_price=max_price,
+        min_rating=min_rating,
+        max_eta=max_eta_minutes,
+        max_spice=max_spice,
+        include_closed=include_closed,
+    )
+    rows = _city_rows(conn, user.city)
+    asked, exact = _match_words(rows, want)
+
+    safe: list[dict] = []
+    unsafe: Counter[str] = Counter()
+    for row in asked:
+        if found := problems(row, want.diet, want.avoid):
+            unsafe[_unsafe_reason(found[0].code, row, want)] += 1
+        else:
+            safe.append(row)
+
+    left, stopped_at, before = safe, None, safe
+    for name, keep in _filters(user, want):
+        before, left = left, [r for r in left if keep(r)]
+        if before and not left:
+            stopped_at = name
+            break
+
+    order = _sort_key(user, want, sort_by)
+    groups: dict[str, list[dict]] = {}
+    for row in sorted(left, key=order):
+        groups.setdefault(row["restaurant_id"], []).append(row)
+
+    if not rows:
+        message = f"Twiggy does not deliver in {user.city} yet."
+    elif not asked:
+        message = _nothing_like_that(user, want, rows)
+    elif not safe:
+        message = f"Every match for {want.text!r} was left out for this user's safety: {_count(unsafe)}."
+    elif stopped_at:
+        message = _too_narrow(user, want, stopped_at, before)
+    else:
+        message = f"{len(groups)} restaurant{'s' * (len(groups) != 1)} in {user.city} match."
+        if unsafe:
+            message += f" Left out for safety: {_count(unsafe)}."
+    if asked and not exact:
+        message = f"No exact match for {want.text!r} in {user.city}; these are the closest dishes. {message}"
+
+    return SearchResult(
+        city=user.city,
+        diet=want.diet,
+        avoid_allergens=want.avoid,
+        exact_match=exact and bool(asked),
+        total_restaurants=len(groups),
+        restaurants=[_match(user, want, dishes, dishes_each) for dishes in list(groups.values())[:limit]],
+        hidden_for_safety=sum(unsafe.values()),
+        message=message,
+    )
+
+
+def _filters(user: User, want: Want) -> list[tuple[str, Callable[[dict], bool]]]:
+    return [
+        ("closed", lambda r: want.include_closed or r["is_open"]),
+        ("distance", lambda r: km_to(user, r) <= MAX_DELIVERY_KM),
+        (
+            "spice",
+            lambda r: (
+                (want.min_spice or 0) <= r["spice_level"] <= (5 if want.max_spice is None else want.max_spice)
+            ),
+        ),
+        ("rating", lambda r: want.min_rating is None or r["restaurant_rating"] >= want.min_rating),
+        ("price", lambda r: want.max_price is None or r["price"] <= want.max_price),
+        ("time", lambda r: want.max_eta is None or minutes_to(user, r) <= want.max_eta),
+    ]
+
+
+def _sort_key(user: User, want: Want, sort_by: SortBy) -> Callable[[dict], tuple]:
+    def best(row: dict) -> tuple:
+        """Mostly the dish's rating, then the restaurant's, then speed. Hotter first when spicy was asked for."""
+        score = 0.6 * row["rating"] / 5 + 0.2 * row["restaurant_rating"] / 5
+        score += 0.2 * (1 - min(minutes_to(user, row), 90) / 90)
+        score += 0.05 * row["spice_level"] if want.min_spice else 0
+        return (-score,)
+
+    return {
+        "best": best,
+        "price": lambda r: (r["price"], -r["rating"]),
+        "rating": lambda r: (-r["restaurant_rating"], -r["rating"]),
+        "eta": lambda r: (minutes_to(user, r), -r["rating"]),
+    }[sort_by]
+
+
+def _match(user: User, want: Want, dishes: list[dict], dishes_each: int) -> RestaurantMatch:
+    # The dataset repeats dish names inside one restaurant at different prices: keep the best of each name.
+    unique: dict[str, dict] = {}
+    for dish in dishes:
+        unique.setdefault(dish["name"], dish)
+    return RestaurantMatch(
+        **_restaurant_fields(dishes[0], user),
+        matching_dishes=len(dishes),
+        dishes=[to_dish(d, user, want.diet, want.avoid) for d in list(unique.values())[:dishes_each]],
+    )
+
+
+# ---------------------------------------------------------------- explaining an empty result
+
+
+def _unsafe_reason(code: str, row: dict, want: Want) -> str:
+    if code == "ALLERGEN":
+        return "contain " + label(next((a for a in want.avoid if a in row["allergens"]), want.avoid[0]))
+    if want.diet == "jain" and row["veg_type"] == "veg":
+        return "are not Jain friendly"
+    return f"do not fit a {want.diet} diet"
+
+
+def _count(reasons: Counter[str]) -> str:
+    return ", ".join(f"{n} {why}" for why, n in reasons.most_common())
+
+
+def _nothing_like_that(user: User, want: Want, rows: list[dict]) -> str:
+    names = {r["restaurant_name"] for r in rows}
+    similar = difflib.get_close_matches(want.text.title(), names, n=3, cutoff=0.6)
+    hint = f" Restaurants with a similar name: {', '.join(similar)}." if similar else ""
+    cuisines = ", ".join(sorted({r["cuisine"] for r in rows if r["is_open"]}))
+    return f"Nothing in {user.city} matches {want.text!r}.{hint} Cuisines open in {user.city}: {cuisines}."
+
+
+def _too_narrow(user: User, want: Want, stopped_at: str, before: list[dict]) -> str:
+    cheapest = min(before, key=lambda r: r["price"])
+    fastest = min(before, key=lambda r: minutes_to(user, r))
+    match stopped_at:
+        case "closed":
+            return "Every restaurant that matches is closed right now."
+        case "distance":
+            return "Every restaurant that matches is too far away to deliver."
+        case "spice":
+            levels = sorted({r["spice_level"] for r in before})
+            return (
+                f"Nothing that matches has that spice level. Available levels: {levels[0]} to {levels[-1]}."
+            )
+        case "rating":
+            return f"No matching restaurant is rated {want.min_rating} or higher."
+        case "price":
+            return f"Nothing that matches is under Rs {want.max_price}. The cheapest is {cheapest['name']} at Rs {cheapest['price']}."
+        case _:
+            return f"Nothing that matches arrives within {want.max_eta} minutes. The fastest is {fastest['name']} in {minutes_to(user, fastest)} minutes."
+
+
+# ---------------------------------------------------------------- menu
+
+
+def menu(conn: Connection, user: User, restaurant_id: str, avoid_allergens: Iterable[str] = ()) -> Menu:
+    """The whole menu. Dishes this user must not have are marked with the reason, not hidden."""
+    rows = conn.execute(f"{_ROWS} where r.id = %s order by d.id", (restaurant_id.strip().upper(),)).fetchall()
+    if not rows:
+        raise Refused(
+            "NOT_FOUND",
+            f"There is no restaurant with id {restaurant_id!r}. Use an id from search_restaurants.",
+        )
+    avoid = [*user.allergens, *user.extra_avoid, *read_allergens(avoid_allergens)]
+    dishes = [to_dish(r, user, user.diet, avoid) for r in rows]
+    restaurant = Restaurant(**_restaurant_fields(rows[0], user))
+    if not restaurant.is_open:
+        message = f"{restaurant.name} is closed and cannot take orders."
+    elif restaurant.distance_km > MAX_DELIVERY_KM:
+        message = f"{restaurant.name} is in {restaurant.city}, too far from {user.address_line} to deliver."
+    else:
+        message = f"This user can order {sum(d.can_order for d in dishes)} of the {len(dishes)} dishes."
+    return Menu(restaurant=restaurant, dishes=dishes, message=message)
