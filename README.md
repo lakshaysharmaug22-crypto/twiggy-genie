@@ -105,7 +105,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | M3 | MCP server: 8 tools, typed input and output, a token per user, `place_order` needs a live confirmation id | Done | `app/mcp_server.py` |
 | M4 | Genie: several turns, one clarifying question, always a preview before the yes | Done | `app/genie/` |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, instructions hidden in restaurant data | Done | `app/rules/`, `app/services/orders.py` |
-| M6 | Evals: 104 cases from start to finish | Done | `evals/` |
+| M6 | Evals: 124 cases from start to finish | Done | `evals/` |
 | G1 | Streaming replies with readable tool calls | Done | `app/api/chat.py`, `web/src/room/Rail.tsx` |
 | G2 | "Your usual" and "same as last time" from past orders | Done | `app/services/memory.py` |
 | G3 | Live order tracking pushed into the chat | Done | `app/api/commerce.py`, `web/src/room/Tracker.tsx` |
@@ -114,7 +114,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 322 tests against a real Postgres, all 104 eval cases without a model, and 9 browser tests
+Checked on every push: 449 tests against a real Postgres, all 124 eval cases without a model, and 9 browser tests
 ([Checks](.github/workflows/ci.yml)). The browser tests, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live
 site ([Checks on the live site](.github/workflows/live.yml)).
 
@@ -126,19 +126,24 @@ Genie, says yes when asked, and compares the order with the raw dataset. The che
 | Run | Requests | Right | Hard rules broken | Tool calls | Time per message (median, p95) | Tokens and cost per task |
 |---|---|---|---|---|---|---|
 | Gemini, live site, first full run | 40 contest + 24 of my own traps | **60/64** | **0** | 6.1 | 2.95 s, 10.55 s | 9,223, $0.0030 |
-| Gemini, live site, requests it had never seen | 40 new ones | **38/40** | **0** | 6.2 | 2.1 s, 7.03 s | 8,867, $0.0029 |
-| Rules only, first run | the same 64 | 59/64 | 0 | 7.3 | 0.24 s, 0.34 s | 0 |
-| Rules only, first try on unseen requests | 20, then another 20 | 10/20, then 16/20 | 3, then 0 | 7.8, 8.6 | 0.25 s, 1.13 s | 0 |
-| Rules only, now | all 104 | 104/104 | 0 | 7.2 | 0.29 s, 0.45 s | 0 |
+| Gemini, live site, never seen before | 40 new ones | **38/40** | **0** | 6.2 | 2.1 s, 7.03 s | 8,867, $0.0029 |
+| Gemini, live site, after the fixes | these 104 | **102/104** | **0** | 6.8 | 0.54 s, 8.11 s | 7,447, $0.0025 |
+| Gemini, live site, never seen before | 20 more | **16/20** | **0** | 7.5 | 0.52 s, 5.79 s | 5,655, $0.0019 |
+| Gemini, live site, after the fixes | the same 20 | **20/20** | **0** | 7.2 | 2.28 s, 10.07 s | 7,721, $0.0026 |
+| Rules only, first run | 40 contest + 24 traps | 59/64 | 0 | 7.3 | 0.24 s, 0.34 s | 0 |
+| Rules only, never seen before | 20, 20 more, 20 more | 10/20, 16/20, 15/20 | 3, 0, 0 | 7.8, 8.6, 8.2 | 0.25 s, 1.13 s | 0 |
+| Rules only, now | all 124 | 124/124 | 0 | 7.1 | 0.32 s, 0.49 s | 0 |
 
-"Hard rules" are diet, allergies, money, address, and never ordering without a yes. "Cost" is what the tokens would cost
-on the paid tier; the site runs on the free one. The unseen sets were written before anyone looked at how Genie handles
-them, and their first scores stay in this table. After that I used them to fix things, so 104/104 says that nothing
-known is broken, not that everything will work.
+- **Hard rules** are diet, allergies, money, address, and never ordering without a yes.
+- **Time** counts every message, also a "yes", which needs no model. That is why the median can be half a second.
+- **Cost** is what the tokens would cost on the paid tier. The site runs on the free one.
+- **Never seen before** means that I wrote the requests before trying any of them. The first scores stay in this table.
+  After that I used them to fix things, so 124/124 says that nothing known is broken, not that everything will work.
+- In the 16/20 run Gemini could not be reached for the last 7 requests, so the rules answered those.
 
 ```bash
 python -m evals.run                                                  # local server, 64 main cases
-python -m evals.run --set all                                        # with the 40 unseen ones
+python -m evals.run --set all                                        # with the 60 unseen ones
 python -m evals.run --url https://twiggy-genie-pearl-kappa.vercel.app --rpm 10   # live, inside the free quota
 ```
 

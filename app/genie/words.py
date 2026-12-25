@@ -372,7 +372,7 @@ SMALL_TALK = set(
     raha hai hain mujhe mujhko chahiye do dedo de karo kar kardo mangwa mangao mangwao manga bhej
     bhejo bhejna bhejdo yaar bhai aaj abhi wala wali lao khilao krdo we us you your u pls plz thing things looking
     feel feeling craving mood am are be recommend suggest suggestion choose pick decide help what
-    which here there menu options available popular famous specials feed
+    which here there menu options available popular famous specials feed bored tired usual stuff
     """.split()
 )
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.
