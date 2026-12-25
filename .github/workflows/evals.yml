@@ -14,7 +14,7 @@ on:
         description: Model requests per minute
         default: "10"
       set:
-        description: main, fresh or all
+        description: main, fresh, fresh-2 or all
         default: main
       only:
         description: Only cases whose id contains this
