@@ -1,8 +1,9 @@
 """Sign up, log in, profile, and tokens for MCP clients and for the contest's automated tests."""
 
+from importlib import import_module
 from typing import Annotated
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Request, Response
 from pydantic import BaseModel, BeforeValidator, EmailStr, Field
 
 from app import db
@@ -121,8 +122,11 @@ def who_am_i(user: SignedIn) -> Me:
 
 
 @router.get("/auth/session")
-def session(request: Request, conn: Conn) -> Me | None:
-    """Who is signed in, or null. The web app asks this first, and being signed out is not an error."""
+def session(request: Request, conn: Conn, afterwards: BackgroundTasks) -> Me | None:
+    """Who is signed in, or null. The web app asks this first, and being signed out is not an error.
+
+    The answer is quick, and then the server loads the agent, so it is ready when the first message comes."""
+    afterwards.add_task(import_module, "app.genie.agent")
     token = session_token(request)
     user = accounts.user_for_token(conn, token) if token else None
     return accounts.me(user) if user else None
