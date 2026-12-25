@@ -501,10 +501,12 @@ def _order(user: User, want: Want, sort_by: SortBy) -> Callable[[dict], tuple]:
 
 def _sort_key(user: User, want: Want, sort_by: SortBy) -> Callable[[dict], tuple]:
     def best(row: dict) -> tuple:
-        """Mostly the dish's rating, then the restaurant's, then speed. Hotter first when spicy was asked for."""
+        """Mostly the dish's rating, then the restaurant's, then speed. Hotter first when spicy was asked for, and
+        nobody who just wants lunch means a dessert."""
         score = 0.6 * row["rating"] / 5 + 0.2 * row["restaurant_rating"] / 5
         score += 0.2 * (1 - min(minutes_to(user, row), 90) / 90)
         score += 0.05 * row["spice_level"] if want.min_spice else 0
+        score -= 0.2 if row["cuisine"] == "Desserts" and not (want.words or want.cuisine) else 0
         return (-score,)
 
     return {
@@ -520,10 +522,15 @@ def _match(user: User, want: Want, dishes: list[dict], dishes_each: int) -> Rest
     unique: dict[str, dict] = {}
     for dish in dishes:
         unique.setdefault(dish["name"], dish)
+    best = list(unique.values())
+    if not want.words:  # no dish was named, so different dishes come before other sizes of the same one
+        names = [base_name(dish["name"]) for dish in best]
+        size = {dish["dish_id"]: names[:n].count(names[n]) for n, dish in enumerate(best)}
+        best.sort(key=lambda dish: size[dish["dish_id"]])
     return RestaurantMatch(
         **_restaurant_fields(dishes[0], user),
         matching_dishes=len(dishes),
-        dishes=[to_dish(d, user, want.diet, want.avoid) for d in list(unique.values())[:dishes_each]],
+        dishes=[to_dish(d, user, want.diet, want.avoid) for d in best[:dishes_each]],
     )
 
 

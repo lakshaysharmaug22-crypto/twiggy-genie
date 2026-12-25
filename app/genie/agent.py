@@ -28,6 +28,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from app.genie import phrases, quick
+from app.genie.amounts import more, party, quantity
 from app.genie.claims import (
     amounts_in,
     claims_removal,
@@ -42,13 +43,12 @@ from app.genie.claims import (
 from app.genie.desk import Desk, Memory
 from app.genie.faq import fixed_answers
 from app.genie.foods import dishes_named
-from app.genie.hindi import to_latin
 from app.genie.loop import ask_model
-from app.genie.planner import Planner
-from app.genie.tools import KEPT_FROM_MODEL, different_dishes
+from app.genie.planner import group, plan
+from app.genie.spelling import tidy
+from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
 from app.genie.words import (
     Heard,
-    correct_typing,
     in_hinglish,
     is_greeting,
     is_no,
@@ -57,13 +57,9 @@ from app.genie.words import (
     is_yes,
     lifts_diet,
     listen,
-    more,
     only_names_rules,
-    party,
     past_order,
     points_back,
-    quantity,
-    without_pictures,
 )
 from app.rules.food import problems, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
@@ -90,39 +86,32 @@ Node = Runtime[Desk]
 
 
 def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
-    """Ask, act or place. Plain rules, so the answer to "why did it do that?" is always in this function."""
-    if (
-        not message
-    ):  # `hear` has answered all of it: "yes, but to my office" is not a yes to the bill as it is
-        return "again" if cart_lines else "clarify"
-    if memory.waiting_for in ("yes", "second_yes"):
-        if is_yes(message):
-            return "place"
-        if is_no(message):
-            return "drop"
-    if memory.on_screen and (is_yes(message) or quick.choice(message, memory.on_screen) is not None):
-        return "accept"
-    # A yes with no preview waiting, so show one. And "ok add it", about a dish that is on the bill already.
-    if cart_lines and (is_yes(message) or quick.takes_it(message)):
-        return "again"
-    if is_thanks(message):  # with a bill still open, "enjoy your meal" would sound like it was ordered
-        return "again" if cart_lines else "welcome"
-    if quick.question(message, cart_lines, memory.on_screen, memory.place):
-        return "tell"
-    if asked_for := past_order(message):
-        if past.dishes(asked_for[0]):
-            return "repeat"
-        return "work" if memory.asked else "clarify"
-    if is_greeting(message) and is_vague(message):  # "hello??"
-        return "again" if cart_lines else "clarify"
-    if memory.asked:  # one question per request; after that, act on the best guess
-        return "work"
-    nothing_to_point_at = not cart_lines and not memory.offered
-    if points_back(message) and nothing_to_point_at:
-        return "clarify"
-    if is_vague(message) or is_yes(message) or is_no(message):
-        return "clarify"
-    return "work"
+    """Ask, act or place. The first rule that holds decides, so "why did it do that?" always has its answer here."""
+    yes, no, thanks, vague = is_yes(message), is_no(message), is_thanks(message), is_vague(message)
+    bill_waits = memory.waiting_for in ("yes", "second_yes")
+    picks = memory.on_screen and (yes or quick.choice(message, memory.on_screen) is not None)
+    before = past_order(message)
+    nothing_there = not cart_lines and not memory.offered
+    bill_or_ask = "again" if cart_lines else "clarify"
+    rules = [
+        # `hear` has answered all of it: "yes, but to my office" is not a yes to the bill as it is
+        (not message, bill_or_ask),
+        (bill_waits and yes, "place"),
+        (bill_waits and no, "drop"),
+        (picks, "accept"),
+        # a yes with no preview waiting, so show one; and "ok add it", about a dish that is on the bill already
+        (cart_lines and (yes or thanks or quick.takes_it(message)), "again"),
+        (thanks, "welcome"),
+        (quick.question(message, cart_lines, memory.on_screen, memory.place), "tell"),
+        (before and past.dishes(before[0]), "repeat"),
+        (group(message), "work"),  # "we are five": that is enough to plan a meal
+        (is_greeting(message) and vague, bill_or_ask),
+        (memory.asked, "work"),  # one question per request; after that, act on the best guess
+        (before, "clarify"),  # an earlier order that is not there
+        (points_back(message) and nothing_there, "clarify"),
+        (vague or yes or no, "clarify"),
+    ]
+    return next((node for holds, node in rules if holds), "work")
 
 
 async def hear(state: Turn, runtime: Node) -> dict:
@@ -265,9 +254,9 @@ async def accept(state: Turn, runtime: Node) -> dict:
 
 async def tell(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
-    kind = quick.question(state["message"], desk.hands.cart["lines"], memory.on_screen, memory.place)
+    answer, scene = quick.question(state["message"], desk.hands.cart["lines"], memory.on_screen, memory.place)
     memory.waiting_for = "nothing"  # `check` prints an open bill again under the answer
-    return {"say": await quick.answer(desk, kind, state["message"])}
+    return {"say": await answer(desk, scene)}
 
 
 async def repeat(state: Turn, runtime: Node) -> dict:
@@ -322,19 +311,21 @@ async def clarify(state: Turn, runtime: Node) -> dict:
 
 
 async def work(state: Turn, runtime: Node) -> dict:
-    desk = runtime.context
+    desk, message = runtime.context, state["message"]
     desk.memory.waiting_for = "nothing"
     if not state.get("tries"):
         desk.hands.safe_point = desk.hands.cart
-    # After one more try the model had its chance to make the cart fit. A party with several diets is arithmetic.
+    # A meal for a group is arithmetic. With a bill on screen, it is one only when they eat differently.
+    everybody = party(message) if desk.hands.cart["lines"] else group(message)
     say = None
-    if state.get("tries", 0) <= 1 and not party(state["message"]):
-        say = await ask_model(desk, state["message"], state.get("aside"), state.get("fix"))
+    if state.get("tries", 0) <= 1 and not everybody:  # after one more try the model had its chance
+        say = await ask_model(desk, message, state.get("aside"), state.get("fix"))
+        if say is None:  # the app then says that the AI did not answer
+            desk.usage.failed = desk.usage.failed or ["no model is set up"]
     if say is None:
         await _take_back(desk)
-        if not party(state["message"]):  # the app then says that the AI did not answer
-            desk.usage.failed = desk.usage.failed or ["no model is set up"]
-        say = await _with_rules(desk, state)
+        desk.model = None
+        say = await plan(desk, message, state.get("lost", []))
     desk.memory.asked = False
     return {"say": say, "fix": None}
 
@@ -343,18 +334,9 @@ async def _take_back(desk: Desk) -> None:
     """Plain rules start afresh, so half an answer from the model must not stay in the cart or on screen."""
     if desk.hands.cart["lines"] != desk.hands.safe_point["lines"]:
         await desk.hands.undo()
-    if desk.memory.offered:
+    if desk.memory.offered and desk.model is not None:
         desk.offer([])
     desk.emit("replace", {"text": ""})
-
-
-async def _with_rules(desk: Desk, state: Turn) -> str:
-    """No model: the planner reads the message with patterns and uses the same tools."""
-    desk.model = None
-    planner = Planner(
-        desk.user, desk.hands, desk.heard, desk.memory.hinglish, desk.memory.offered, desk.offer
-    )
-    return await planner.work(state["message"], state.get("lost", []))
 
 
 # ------------------------------------------------------------ always preview
@@ -362,55 +344,69 @@ async def _with_rules(desk: Desk, state: Turn) -> str:
 
 async def check(state: Turn, runtime: Node) -> dict:
     """If the cart changed, preview it. The user always sees the cart and gets the question from code."""
-    desk, memory = runtime.context, runtime.context.memory
+    desk, message = runtime.context, state["message"]
     changed = desk.hands.cart_changed
-    if not changed:  # "is it spicy?" has been answered, and the bill is the same: ask about it once more
-        nothing_else = memory.waiting_for == "nothing" and not desk.hands.order_seen
-        if not (desk.bill_was_waiting and nothing_else and desk.hands.cart["lines"]):
-            return {}
+    if not changed and not _still_open(desk):
+        return {}
     if not desk.hands.cart["lines"]:
-        return {"say": state.get("say") or phrases.cart_now(desk.hands.cart, memory.hinglish)}
-    many = quantity(state["message"])
-    if (
-        changed and many and len(dishes_named(state["message"])) <= 1
-    ):  # "a dosa and 2 naans": 2 is for the naans
-        await _keep_amount(desk, many)
+        return {"say": state.get("say") or phrases.cart_now(desk.hands.cart, desk.memory.hinglish)}
+    if changed:
+        await _keep_amount(desk, message)
     # "Under 300" and then "make it two" is the user's own choice: say what it costs and let them decide.
     # When Genie picked the dish, the limit holds, and `work` has to find something cheaper.
-    limit, total, before = desk.heard.max_total, desk.hands.cart["total"], desk.hands.before
-    named_amount = bool(before["lines"]) and bool(many or more(state["message"]))
-    their_call = desk.hands.user_edit or named_amount or before["total"] > (limit or 0)
-    over_limit = limit if limit and total > limit and their_call else None
-    outcome = await desk.hands.use(
-        "preview_order", {}, replace(desk.heard, max_total=None if over_limit else limit)
-    )
-    if not outcome.ok:
-        memory.waiting_for, memory.confirmation_id = "nothing", None
-        tries = state.get("tries", 0) + 1
-        if desk.model is not None and tries <= 2:
-            return {"fix": outcome.data["message"], "tries": tries}
-        if outcome.data["error"] == "OVER_LIMIT":
-            return {"question": phrases.costs_more(total, limit, memory.hinglish)}
-        return {"question": phrases.for_people(outcome.data["message"])}
-    seen = outcome.data
+    limit = desk.heard.max_total
+    over_limit = limit if limit and desk.hands.cart["total"] > limit and _their_call(desk, message) else None
+    heard = replace(desk.heard, max_total=None if over_limit else limit)
+    outcome = await desk.hands.use("preview_order", {}, heard)
+    return _bill(desk, outcome.data, over_limit) if outcome.ok else _refused(desk, state, outcome.data)
+
+
+def _still_open(desk: Desk) -> bool:
+    """ "Is it spicy?" has been answered, and the bill is the same: ask about it once more."""
+    nothing_else = desk.memory.waiting_for == "nothing" and not desk.hands.order_seen
+    return bool(desk.bill_was_waiting and nothing_else and desk.hands.cart["lines"])
+
+
+async def _keep_amount(desk: Desk, message: str) -> None:
+    """One amount and one dish: that is how many. The model missed it in "bhai do mutton biryani mangwa do"."""
+    many, lines = quantity(message), desk.hands.cart["lines"]
+    one_dish = len(lines) == 1 and len(dishes_named(message)) <= 1  # "a dosa and 2 naans": 2 is for the naans
+    if many and one_dish and lines[0]["quantity"] != many:
+        change = {"dish_id": lines[0]["dish_id"], "quantity": many, "mode": "set"}
+        await desk.hands.use("add_to_cart", change, desk.heard)
+
+
+def _their_call(desk: Desk, message: str) -> bool:
+    """Whether the user caused this total: they named an amount, or it was above the limit before."""
+    before = desk.hands.before
+    named_amount = bool(before["lines"]) and bool(quantity(message) or more(message))
+    return desk.hands.user_edit or named_amount or before["total"] > desk.heard.max_total
+
+
+def _bill(desk: Desk, seen: dict, over_limit: int | None) -> dict:
+    memory, before = desk.memory, desk.hands.before
     memory.waiting_for, memory.confirmation_id = "yes", seen["confirmation_id"]
     memory.over_budget = seen["over_budget"]
+    limit = desk.heard.max_total
     memory.dish_is_found(over_limit is not None)
     desk.emit("preview", seen)
     not_labelled = unrecorded([*desk.user.allergens, *desk.heard.avoid])
-    question = phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled)
+    question = phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled, limit)
     if before["lines"] and before["restaurant_id"] != desk.hands.cart_restaurant:
         question = f"{phrases.new_cart(memory.hinglish)} {question}"
     return {"question": question, "fix": None}
 
 
-async def _keep_amount(desk: Desk, many: int) -> None:
-    """One amount and one dish: that is how many. The model missed it in "bhai do mutton biryani mangwa do"."""
-    lines = desk.hands.cart["lines"]
-    if len(lines) == 1 and lines[0]["quantity"] != many:
-        await desk.hands.use(
-            "add_to_cart", {"dish_id": lines[0]["dish_id"], "quantity": many, "mode": "set"}, desk.heard
-        )
+def _refused(desk: Desk, state: Turn, why: dict) -> dict:
+    """A rule stops this cart. The model hears why and may change it; without a model the user does."""
+    memory, tries = desk.memory, state.get("tries", 0) + 1
+    memory.waiting_for, memory.confirmation_id = "nothing", None
+    if desk.model is not None and tries <= 2:
+        return {"fix": why["message"], "tries": tries}
+    if why["error"] == "OVER_LIMIT":
+        total, limit = desk.hands.cart["total"], desk.heard.max_total
+        return {"question": phrases.costs_more(total, limit, memory.hinglish)}
+    return {"question": phrases.for_people(why["message"])}
 
 
 def after_repeat(state: Turn) -> str:
@@ -447,44 +443,55 @@ GRAPH = _build()
 # ------------------------------------------------------------ running one turn
 
 
-def _something_left(desk: Desk) -> bool:
-    """Whether this message took anything out of the cart."""
-    now = {line["dish_id"]: line["quantity"] for line in desk.hands.cart["lines"]}
-    return any(now.get(line["dish_id"], 0) < line["quantity"] for line in desk.hands.before["lines"])
-
-
 async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     """Run the graph and return the full reply. Events go out through `desk.emit` as they happen."""
-    message = correct_typing(to_latin(without_pictures(message)))
+    message, hinglish = tidy(message), desk.memory.hinglish
     turn: Turn = {"message": message, "pick": pick}
     result = await GRAPH.ainvoke(turn, context=desk, config={"recursion_limit": 20})
     say = (result.get("say") or "").strip()
-    said_before = [text for who, text in desk.history if who == "user"]
-    facts = desk.hands.facts | amounts_in([message, *said_before])
-    facts |= {SECOND_YES_ABOVE, desk.user.default_budget or 0}
     if desk.model is not None:
-        say = without_health_claims(say)
-        supported = is_supported(say, facts, desk.hands.order_seen)
-        if claims_removal(say) and not _something_left(desk):
-            supported = False
-        if desk.edits:  # it changed the cart, so what it says about the cart has to be true
-            there = {base_name(line["name"]) for line in desk.hands.cart["lines"]}
-            supported = supported and dishes_claimed(say, desk.hands.dishes_seen) <= there
-        if not supported:
-            say = phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
-        if not say and desk.memory.on_screen:
-            say = phrases.choices(len(desk.memory.on_screen), desk.memory.hinglish)
+        say = _checked(desk, say, message)
     if desk.memory.waiting_for in ("yes", "second_yes"):
-        say = without_times(without_questions(say))
-        if desk.memory.over_budget:
-            say = without_budget_claims(say)
-        if desk.edits and not names_a_dish(say, [line["name"] for line in desk.hands.cart["lines"]]):
-            say = (
-                f"{phrases.cart_now(desk.hands.cart, desk.memory.hinglish)} {say}".strip()
-            )  # "Good choice!" of what?
+        say = _above_the_bill(desk, say)
     desk.said = say
-    reply = " ".join(
-        part for part in (result.get("note"), say, result.get("question")) if part
-    ) or phrases.help_text(desk.memory.hinglish)
+    parts = [part for part in (result.get("note"), say, result.get("question")) if part]
+    reply = " ".join(parts) or phrases.help_text(hinglish)
     desk.emit("replace", {"text": reply})
     return reply
+
+
+def _checked(desk: Desk, say: str, message: str) -> str:
+    """What the model wrote, or plain facts instead when no tool result supports it."""
+    hands, hinglish = desk.hands, desk.memory.hinglish
+    written = [message, *(text for who, text in desk.history if who == "user")]
+    facts = hands.facts | amounts_in(written) | {SECOND_YES_ABOVE, desk.user.default_budget or 0}
+    in_cart = {base_name(line["name"]) for line in hands.cart["lines"]}
+    say = without_health_claims(say)
+    made_up = (
+        not is_supported(say, facts, hands.order_seen)
+        or (claims_removal(say) and not _something_left(hands))
+        or (desk.edits and not dishes_claimed(say, hands.dishes_seen) <= in_cart)
+    )
+    if made_up:
+        return phrases.cart_now(hands.cart, hinglish)
+    if not say and desk.memory.on_screen:
+        return phrases.choices(len(desk.memory.on_screen), hinglish)
+    return say
+
+
+def _something_left(hands: Hands) -> bool:
+    """Whether this message took anything out of the cart."""
+    now = {line["dish_id"]: line["quantity"] for line in hands.cart["lines"]}
+    return any(now.get(line["dish_id"], 0) < line["quantity"] for line in hands.before["lines"])
+
+
+def _above_the_bill(desk: Desk, say: str) -> str:
+    """The bill says the time, the budget and what to answer, so the sentence above it should not."""
+    say = without_times(without_questions(say))
+    if desk.memory.over_budget:
+        say = without_budget_claims(say)
+    if desk.edits and not names_a_dish(say, [line["name"] for line in desk.hands.cart["lines"]]):
+        say = (
+            f"{phrases.cart_now(desk.hands.cart, desk.memory.hinglish)} {say}".strip()
+        )  # "Good choice!" of what?
+    return say

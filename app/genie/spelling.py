@@ -1,11 +1,18 @@
-"""Hindi typed in Devanagari, brought to the Latin letters that the rules in `words.py` read.
+"""Brings a message into the form that the patterns read: Latin letters, no pictures, no typing mistakes that matter.
 
-Only words that matter for an order are listed: yes and no, limits, food rules, and what is on the menus. A word
-that is not here stays as it was typed, and the model can still read it.
+Hindi typed in Devanagari becomes Hinglish, for the words that matter in an order: yes and no, limits, food rules, and
+what is on the menus. A word that is not listed stays as it was typed, and the model can still read it.
 """
 
+import difflib
 import re
 import unicodedata
+
+_PICTURES = {
+    "🍕": "pizza", "🍔": "burger", "🍜": "noodles", "🍝": "pasta", "🍚": "rice", "🥗": "salad", "🍗": "chicken", "🍤": "prawns",
+    "🦐": "prawns", "🐟": "fish", "🦀": "crab", "🍰": "dessert", "🍨": "dessert", "🍮": "dessert", "🌶": "spicy", "☕": "coffee",
+    "👍": "yes", "✅": "yes", "👌": "yes", "👎": "no", "❌": "no",
+}  # fmt: skip
 
 _PAIRS = """
     हां haan  जी ji  ठीक theek  नहीं nahi  नही nahi  मत mat  रद्द cancel  कैंसल cancel  कैंसिल cancel
@@ -27,20 +34,59 @@ _PAIRS = """
     खिचडी khichdi  उपमा upma  चिकन chicken  मटन mutton  मछली fish  मंचूरियन manchurian  फ्राइड fried  राइस rice
 """.split()
 
+# A typing mistake in one of these changes what happens: "no penuts", "chnge it".
+_IMPORTANT = """
+    make change remove cancel order something without under allergic allergy vegetarian spicy peanut peanuts gluten dairy
+    cashew double swap instead
+""".split()
+
+
+_ONION_AND_GARLIC = (
+    (re.compile(r"\bpyaa?z\b", re.I), "onion"),
+    (re.compile(r"\bl[ea]h?sun\b", re.I), "garlic"),
+)
+
+
+def tidy(message: str) -> str:
+    """'🌶️ dosa, no penuts' -> 'spicy dosa, no peanuts'"""
+    text = _typed_right(_in_latin(_without_pictures(message)))
+    for hindi, english in _ONION_AND_GARLIC:
+        text = hindi.sub(english, text)
+    return text
+
+
+def _without_pictures(message: str) -> str:
+    for picture, word in _PICTURES.items():
+        message = message.replace(picture, f" {word} ")
+    return " ".join(re.sub(r"[\ufe0f\u200d\U0001f3fb-\U0001f3ff]", " ", message).split())
+
+
 # The same word is typed in several ways: हाँ and हां, प्याज़ and प्याज. All of them are looked up in one form.
 _ONE_FORM = str.maketrans({"ँ": "ं", "़": None, "।": ".", **{chr(0x966 + n): str(n) for n in range(10)}})
 
 
-def _plain(text: str) -> str:
+def _one_form(text: str) -> str:
     return unicodedata.normalize("NFC", text).translate(_ONE_FORM)
 
 
-_WORDS = {_plain(hindi): latin for hindi, latin in zip(_PAIRS[::2], _PAIRS[1::2], strict=True)}
-_WORD = re.compile(r"[\u0900-\u0963\u0970-\u097f]+")
+_LATIN = {_one_form(hindi): latin for hindi, latin in zip(_PAIRS[::2], _PAIRS[1::2], strict=True)}
+_DEVANAGARI = re.compile(r"[\u0900-\u0963\u0970-\u097f]+")
 
 
-def to_latin(message: str) -> str:
+def _in_latin(message: str) -> str:
     """'मुझे ३०० के अंदर कुछ तीखा चाहिए' -> 'mujhe 300 ke andar kuch teekha chahiye'"""
-    if not _WORD.search(message):
+    if not _DEVANAGARI.search(message):
         return message
-    return _WORD.sub(lambda word: _WORDS.get(word[0], word[0]), _plain(message))
+    return _DEVANAGARI.sub(lambda word: _LATIN.get(word[0], word[0]), _one_form(message))
+
+
+def _typed_right(message: str) -> str:
+    """'mke it 2, no penuts' -> 'make it 2, no peanuts'. Never for "makes" or "changed", which are other words."""
+
+    def fix(word: re.Match) -> str:
+        typed = "dairy" if word[0].lower() == "diary" else word[0].lower()
+        same_start = [w for w in _IMPORTANT if w[0] == typed[0]]
+        close = difflib.get_close_matches(typed, same_start, n=1, cutoff=0.84)
+        return close[0] if close and (typed == close[0] or not typed.startswith(close[0][:-1])) else word[0]
+
+    return re.sub(r"[A-Za-z]{3,}", fix, message)

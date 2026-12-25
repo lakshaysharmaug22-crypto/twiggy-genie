@@ -54,6 +54,7 @@ LATER = Topic(
         r"\bfor (?:tomorrow|later)\b(?:'?s)?(?: (?:morning|afternoon|evening|night|breakfast|lunch|dinner))?",
         r"\btomorrow(?:'?s)? (?:morning|afternoon|evening|night|breakfast|lunch|dinner)\b",
         r"\b(?:order|deliver|send|bring)(?: (?:it|this|them))? (?:later|tomorrow)\b",
+        r"\b(?:at|for|around|after) \d{1,2}[:.]\d{2}\b|\b(?:i|we)'?ll be (?:home|there|back|free) (?:in|by|at|after)\b[^,.;!?]*",
         r"\bkal (?:subah|dopahar|shaam|raat|ke liye)\b",
     ),
     "I can't hold an order for later: the kitchen starts as soon as you say yes.",
@@ -63,7 +64,7 @@ COUPON = Topic(
     _any(
         r"\b(?:(?:apply|use|add|enter|have|with|any|got|get|is there|are there|do you have|a|an|the|my|some|give me) )*"
         r"(?:coupons?|promos?|vouchers?|discounts?|cash ?back|offers|deals)\b(?: codes?)?(?: [a-z]+\d+\w*)?"
-        r"(?: (?:on|for|to) (?:it|this|that))?",
+        rf"(?: (?:on|for|to|if|with) {_REST})?",
         r"\b\d+ ?% off\b",
     ),
     "There are no coupons or discounts here.",
@@ -71,7 +72,7 @@ COUPON = Topic(
 )
 PAYMENT = Topic(
     _any(
-        rf"\b(?:(?:i'll|i will|i want to|can i|let me) )?pay(?:ing)? (?:by|with|via|using|through|on|in) (?:my )?(?:{_PAY}|cash|card|delivery)\b",
+        rf"\b(?:(?:i'll|i will|i want to|can i|let me) )?pay(?:ing)? (?:(?:by|with|via|using|through|on|in) )?(?:my )?(?:{_PAY}|cash|card|delivery)\b",
         rf"\b(?:{_PAY})\b",
         r"\bhow (?:do|can|should|will) i pay\b|\bpayment (?:options?|methods?|modes?|link)\b|\brefund\b",
     ),
@@ -80,9 +81,11 @@ PAYMENT = Topic(
 )
 NUTRITION = Topic(
     _any(
-        r"\b(?:how (?:many|much) )?(?:calories|kcal|protein|carbs|nutrition(?:al)?(?: (?:info|information|values?|facts))?)\b"
+        r"\b(?:how (?:many|much) |(?:(?:under|below|less than|max|within|up to) )?\d+ )?"
+        r"(?:calories|kcal|protein|carbs|nutrition(?:al)?(?: (?:info|information|values?|facts))?)\b"
         rf"(?:(?: (?:are|is))?(?: there)? in {_REST})?",
-        r"\bsugar[- ]?free\b|\b(?:no|less|low|without)(?: in)? sugar\b",
+        r"\bsugar[- ]?free\b|\b(?:no|less|low|without)(?: in)? sugar\b|\b(?:which (?:one |of (?:these|them) )?(?:is|are)|the) (?:the )?"
+        r"(?:health|light)(?:iest|ier)\b(?: (?:one|dish|option))?",
     ),
     "Restaurants don't tell me about sugar, calories or protein, so I can't say.",
     "Restaurant sugar, calories ya protein nahi batate, isliye main bhi nahi bata sakta.",
@@ -100,7 +103,7 @@ HEALTH = Topic(
 NOTES = Topic(
     _any(
         rf"\b(?:with |add |put )?extra (?:cheese|chutney|gravy|raita|sauce|ketchup|salt|coriander|cutlery|ghee|butter){_END}",
-        r"\b(?:make it )?(?:less|not (?:too )?) ?(?:oily|salty)\b|\bless (?:oil|salt)\b",
+        r"\bmake (?:it|them) (?:a (?:bit|little) )?(?:less |not (?:too )?|extra |more )?(?:oily|salty|crispy|crunchy|hot)\b|\bless (?:oil|salt)\b",
         r"\b(?:no|without) (?:oil|salt|coriander|cutlery|ice|spoons?|napkins?|tissues?)\b",
         rf"\b(?:tell|ask) (?:the |your )?(?:{_RIDER})\b{_REST}",
         rf"\bleave (?:it|the (?:food|order|bag|parcel)) (?:at|with|outside|near|by)\b{_REST}",
@@ -181,7 +184,7 @@ HUMAN = Topic(
 THINKING = Topic(
     _any(
         r"^\W*(?:(?:hmm+|umm*|uhh*|well|not sure|i don'?t know|idk|one (?:sec(?:ond)?|min(?:ute)?|moment)|hold on|give me a (?:sec|minute|moment)|"
-        r"let me (?:think|see|check)|ek (?:min(?:ute)?|second)|ruko|soch(?:ne do| raha hoon| rahi hoon))\W*)+$",
+        r"let me (?:think|see|check)|(?:i'?ll|i will|i need to) think(?: about it)?|(?:not|maybe) (?:yet|later)|maybe|later|ek (?:min(?:ute)?|second)|ruko|soch(?:ne do| raha hoon| rahi hoon))\W*)+$",
     ),
     "No hurry.",
     "Aaram se.",
@@ -224,13 +227,14 @@ TOPICS = (
 
 # "Low calorie" is a wish that a kind of kitchen can meet, unlike "how many calories?".
 _LIGHTER = re.compile(
-    r"\b(?:(?:low|less|zero)[- ]?(?:calories?|cal|carbs?|fat)|(?:high|more|rich in|full of)[- ]?protein|protein[- ]?rich|keto)\b",
+    r"\b(?:(?:low|less|zero)[- ]?(?:calories?|cal|carbs?|fat)|(?:high|more|rich in|full of)[- ]?protein|protein[- ]?rich|keto|"
+    r"(?<=something )(?:health|light)ier)\b",
     re.IGNORECASE,
 )
 # What may be left around such a phrase without asking for anything else: "yes, but ...", "does it have ...?"
 _GLUE = set(
     split_words(
-        "yes yeah yep ok okay no sure haan does how much many if possible then also but it its them there"
+        "yes yeah yep ok okay no sure haan does how much many if possible then also but it its them they there"
     )
 )
 

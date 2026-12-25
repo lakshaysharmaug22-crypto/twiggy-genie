@@ -5,6 +5,7 @@ puts a scripted model in Gemini's place, to show what happens when a model misbe
 """
 
 import asyncio
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 
 import pytest
@@ -18,7 +19,6 @@ from app.genie.agent import answer
 from app.genie.claims import dishes_claimed, is_supported
 from app.genie.desk import Desk, Memory
 from app.genie.llm import NoModel, Step, ToolCall, Usage
-from app.genie.planner import Planner
 from app.genie.prompt import system_prompt as real
 from app.genie.tools import Hands
 from app.genie.words import Heard
@@ -190,7 +190,9 @@ def test_a_party_where_two_are_vegetarian(talk):
         "I have 5 friends coming over, budget 2500 for everyone, two are vegetarian",
         "which one is vegetarian?",
     )
-    plates = {line["veg_type"]: line["quantity"] for line in ask.preview["cart"]["lines"]}
+    plates = Counter()
+    for line in ask.preview["cart"]["lines"]:
+        plates[line["veg_type"]] += line["quantity"]
     assert plates == {"veg": 2, "nonveg": 4}
     assert ask.preview["total"] <= 2500
     [veg] = [line["name"] for line in ask.preview["cart"]["lines"] if line["veg_type"] == "veg"]
@@ -443,7 +445,7 @@ def test_a_crash_leaves_no_yes_waiting(talk, monkeypatch, site):
     async def crash(*_):
         raise RuntimeError("half way through a swap")
 
-    monkeypatch.setattr(Planner, "work", crash)
+    monkeypatch.setattr("app.genie.agent.plan", crash)
     assert client.say(token, "swap it for something milder", chat).error
     monkeypatch.undo()
     after = client.say(token, "yes", chat)

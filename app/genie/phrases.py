@@ -1,7 +1,7 @@
 """Sentences Genie says without a model. Anything about money or an order's state is always one of these."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from app.genie.words import Heard
 from app.rules.food import label, stricter
@@ -15,21 +15,32 @@ def rupees(amount: int) -> str:
     return f"₹{amount:,}"
 
 
+def _and(names: Iterable[str]) -> str:
+    """'a', 'b', 'c' -> 'a, b and c'."""
+    *some, last = [*names] or [""]
+    return f"{', '.join(some)} and {last}" if some else last
+
+
 def ask_to_place(
-    preview: dict, hinglish: bool, over_limit: int | None = None, not_labelled: Sequence[str] = ()
+    preview: dict,
+    hinglish: bool,
+    over_limit: int | None = None,
+    not_labelled: Sequence[str] = (),
+    limit: int | None = None,
 ) -> str:
-    """Every fact the user should know before saying yes, then the question."""
+    """Every fact the user should know before saying yes, then the question. `limit` is the one they gave for this
+    order. Someone who says "I have 1000 today" need not hear that this is above their usual 500."""
     total, budget, place = (
         preview["total"],
         preview["cart"]["default_budget"],
         preview["cart"]["restaurant_name"],
     )
     eta, twice, foods = preview["eta_minutes"], preview["needs_second_yes"], ", ".join(not_labelled)
-    above = []
+    above, over_budget = [], preview["over_budget"] and not (limit and total <= limit)
     if hinglish:
         if over_limit:
             above.append(f"aapke bataye {rupees(over_limit)} se zyada")
-        if preview["over_budget"]:
+        if over_budget:
             above.append(f"aapke {rupees(budget)} budget se {rupees(total - budget)} zyada")
         facts = [
             f"Total {rupees(total)}, lagbhag {eta} minute mein aa jayega.",
@@ -43,7 +54,7 @@ def ask_to_place(
     else:
         if over_limit:
             above.append(f"above the {rupees(over_limit)} you asked for")
-        if preview["over_budget"]:
+        if over_budget:
             above.append(f"{rupees(total - budget)} above your usual {rupees(budget)} budget")
         facts = [
             f"The total is {rupees(total)} and it should arrive in about {eta} minutes.",
@@ -175,7 +186,7 @@ def no_past_order(hinglish: bool) -> str:
 
 
 def once_more(dishes: Sequence[PastDish], hinglish: bool) -> str:
-    names = " and ".join(f"{d.quantity} x {d.name}" if d.quantity > 1 else d.name for d in dishes)
+    names = _and(f"{d.quantity} x {d.name}" if d.quantity > 1 else d.name for d in dishes)
     return f"{names}, pehle jaisa." if hinglish else f"{names}, same as before."
 
 
@@ -202,7 +213,7 @@ def picked(dish: dict, quantity: int, hinglish: bool) -> str:
 
 
 def picked_together(dishes: list[tuple[dict, int]], place: str, hinglish: bool) -> str:
-    names = " and ".join(f"{many} x {d['name']}" if many > 1 else d["name"] for d, many in dishes)
+    names = _and(f"{many} x {d['name']}" if many > 1 else d["name"] for d, many in dishes)
     return f"{names} {place} se mil gaya." if hinglish else f"I picked {names} from {place}."
 
 
@@ -214,10 +225,10 @@ def new_cart(hinglish: bool) -> str:
 
 def taken_out(removed: list[tuple[str, str]], hinglish: bool) -> str:
     """Said when a new allergy or diet rules out something already in the cart."""
-    names = " and ".join(name for name, _ in removed)
+    names = _and(name for name, _ in removed)
     if hinglish:
         return f"{names} cart se hata diya, kyunki yeh aapke liye theek nahi hai."
-    whys = " and ".join(dict.fromkeys(why for _, why in removed))
+    whys = _and(dict.fromkeys(why for _, why in removed))
     return f"I took {names} out of your cart because it {whys}."
 
 
@@ -263,7 +274,7 @@ def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str
     """Never "it is safe": Twiggy only knows what the restaurant has put on the label."""
     said = []
     for allergen in allergens:
-        having = " and ".join(line["name"] for line in lines if allergen in line["allergens"])
+        having = _and(line["name"] for line in lines if allergen in line["allergens"])
         if hinglish:
             said.append(
                 f"{having} mein {label(allergen)} hai."
@@ -274,7 +285,7 @@ def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str
             said.append(
                 f"{having} contains {label(allergen)}."
                 if having
-                else f"The restaurant lists no {label(allergen)} in it."
+                else f"The restaurant lists no {label(allergen)} in {'any of these' if len(lines) > 1 else 'it'}."
             )
     care = (
         "Zyada allergy ho toh restaurant se bhi pooch lijiye."
@@ -282,6 +293,13 @@ def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str
         else "If the allergy is serious, please ask the restaurant too."
     )
     return f"{' '.join(said)} {care}"
+
+
+def without_it(count: int, hinglish: bool) -> str:
+    """Under "Rasmalai contains tree nut", above dishes that do not."""
+    if hinglish:
+        return "Iske badle kuch aur chalega, ya yahi rakhoon?"
+    return f"Would you like {'one of these' if count > 1 else 'this one'} without it, or keep what you have?"
 
 
 def why(dish: dict, user: User, heard: Heard, hinglish: bool) -> str:
@@ -307,7 +325,7 @@ def whose(dishes: list[dict], kind: str, hinglish: bool) -> str:
         "veg": lambda d: d["veg_type"] == "veg",
         "vegetarian": lambda d: d["veg_type"] == "veg",
     }.get(kind, lambda d: d["veg_type"] == "nonveg")
-    names = " and ".join(dish["name"] for dish in dishes if fits(dish))
+    names = _and(dish["name"] for dish in dishes if fits(dish))
     kind = "Jain" if kind == "jain" else kind
     if hinglish:
         return f"{names} {kind} hai." if names else f"Cart mein {kind} kuch nahi hai."
@@ -364,9 +382,7 @@ def nowhere_for_all(hinglish: bool) -> str:
 def for_everybody(dishes: list[tuple[dict, int, str | None]], people: int, place: str, hinglish: bool) -> str:
     """ "Dinner for six, two of us are vegetarian": who gets what."""
     kinds = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "no meat"}
-    names = " and ".join(
-        f"{many} x {d['name']}{f' ({kinds[diet]})' if diet else ''}" for d, many, diet in dishes
-    )
+    names = _and(f"{many} x {d['name']}{f' ({kinds[diet]})' if diet else ''}" for d, many, diet in dishes)
     if hinglish:
         return f"{people} logon ke liye: {names}, {place} se."
     return f"For {people} people I picked {names} from {place}."

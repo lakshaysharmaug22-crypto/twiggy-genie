@@ -7,7 +7,8 @@ every unknown word counted as a dish.
 import re
 from collections.abc import Iterator
 
-from app.genie.words import NUMBER_WORDS, quantity, without_rules
+from app.genie.amounts import NUMBER_WORDS, quantity
+from app.genie.words import without_rules
 from app.services.catalog import CUISINE_WORDS, closest_spelling, split_words
 
 # Every word in a dish name on Twiggy's menus, and the cuisines. A test compares this with the dataset.
@@ -72,9 +73,28 @@ def _one_by_one(text: str) -> Iterator[str]:
         yield part[start:]
 
 
+_NOT_WANTED = re.compile(
+    r"\b(?:not in the mood for|(?:anything|everything|nothing) (?:but|except)|other than|instead of|except|forget|skip|"
+    r"(?:bored|tired|sick) of|(?:don't|do not) (?:want|like)|no more|(?<!why )not|no|isn't|aren't|without)\s+"
+    r"(?:(?:the|a|an|any|my|this|that|another|more|from|at|to eat|eating|having) )*(.+?)(?=\s*(?:[,.;!?]|$|\b(?:but|so|get|give|"
+    r"show|find|make|i|something|anything|today|tonight|again|this time|please)\b))"
+)
+
+
+def not_wanted(message: str) -> str:
+    """'something that isn't dosa or idli' -> 'dosa or idli'. Empty when nothing to eat is turned down."""
+    for phrase in _NOT_WANTED.finditer(message.lower().replace("’", "'")):
+        if as_food(phrase[1].split()[0]) or _PLACE.match(phrase[1]):
+            return phrase[1]
+    return ""
+
+
 def dishes_named(message: str) -> list[tuple[str, int | None]]:
     """The dishes in a message, each with its own amount: 'two dosas and a brownie' -> dosa 2, brownie None."""
-    text = re.sub(r"\bice[ -]cream\b", "icecream", without_rules(message))
+    text = without_rules(message)
+    if unwanted := not_wanted(text):
+        text = text.replace(unwanted, " ; ")
+    text = re.sub(r"\bice[ -]cream\b", "icecream", text)
     dishes = []
     for part in _one_by_one(text):
         places, words = _PLACE.findall(part), re.findall(r"[a-z0-9]+", _PLACE.sub(" ", part))

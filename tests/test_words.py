@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.genie.amounts import Party, more, party, quantity
 from app.genie.claims import without_budget_claims, without_health_claims, without_times
 from app.genie.faq import (
     ADDRESS,
@@ -28,13 +29,11 @@ from app.genie.faq import (
     fixed_answers,
 )
 from app.genie.foods import DIET_WORDS, ON_MENUS, dishes_named, food_words
-from app.genie.hindi import to_latin
 from app.genie.quick import amounts, choice
+from app.genie.spelling import tidy
 from app.genie.words import (
     Heard,
-    Party,
     clauses,
-    correct_typing,
     cuisine_named,
     in_hinglish,
     is_no,
@@ -42,14 +41,10 @@ from app.genie.words import (
     is_yes,
     lifts_diet,
     listen,
-    more,
     only_names_rules,
-    party,
     past_order,
     points_back,
-    quantity,
     which_option,
-    without_pictures,
 )
 from app.services.catalog import base_name, split_words
 
@@ -355,8 +350,8 @@ def test_edits_are_split_where_a_new_one_starts(message, parts):
     ],
 )
 def test_devanagari_is_read_like_hinglish(typed, read, heard):
-    assert to_latin(typed) == read
-    assert listen(to_latin(typed)) == heard
+    assert tidy(typed) == read
+    assert listen(tidy(typed)) == heard
 
 
 @pytest.mark.parametrize(
@@ -369,12 +364,12 @@ def test_devanagari_is_read_like_hinglish(typed, read, heard):
     ],
 )
 def test_pictures_are_read_too(typed, read):
-    assert without_pictures(typed) == read
+    assert tidy(typed) == read
 
 
 def test_yes_and_no_in_devanagari():
-    assert is_yes(to_latin("हाँ, कर दो"))
-    assert is_no(to_latin("नहीं"))
+    assert is_yes(tidy("हाँ, कर दो"))
+    assert is_no(tidy("नहीं"))
 
 
 @pytest.mark.parametrize(
@@ -585,7 +580,7 @@ def test_a_party_where_some_eat_differently(message, people, diets):
     ],
 )
 def test_typing_mistakes_in_words_that_matter(typed, meant):
-    assert correct_typing(typed) == meant
+    assert tidy(typed) == meant
 
 
 DOSA = {"dish_id": "D1", "name": "Masala Dosa (Large)", "quantity": 1}

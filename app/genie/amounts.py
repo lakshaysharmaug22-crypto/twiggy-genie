@@ -1,0 +1,157 @@
+"""Reads how many: plates of a dish, and people who eat together.
+
+"Three hungry friends" are four people, because the one who writes eats too. The model once ordered one plate for them.
+"""
+
+import re
+from dataclasses import dataclass
+
+from app.rules.food import Diet
+
+NUMBER_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+    "ten": 10, "dozen": 12, "ek": 1, "teen": 3, "char": 4, "paanch": 5, "panch": 5,
+    "oru": 1, "ondu": 1, "rendu": 2, "eradu": 2, "moonu": 3, "mooru": 3, "moodu": 3,  # Tamil, Kannada, Telugu
+}  # fmt: skip
+COUNT = rf"(\d{{1,2}}|{'|'.join(NUMBER_WORDS)})"
+
+
+def _number(word: str) -> int:
+    return NUMBER_WORDS.get(word) or int(word)
+
+
+# ------------------------------------------------------------ people
+
+_ONE_MORE = (
+    r"(?:wife|husband|partner|girlfriend|boyfriend|gf|bf|mom|mum|mummy|mother|dad|papa|father|son|daughter|kid|child|"
+    r"brother|sister|friend|roommate|flatmate|colleague|cousin|grandma|grandpa|grandmother|grandfather)"
+)
+_COMPANY = (
+    r"(?:friends|guests|cousins|colleagues|roommates|others|buddies)"  # the one who writes eats with them
+)
+_SOMEBODY = re.compile(
+    rf"\b(?:my|and|a) {_ONE_MORE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
+    rf"(?P<for_them>\bfor (?:my )?)?\b{COUNT} (?:[a-z]+ ){{0,2}}(?P<many>{_COMPANY}|kids|children|brothers|sisters|sons|daughters)\b"
+)
+_AND_ME = re.compile(
+    r"\b(?:me|i|us|we)\s*(?:,|&|\+|\band\b|\baur\b)|(?:,|&|\+|\band|\baur) (?:me|i)\b(?=\W*(?:$|for\b|under\b))|"
+    rf"\b{_ONE_MORE} (?:and|&|aur) (?:i|me)\b(?!')|\bwith (?=(?:my |a )?(?:{COUNT} )?(?:[a-z]+ )?(?:{_ONE_MORE}|{_COMPANY})\b)|"
+    r"\b(?:coming|visiting|joining|over|dropping|staying)\b"
+)
+_ALL_OF_US = re.compile(
+    rf"\b{COUNT} (?:of us|people|persons?|log(?:on)?|members|adults|pax)\b|"
+    rf"\b(?:we are|we're|hum|(?:party|group|family|team|gang|bunch|table) (?:of|for)) {COUNT}\b|"
+    rf"\bfor {COUNT}\b(?!\s*(?:min|rupee|rs\b|hour|am\b|pm\b|baje|[:.]\d|(?:[a-z]+ ){{0,2}}{_COMPANY}))"
+)
+
+
+def _company(text: str) -> int | None:
+    """'dinner for me, my wife and two kids' -> 4. None when nobody eats with somebody else."""
+    people, with_me, counted = 0, bool(_AND_ME.search(text)), False
+    for who in _SOMEBODY.finditer(text):
+        if who["many"]:
+            people, counted = people + _number(who[3]), True
+            with_me = with_me or bool(re.fullmatch(_COMPANY, who["many"]) and not who["for_them"])
+        else:
+            people += 2 if who["two"] else 1
+            counted = counted or bool(who["two"] and text[: who.start()].endswith("for "))
+    return people + with_me if people and (with_me or counted) else None
+
+
+# ------------------------------------------------------------ amounts
+
+_SAME_AS = [
+    (re.compile(r"\bhalf (?:a )?dozen\b"), "6"),
+    (re.compile(r"\ba (?:dozen|darjan)\b"), "12"),
+    (re.compile(r"\ba couple of\b"), "2"),
+    (re.compile(r"\b(?:for )?(?:both|the two) of (?:us|them)\b|\b(?:hum|un) dono\b"), "for 2"),
+]
+_HOW_MANY = [
+    re.compile(pattern)
+    for pattern in (
+        rf"\b(?:make|change|set) (?:it|that|them|the [a-z ]+?)\s+(?:to )?{COUNT}\b",
+        rf"\b(?:quantity |x ?){COUNT}\b",
+        rf"\b(?:only|just) {COUNT}\W*$",
+        rf"^(?:(?:actually|no|nahi|wait|sorry|oh|ok|okay|hmm+|make|sirf|bas|arre|yaar)\W+)+{COUNT}(?: only| hi| please| plz| then)*\W*$",
+        rf"\b{COUNT} (?:is|are) (?:enough|fine|ok|okay)\b",
+        rf"\b{COUNT} ?x\b",
+        # but "one of them can't eat gluten" is no amount
+        rf"\b{COUNT}\s+(?:plates?|portions?|servings?|of (?:it|this|these|those|that)|of them(?=\W*$|\W*(?:please|then|and)\b))\b",
+        # right after a word that asks for food: "just place 12 masala dosas", "and two naans"
+        rf"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please)\s+){COUNT}"
+        r"\s+(?!min|rupee|rs\b|hour|km\b|star|more\b|for\b|of\b|is\b|are\b)[a-z]",
+    )
+]
+# In Hinglish "do" is two: "bhai do dosa bhejo". In English it is a verb, so what follows matters.
+_DO_IS_TWO = re.compile(
+    r"\bdo plate\b|(?:^|\b(?:bhai|yaar|mujhe|aur)\s+)do (?!it\b|you\b|that\b|not\b|this\b|the\b|we\b|they\b)[a-z]{3,}"
+)
+
+
+def quantity(message: str) -> int | None:
+    """How many plates: "10 paneer biryanis", "for two", "make it 3", "me and 2 friends". None when it is not said."""
+    text = message.lower().replace("’", "'").strip()
+    for words, number in _SAME_AS:
+        text = words.sub(number, text)
+    if everybody := _ALL_OF_US.search(text):
+        return _number(next(filter(None, everybody.groups())))
+    about_food = _SOMEBODY.sub(" , ", text)  # "and two kids" is not an amount of kids
+    for pattern in _HOW_MANY:
+        if match := pattern.search(about_food):
+            return _number(match[1])
+    if company := _company(text):
+        return company
+    return 2 if re.search(r"\bdouble (?:it|that)\b", text) or _DO_IS_TWO.search(text) else None
+
+
+_MORE = re.compile(rf"\b{COUNT} (?:[a-z]+ )?more\b|\b(?:another (?:one|plate)|ek aur)\b")
+_FEWER = re.compile(
+    rf"\b{COUNT} (?:[a-z]+ )?(?:less|fewer|kam)\b|"
+    rf"\b(?:remove|delete|drop|take out) {COUNT}(?: (?:of )?[a-z]+(?: [a-z]+)?)?\W*$"  # "remove one vada" of three
+)
+
+
+def more(message: str) -> int | None:
+    """How many to add to what is there: "add two more" -> 2, "one more" -> 1, "one less" -> -1."""
+    for pattern, sign in ((_MORE, 1), (_FEWER, -1)):
+        if match := pattern.search(message.lower()):
+            return sign * _number(next(filter(None, match.groups()), "one"))
+    return None
+
+
+def is_number(text: str) -> bool:
+    """True for the "4" in "change it to 4", which sets an amount and does not swap a dish."""
+    return bool(re.fullmatch(rf"(?:just |only )?{COUNT}(?: plates?)?[.!]?", text.strip()))
+
+
+def without_people(message: str) -> str:
+    """The message without the parts that say who eats, so that a "friend" is not taken for a dish."""
+    return _SOMEBODY.sub(" ; ", _ALL_OF_US.sub(" ; ", message))
+
+
+# ------------------------------------------------------------ people who eat differently
+
+
+@dataclass(frozen=True)
+class Party:
+    """People who eat together, and how many of them eat only one kind of food."""
+
+    people: int
+    diets: dict[Diet, int]
+
+
+_KIND = r"(vegetarian|veg|jain|eggetarian)s?\b"  # a vegan needs more than a diet, so that counts for all
+_SOME_EAT = re.compile(
+    rf"\b{COUNT}(?: (?:of|us|them|my|the|friends?|guests?|people|log|colleagues?))*"
+    rf"(?: (?:is|are|eats?)(?: (?:a|pure|only|strictly))* {_KIND}|(?<=\d) {_KIND}(?= ?(?:$|[,.;!?&]|and\b|aur\b|\d)))"
+)
+
+
+def party(message: str) -> Party | None:
+    """'dinner for 4, one of us is jain' -> 4 people, 1 of them Jain. None when everybody can eat the same."""
+    diets: dict[Diet, int] = {}
+    for match in _SOME_EAT.finditer(message.lower().replace("’", "'")):
+        kind = (match[2] or match[3]).replace("vegetarian", "veg")
+        diets[kind] = diets.get(kind, 0) + _number(match[1])
+    people = quantity(message) or 0
+    return Party(people, diets) if diets and people > sum(diets.values()) else None
