@@ -45,6 +45,7 @@ CUISINE_WORDS = {
     "meetha": "Desserts",
     "healthy": "Healthy",
     "light": "Healthy",
+    "halka": "Healthy",
 }
 SPICY_WORDS = {"spicy", "spiciest", "teekha", "tikha"}
 SPICY = 4  # spice level that counts as "spicy"

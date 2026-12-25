@@ -267,19 +267,20 @@ def only_names_rules(message: str) -> bool:
 
 _YES = set(
     """
-    yes y yeah yep yup sure ok okay confirm confirmed perfect haan han haa ji bilkul done proceed
-    definitely great
+    yes yess yesss y yeah yea yep yup ya sure ok okay okey k confirm confirmed perfect done proceed great cool
+    fine alright absolutely definitely correct haan han haa ji bilkul pakka
     """.split()
 )
 _YES_PHRASES = re.compile(
-    r"\b(?:go ahead|place (?:it|the order|order|my order)|order (?:it|kar ?do|karo)|do it|sounds good|looks good|"
-    r"theek hai|thik hai|kar ?do|of course|that works)\b"
+    r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|order (?:it|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
+    r"(?:sounds|looks|all) good|(?:sounds|looks) great|please do|of course|that works|works for me|"
+    r"(?:theek|thik|sahi) hai|kar ?do|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
 )
 _AROUND_YES = set(
     """
-    please thanks thank you it the my this order place now go ahead do sounds looks good theek thik
-    hai kar kardo karo of course that works fine all right alright again abhi bhai yaar i am and
-    also is
+    please thanks thank you it the my this order place now go ahead for do sounds looks good theek thik sahi
+    hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
+    also is let's mangwa mangwao lo dijiye bhej bhejdo
     """.split()
 )
 _NO = re.compile(
@@ -291,14 +292,18 @@ _NO = re.compile(
 
 
 def is_yes(message: str) -> bool:
-    """True only for a plain yes. "Yes but make it two" is an edit, so it is not a yes to the old preview."""
+    """True only for a plain yes. "Yes but make it two" is an edit, so it is not a yes to the old preview.
+
+    Every word has to be known here. A missed yes costs one more message; a wrong one would place an order.
+    """
     if message.strip() in ("👍", "✅", "👌"):
         return True
-    text = " ".join(re.findall(r"[a-z']+|\d+", message.lower()))
-    words = text.split()
-    if not words:
+    words = re.findall(r"[a-z']+|\d+", message.lower())
+    if words == ["why", "not"]:
+        return True
+    if not words or words[0] == "is" or "?" in message:  # "is it ok?" asks something
         return False
-    agrees = bool(_YES & set(words)) or bool(_YES_PHRASES.search(text))
+    agrees = bool(_YES & set(words)) or bool(_YES_PHRASES.search(" ".join(words)))
     return agrees and all(w in _YES or w in _AROUND_YES for w in words)
 
 
@@ -406,6 +411,7 @@ _HOW_MANY = [
     for pattern in (
         rf"\b(?:make|change|set) (?:it|that|them|the [a-z ]+?)\s+(?:to )?{_COUNT}\b",
         rf"\b(?:quantity |x ?){_COUNT}\b",
+        rf"\b(?:only|just) {_COUNT}\W*$",
         rf"\b{_COUNT} ?x\b",
         rf"\bfor {_COUNT}\b(?!\s*(?:min|rupee|rs\b|hour|am\b|pm\b|baje|[:.]\d))",
         rf"\b{_COUNT}\s+(?:plates?|portions?|servings?|people|log|of (?:it|them|those|that))\b",

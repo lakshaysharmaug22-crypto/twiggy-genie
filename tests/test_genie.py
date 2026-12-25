@@ -79,7 +79,9 @@ def test_it_says_what_twiggy_cannot_do(talk):
     assert yes.order["deliver_to"] == "City centre, Bengaluru"
 
 
-@pytest.mark.parametrize("question", ["is it very spicy?", "does it have peanuts?", "is the dosa vegan?"])
+@pytest.mark.parametrize(
+    "question", ["is it very spicy?", "does it have peanuts?", "is the dosa vegan?", "is it healthy?"]
+)
 def test_a_question_does_not_change_the_cart(talk, question):
     dosa, answer = talk(VEG, "masala dosa", question)
     assert "spice 2 of 5" in answer.text
@@ -100,6 +102,13 @@ def test_choices_are_shown_when_asked_for(talk):
     place = dosa.preview["cart"]["restaurant_name"]
     assert len(others.options) == 3
     assert {option["restaurant_name"] for option in others.options} == {place}
+
+
+def test_something_else_replaces_the_dish_that_was_turned_down(talk):
+    first, others, second = talk(VEG, "surprise me", "no, something else", "the second one")
+    turned_down, chosen = first.preview["cart"]["lines"][0], second.preview["cart"]["lines"]
+    assert turned_down["name"] not in [option["name"] for option in others.options]
+    assert [line["dish_id"] for line in chosen] == [others.options[1]["dish_id"]]
 
 
 def test_make_it_something_else(talk):

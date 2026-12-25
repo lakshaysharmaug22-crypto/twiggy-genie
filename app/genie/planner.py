@@ -43,6 +43,9 @@ _CHEAPER = re.compile(r"\b(?:cheaper|cheapest|less expensive|sasta)\b")
 _SHOW = re.compile(
     r"\b(?:show|dikhao|list|options|choices|menu|which (?:restaurants?|places?|dish(?:es)?)|what (?:else )?do (?:they|you))\b"
 )
+_ANOTHER = re.compile(
+    r"\b(?:something|anything) (?:else|different)\b|\bkuch aur\b|\bnot (?:this|that)(?: one)?\b"
+)
 _ABOUT_ME = re.compile(
     r"\b(?:what|which|kya)\b.*\b(?:my|mera|meri) (?:address|budget|diet|allerg\w+|profile)\b"
 )
@@ -64,7 +67,7 @@ _AMOUNT_OF = re.compile(r"\b(?:make|change|set) the\b")  # "make the biryani two
 _ORDER_ID = re.compile(r"\bTWG-[A-Z0-9]{8}\b", re.IGNORECASE)
 _ORDER_BY = {
     "price": re.compile(r"\b(?:cheap|cheapest|lowest price|sasta)\b"),
-    "eta": re.compile(r"\b(?:fastest|quickest|asap|jaldi)\b"),
+    "eta": re.compile(r"\b(?:fastest|quickest|asap|jaldi|hurry|rush)\b"),
     "rating": re.compile(r"\b(?:top|best|highest) rated\b"),
 }
 _AND = re.compile(r",|\+|&|\band\b|\baur\b|\bwith\b")
@@ -83,7 +86,7 @@ _NOT_FOOD = (SMALL_TALK - {"special", "specials"} | NUMBER_WORDS.keys()) | set(
     milega milta koi jo mere paas sirf batao dikhao within s re ve ll m same how much many long when will does
     did cost costs total bill cheaper expensive there other option start over afresh clear empty everything all
     sab spicier spiciest most least very deliver delivery home another too small big little bit open near nearby
-    who which restaurants place places choice list their kid kids child mom dad wife husband friend friends
+    who which restaurants place places choice list their hurry rush filling different kid kids child mom dad wife husband friend friends
     boss office family guests people party team
     """.split()
 )
@@ -128,7 +131,7 @@ class Planner:
     heard: Heard
     hinglish: bool
     offered: list[dict]  # the dishes last shown as options
-    show: Callable[[list[dict]], None]  # puts dishes on screen as options
+    show: Callable[..., None]  # puts dishes on screen as options, maybe instead of one in the cart
 
     @property
     def lines(self) -> list[dict]:
@@ -158,6 +161,8 @@ class Planner:
             return phrases.about_you(self.user, self.hinglish)
         if _SHOW.search(text) and not _wishes(text):
             return await self._show_choices(text)
+        if self.lines and _ANOTHER.search(text) and not food_words(text):
+            return await self._show_choices("", instead_of=self.lines[-1]["dish_id"])
         if self.lines and asks_about_it(text) and not _wishes(text) and self._in_cart(text):
             return phrases.about_cart(self.hands.cart, self.hinglish)
         if self.lines and (said := await self._edit(text)):
@@ -169,7 +174,11 @@ class Planner:
 
     def _in_cart(self, text: str) -> bool:
         """Whether a question is about the cart: "is the dosa spicy?" with a dosa in it, "does it have nuts?"."""
-        dishes = [food for food in food_words(text) if unrecorded(read_allergens([food]))]
+        dishes = [
+            food
+            for food in food_words(text)
+            if unrecorded(read_allergens([food])) and food not in CUISINE_WORDS  # nuts, healthy
+        ]
         return not dishes or self._line(" ".join(dishes)) is not None
 
     # ------------------------------------------------------------ changing the cart
@@ -259,7 +268,7 @@ class Planner:
 
     # ------------------------------------------------------------ finding dishes
 
-    async def _show_choices(self, text: str) -> str:
+    async def _show_choices(self, text: str, instead_of: str | None = None) -> str:
         """'What else do they have?' shows dishes from the cart's restaurant, 'show me dosas' from any."""
         foods = " ".join(food_words(text))
         if self.lines and not foods:
@@ -273,7 +282,7 @@ class Planner:
                 return await self._offer(found, _reason(found), 1)
             places = found["restaurants"]
         options = _different_dishes(places)
-        self.show(options)
+        self.show(options, instead_of)
         return (
             phrases.choices(len(options), self.hinglish) if options else phrases.nothing_else(self.hinglish)
         )

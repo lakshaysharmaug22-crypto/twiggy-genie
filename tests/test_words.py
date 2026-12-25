@@ -103,6 +103,12 @@ def test_limits_and_safety_rules_are_read(message, heard):
         "theek hai",
         "Yes, confirm it",
         "👍",
+        "go for it",
+        "ok, that's fine",
+        "let's do it",
+        "why not?",
+        "haan bhai, mangwa do",
+        "bhej do",
     ],
 )
 def test_a_plain_yes_is_a_yes(message):
@@ -122,6 +128,15 @@ def test_a_plain_yes_is_a_yes(message):
         "sure, but remove the dosa",
         "don't place the order",
         "ok 2 more",
+        # Made only of words that a yes may contain, and still not a yes
+        "is it ok?",
+        "is that correct",
+        "ok?",
+        "not ok",
+        "it's not fine",
+        "why not something else",
+        "place",
+        "do it later",
     ],
 )
 def test_anything_more_than_yes_is_not_a_yes(message):
