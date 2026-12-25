@@ -58,6 +58,13 @@ ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
 }
 
 
+# Foods people also ask to leave out. Restaurants do not label these, so only the dish name can be checked.
+OTHER_FOODS = (
+    *("onion", "garlic", "mushroom", "mustard", "sesame", "coconut", "corn", "rice", "paneer", "aloo"),
+    *("fish", "chicken", "mutton", "beef", "pork"),
+)
+
+
 class Problem(NamedTuple):
     code: str
     why: str  # "contains peanut"

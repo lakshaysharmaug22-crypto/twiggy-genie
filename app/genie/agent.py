@@ -35,11 +35,12 @@ from app.genie.words import (
     is_no,
     is_vague,
     is_yes,
+    lifts_diet,
     listen,
     points_back,
     quantity,
 )
-from app.rules.food import problems, stricter, unrecorded
+from app.rules.food import problems, read_allergens, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
 from app.services.accounts import User
 from app.services.memory import Usual
@@ -100,7 +101,6 @@ class Desk:
     make_model: Callable = GeminiTurn
     usage: Usage = field(default_factory=Usage)
     model: object | None = None
-    order_seen: bool = False
 
     @property
     def heard(self) -> Heard:
@@ -148,6 +148,8 @@ def decide(message: str, memory: Memory, cart_lines: list) -> str:
 async def hear(state: Turn, runtime: Node) -> dict:
     desk, message = runtime.context, state["message"]
     memory = desk.memory
+    if lifts_diet(message):
+        memory.heard["diet"] = None
     memory.add(listen(message))
     memory.many = quantity(message) or memory.many
     memory.hinglish = in_hinglish(message) or (memory.hinglish and len(message.split()) <= 3)
@@ -194,8 +196,6 @@ async def place(state: Turn, runtime: Node) -> dict:
         },
     )
     if outcome.ok:
-        desk.order_seen = True
-        desk.emit("order", outcome.data)
         desk.emit("cart", {"lines": [], "total": 0, "restaurant_id": None, "restaurant_name": None})
         memory.request_is_done()
         return {"say": phrases.placed(outcome.data, memory.hinglish)}
@@ -320,9 +320,10 @@ async def _run(desk: Desk, call) -> dict:
             "message": f"There is no tool called {call.name}. The user places the order by saying yes.",
         }
     outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
-    if call.name in ("track_order", "cancel_order") and outcome.ok:
-        desk.order_seen = True
-        desk.emit("order", outcome.data)
+    # Rules can be noticed by code or by the model, and either way they stay for the rest of the chat.
+    noticed = call.arguments.get("avoid_allergens") or []
+    diet = call.arguments.get("diet") if outcome.ok else None
+    desk.memory.add(Heard(diet=diet, avoid=read_allergens(noticed)))
     return for_model(outcome.data)
 
 
@@ -416,7 +417,7 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
         desk.user.default_budget or 0,
         *_said_by_user(desk, message),
     }
-    if desk.model is not None and not is_supported(say, facts, desk.order_seen):
+    if desk.model is not None and not is_supported(say, facts, desk.hands.order_seen):
         say = phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
     reply = " ".join(
         part for part in (result.get("note"), say, result.get("question")) if part

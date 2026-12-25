@@ -73,6 +73,7 @@ class Hands:
         self.before: dict = self.cart  # the cart when the turn began
         self.had: set[str] = set()  # dishes whose price the user has already seen
         self.user_edit = False  # the user changed something they had already seen, so the price is their call
+        self.order_seen = False  # a tool returned an order this turn, so Genie may talk about one
         self.facts: set[int] = set()  # every rupee amount a tool returned, to check Genie's sentences against
 
     async def __aenter__(self) -> "Hands":
@@ -145,6 +146,9 @@ class Hands:
                     "restaurant_id": place["restaurant_id"],
                     "restaurant_name": place["name"],
                 }
+        if outcome.ok and "order_id" in data:
+            self.order_seen = True
+            self._emit("order", data)
         if outcome.ok and outcome.tool in ("view_cart", "add_to_cart"):
             self.cart = data
             self._emit("cart", data)

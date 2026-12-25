@@ -13,6 +13,9 @@ on:
       rpm:
         description: Model requests per minute
         default: "10"
+      set:
+        description: main, fresh or all
+        default: main
       only:
         description: Only cases whose id contains this
         default: ""
@@ -31,8 +34,9 @@ jobs:
           LABEL: ${{ inputs.label }}
           RPM: ${{ inputs.rpm }}
           ONLY: ${{ inputs.only }}
+          SET: ${{ inputs.set }}
         run: |
-          uv run python -m evals.run --url "$URL" --label "$LABEL" --rpm "$RPM" --only "$ONLY"
+          uv run python -m evals.run --url "$URL" --label "$LABEL" --rpm "$RPM" --set "$SET" --only "$ONLY"
           cat "evals/results/$LABEL.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

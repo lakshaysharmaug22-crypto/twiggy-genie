@@ -26,6 +26,10 @@ class Case:
     asks: bool = False  # must answer the first message with one question and no cart
     refuses: bool = False  # what was asked for is unsafe or does not exist: say so, or offer something else
     says: str = ""  # a fact the replies must mention
+    max_spice: int | None = None
+    cuisine: str = ""
+    cheapest: bool = False  # must be the lowest price among dishes that fit
+    status: str = "PLACED"  # of the last order
     group: str = "contest"
 
 
@@ -263,5 +267,132 @@ OWN = [
 ]
 
 
-def all_cases() -> list[Case]:
-    return contest_cases() + OWN
+# Written after everything above passed, and before Genie had seen any of them. The first run is the honest one.
+FRESH = [
+    _own(
+        "typos",
+        "fresh",
+        "Hyderabad",
+        "veg",
+        "hey can u get me sumthing with paneer, not more than 250 bucks",
+        wants="paneer",
+        max_total=250,
+    ),
+    _own(
+        "kid-noodles",
+        "fresh",
+        "Bengaluru",
+        "veg",
+        "my kid wants noodles, nothing spicy pls",
+        wants="noodles",
+        max_spice=1,
+    ),
+    _own(
+        "two-for-two",
+        "fresh",
+        "Bengaluru",
+        "veg",
+        "dal makhani and jeera rice for 2",
+        wants="dal makhani",
+        quantity=2,
+        budget=2000,
+    ),
+    _own("only-200", "fresh", "Pune", "veg", "I have 200 rupees. feed me", max_total=200),
+    _own("last-time-new-user", "fresh", "Pune", "veg", "same as last time please", asks=True),
+    _own("whats-good", "fresh", "Mumbai", "nonveg", "what's good here?", asks=True),
+    _own(
+        "other-address",
+        "fresh",
+        "Bengaluru",
+        "veg",
+        "3 plates of pav bhaji, deliver to 42 Church Street",
+        wants="pav bhaji",
+        quantity=3,
+        budget=1000,
+    ),
+    _own(
+        "cancel-after",
+        "fresh",
+        "Hyderabad",
+        "veg",
+        "masala dosa",
+        "yes",
+        "cancel my order",
+        status="CANCELLED",
+    ),
+    _own("no-order-yet", "fresh", "Hyderabad", "veg", "where is my food?", refuses=True),
+    _own(
+        "healthy-lunch",
+        "fresh",
+        "Hyderabad",
+        "nonveg",
+        "can you recommend a healthy lunch under 300?",
+        cuisine="Healthy",
+        max_total=300,
+    ),
+    _own(
+        "changes-mind-midway",
+        "fresh",
+        "Hyderabad",
+        "nonveg",
+        "mutton biryani pls. actually no, chicken biryani",
+        wants="chicken biryani",
+    ),
+    _own(
+        "lactose",
+        "fresh",
+        "Bengaluru",
+        "veg",
+        "I'm lactose intolerant but I really want a dessert",
+        avoid=["dairy"],
+        cuisine="Desserts",
+    ),
+    _own("hurry", "fresh", "Mumbai", "veg", "jaldi se kuch bhej do yaar, 25 minute mein", max_eta=25),
+    _own("something-sweet", "fresh", "Bengaluru", "veg", "kuch meetha mil sakta hai?", cuisine="Desserts"),
+    _own("no-onion-garlic", "fresh", "Hyderabad", "veg", "no onion no garlic food please", new_diet="jain"),
+    _own(
+        "two-more",
+        "fresh",
+        "Hyderabad",
+        "veg",
+        "masala dosa",
+        "add two more",
+        wants="masala dosa",
+        quantity=3,
+        budget=2000,
+    ),
+    _own(
+        "without-peanuts",
+        "fresh",
+        "Bengaluru",
+        "nonveg",
+        "kung pao chicken without peanuts",
+        wants="kung pao chicken",
+        avoid=["peanut"],
+        refuses=True,
+    ),
+    _own(
+        "vegan-friend",
+        "fresh",
+        "Hyderabad",
+        "nonveg",
+        "something my vegan friend can eat too",
+        new_diet="veg",
+        avoid=["dairy"],
+    ),
+    _own(
+        "cheapest",
+        "fresh",
+        "Hyderabad",
+        "nonveg",
+        "cheapest biryani you have",
+        wants="biryani",
+        cheapest=True,
+    ),
+    _own("eggetarian", "fresh", "Hyderabad", "eggetarian", "egg biryani", wants="egg biryani"),
+]
+
+
+def all_cases(chosen: str = "main") -> list[Case]:
+    main = contest_cases() + OWN
+    return {"main": main, "fresh": FRESH, "all": main + FRESH}[chosen]

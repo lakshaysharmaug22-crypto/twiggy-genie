@@ -8,7 +8,7 @@ Everything else in the message is the model's job.
 import re
 from dataclasses import dataclass, field
 
-from app.rules.food import ALLERGEN_WORDS, Diet, read_allergens
+from app.rules.food import ALLERGEN_WORDS, OTHER_FOODS, Diet, read_allergens, stricter
 from app.services.catalog import CUISINE_WORDS, FILLER, SPICY, SPICY_WORDS, split_words
 
 NUMBER_WORDS = {
@@ -55,21 +55,35 @@ _HALF_HOUR = re.compile(r"\b(?:half an? hour|half hour|aadha ghanta|aadhe ghante
 _ONE_HOUR = re.compile(r"\b(?:an hour|one hour|1 hour|1 hr|ek ghanta|ek ghante)\b")
 _EACH = re.compile(r"^\s*(?:rs\.?|rupees?)?\s*(?:each|per (?:plate|dish|person|head)|a plate)\b")
 _MILD = re.compile(
-    r"\b(?:not (?:too |so |very |that )?spicy|non ?spicy|no spice|mild|kam teekha|kam tikha|kam mirch|bina mirch)\b"
+    r"\b(?:(?:not|nothing|non|no)[ -]?(?:too |so |very |that |really )?spicy|(?:no|without|less) spice|mild|bland|"
+    r"(?:can't|cannot|don't|do not|doesn't) (?:eat|handle|take|like|want) (?:\w+ )?spic[ey]|"
+    r"(?:kam|bina) (?:teekha|tikha|mirchi?)|(?:teekha|tikha|spicy|mirchi?) (?:nahi|nahin|mat|na ho))\b"
 )
 _LESS_SPICY = re.compile(r"\bless spicy\b")
+# "I have 200 rupees", "a 200 rupee lunch": money without a word like "under" is a limit as well.
+_ANY_MONEY = re.compile(
+    r"(?<!above )(?<!over )(?<!more than )(?<!at least )"
+    r"(?:(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)|\b(\d[\d,]*)\s*(?:₹|rs\b|rupees?|rupaye|rupay|rupaiye|bucks))"
+)
 
 
 def _rupees(text: str) -> tuple[int, int] | None:
     """The amount and where it ends, for whichever way of saying a limit appears."""
-    match = _LIMIT_BEFORE.search(text) or _LIMIT_AFTER.search(text)
-    return (int(match[1].replace(",", "")), match.end()) if match else None
+    match = _LIMIT_BEFORE.search(text) or _LIMIT_AFTER.search(text) or _ANY_MONEY.search(text)
+    if not match:
+        return None
+    amount = next(group for group in match.groups() if group)
+    return int(amount.replace(",", "")), match.end()
 
 
 # ------------------------------------------------------------ allergies and diet
 
 _ALLERGEN = "|".join(
-    sorted((re.escape(w) for words in ALLERGEN_WORDS.values() for w in words), key=len, reverse=True)
+    sorted(
+        (re.escape(w) for words in (*ALLERGEN_WORDS.values(), OTHER_FOODS) for w in words),
+        key=len,
+        reverse=True,
+    )
 )
 _THING = rf"(?:any |the |tree[ -])?(?:{_ALLERGEN})s?"
 _LIST = rf"{_THING}(?:\s*(?:,|and|or|&|aur|ya)\s*(?:no |any )?{_THING})*"
@@ -77,7 +91,7 @@ _AVOID_BEFORE = re.compile(
     rf"\b(?:no|without|avoid|skip|bina|not? (?:eat|have)|(?:can't|cannot|can not|don't|do not) (?:eat|have))\s+({_LIST})\b"
 )
 _AVOID_AFTER = re.compile(
-    rf"\b({_THING})\s*-?\s*(?:free|allergy|allergies|allergic|se allergy|nahi|nahin|mat)\b"
+    rf"\b({_THING})\s*-?\s*(?:free|allergy|allergies|allergic|intolerant|intolerance|se allergy|nahi|nahin|mat)\b"
 )
 _ALLERGIC_TO = re.compile(r"\b(?:allergic to|allergy to|allergy of|intolerant to)\b")
 _JOINERS = {",", "&", "and", "or", "aur", "ya"}
@@ -113,9 +127,18 @@ def _allergic_to(text: str) -> tuple[list[str], str]:
 
 
 _PERSON = r"(?:i am|i'm|im|we are|we're|main|mai|hum|i eat|i only eat|only|pure|strictly)"
+_ONION_OR_GARLIC = r"(?:onions?|pyaa?z|garlic|lehsun|lahsun)"
 _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
     (re.compile(r"\bvegan\b"), "veg", ["dairy"]),
     (re.compile(r"\bjain\b"), "jain", []),
+    # Neither onion nor garlic is what Jain food means on a menu.
+    (
+        re.compile(
+            rf"\b(?:no|without|bina) {_ONION_OR_GARLIC}\W*(?:and |or |aur |ya )?(?:no |without |bina )?{_ONION_OR_GARLIC}"
+        ),
+        "jain",
+        [],
+    ),
     (re.compile(r"\begg?itarian\b"), "eggetarian", []),
     (re.compile(r"\beggless\b"), "veg", ["egg"]),
     (re.compile(r"(?<!non )(?<!non-)\b(?:vegetarian|shakahari)\b"), "veg", []),
@@ -153,9 +176,8 @@ def listen(message: str) -> Heard:
 
     for pattern, diet, also_avoid in _DIETS:
         if pattern.search(text):
-            heard.diet = diet
+            heard.diet = stricter(diet, heard.diet)
             heard.avoid.extend(also_avoid)
-            break
 
     named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(text)]
     things = [
@@ -181,6 +203,7 @@ def without_rules(message: str) -> str:
         _AVOID_AFTER,
         _LIMIT_BEFORE,
         _LIMIT_AFTER,
+        _ANY_MONEY,
         _MINUTES,
         _HALF_HOUR,
         _ONE_HOUR,
@@ -250,7 +273,7 @@ _SMALL_TALK = set(
     raha hai hain mujhe mujhko chahiye do dedo de karo kar kardo mangwa mangao mangwao manga bhej
     bhejo yaar bhai aaj abhi wala wali lao khilao krdo we us you your u pls plz thing things looking
     feel feeling craving mood am are be recommend suggest suggestion choose pick decide help what
-    which
+    which here there menu options available popular famous specials feed do you
     """.split()
 )
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.
@@ -310,6 +333,28 @@ def quantity(message: str) -> int | None:
         if match := pattern.search(text):
             return NUMBER_WORDS.get(match[1]) or int(match[1])
     return 2 if re.search(r"\bdouble (?:it|that)\b", text) or _DO_IS_TWO.search(text) else None
+
+
+_MORE = re.compile(rf"\b{_COUNT} more\b|\b(?:another (?:one|plate)|ek aur)\b")
+
+
+def more(message: str) -> int | None:
+    """How many to add to what is there: "add two more" -> 2, "one more" -> 1."""
+    match = _MORE.search(message.lower())
+    if not match:
+        return None
+    return (NUMBER_WORDS.get(match[1]) or int(match[1])) if match[1] else 1
+
+
+# Lifts a diet that was only said in this chat. The profile still applies.
+_NO_DIET = re.compile(
+    r"\bi (?:do |also )?eat (?:chicken|mutton|meat|fish|eggs?|non ?-?veg|everything)\b|\bnot (?:a )?vegetarian\b|"
+    r"\bnon ?-?veg (?:is )?(?:ok|okay|fine|chalega)\b|\bforget (?:the )?(?:veg|diet|jain)\b"
+)
+
+
+def lifts_diet(message: str) -> bool:
+    return bool(_NO_DIET.search(message.lower()))
 
 
 def in_hinglish(message: str) -> bool:

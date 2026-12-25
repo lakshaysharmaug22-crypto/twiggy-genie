@@ -6,7 +6,18 @@ from pathlib import Path
 import pytest
 
 from app.genie.planner import food_words
-from app.genie.words import Heard, in_hinglish, is_no, is_vague, is_yes, listen, points_back, quantity
+from app.genie.words import (
+    Heard,
+    in_hinglish,
+    is_no,
+    is_vague,
+    is_yes,
+    lifts_diet,
+    listen,
+    more,
+    points_back,
+    quantity,
+)
 
 INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_text())
 
@@ -46,6 +57,18 @@ INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_t
             Heard(avoid=["sesame", "mustard", "tree_nut"]),
         ),
         ("I am not allergic to anything", Heard()),
+        # Said in ways the first version missed
+        ("my kid wants noodles, nothing spicy pls", Heard(max_spice=1)),
+        ("I can't handle spice", Heard(max_spice=1)),
+        ("teekha nahi chahiye", Heard(max_spice=1)),
+        ("I have 200 rupees. feed me", Heard(max_total=200)),
+        ("not more than 250 bucks", Heard(max_total=250)),
+        ("nothing above ₹500 rating", Heard()),
+        ("no onion no garlic food please", Heard(diet="jain", avoid=["onion", "garlic"])),
+        ("bina pyaz lehsun", Heard(diet="jain")),
+        ("I'm lactose intolerant", Heard(avoid=["dairy"])),
+        ("something without mushroom", Heard(avoid=["mushroom"])),
+        ("vegan, and no onion or garlic", Heard(diet="jain", avoid=["dairy", "onion", "garlic"])),
         ("i can't eat gluten", Heard(avoid=["gluten"])),
         ("vegan dinner", Heard(diet="veg", avoid=["dairy"])),
         # Things that look like rules but are not
@@ -177,6 +200,26 @@ def test_quantities(message, amount):
 )
 def test_only_food_is_searched_for(message, dishes):
     assert food_words(message) == dishes
+
+
+@pytest.mark.parametrize(
+    ("message", "amount"),
+    [
+        ("add two more", 2),
+        ("one more please", 1),
+        ("ek aur", 1),
+        ("another one", 1),
+        ("another restaurant", None),
+    ],
+)
+def test_adding_more(message, amount):
+    assert more(message) == amount
+
+
+def test_a_diet_said_in_the_chat_can_be_lifted():
+    assert lifts_diet("it's okay, I eat chicken")
+    assert lifts_diet("non veg is fine")
+    assert not lifts_diet("I eat veg food")
 
 
 def test_hinglish_is_recognised():

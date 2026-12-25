@@ -8,7 +8,7 @@ import re
 
 from app.genie import phrases
 from app.genie.tools import Hands, Outcome
-from app.genie.words import Heard, listen, points_back, quantity, without_rules
+from app.genie.words import Heard, listen, more, points_back, quantity, without_rules
 from app.services.catalog import CUISINE_WORDS, FILLER, base_name, split_words
 
 _REMOVE = re.compile(r"\b(?:remove|delete|drop|take out|hata ?o|hata do|nikal do)\b")
@@ -18,10 +18,15 @@ _SWAP = re.compile(
 _LESS_SPICY = re.compile(r"\b(?:less spicy|milder|kam teekha|kam tikha|not (?:so |too )?spicy)\b")
 _TRACK = re.compile(r"\b(?:track|where is|where's|status|kahan|kaha)\b.*\b(?:order|food|khana)\b|\btrack\b")
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
-_ONE_MORE = re.compile(r"\b(?:one more|another one|ek aur)\b")
 _AMOUNT_OF = re.compile(r"\bmake the\b")  # "make the biryani two"
 _USUAL = re.compile(r"\b(?:usual|same as last time|last order|pichli baar|hamesha wala|wahi wala)\b")
 _ORDER_ID = re.compile(r"\bTWG-[A-Z0-9]{8}\b", re.IGNORECASE)
+
+_ORDER_BY = {
+    "price": re.compile(r"\b(?:cheap|cheapest|lowest price|sasta)\b"),
+    "eta": re.compile(r"\b(?:fastest|quickest|asap|jaldi)\b"),
+    "rating": re.compile(r"\b(?:top|best|highest) rated\b"),
+}
 
 _AND = re.compile(r",|\+|&|\band\b|\baur\b|\bwith\b")
 _ADDING = re.compile(r"\b(?:add|also|bhi|along with|one more)\b")
@@ -38,6 +43,11 @@ _NOT_FOOD = set(
     have has got feel feeling only just really very quick quickly fast within each
     remove delete drop take out hata hatao nikal swap replace change badal badlo cart
     oh wait hey hi hello hmm m s re ve ll sorry forgot btw by way yes yeah okay ok no not nahi
+    you your u here there menu options available thing try eat eating feed hungry starving craving
+    kid kids child mom dad wife husband friend friends boss office family guests people party team colleague
+    wants wanted needs needed good great best top rated highest lowest price bucks money pay
+    cheapest cheap sasta sabse fastest quickest asap last time previous again
+    mil sakta sakte milega milta kya koi jo mere paas sirf batao dikhao
     """.split()
 )
 
@@ -96,8 +106,8 @@ async def work(
             return await _swap(hands, swap[1], swap[2], text, heard, lines, hinglish)
         if _LESS_SPICY.search(text) and not foods:
             return await _swap(hands, "", text, text, heard, lines, hinglish)
-        if _ONE_MORE.search(text) and (line := _which_line(text, lines)):
-            return await _set_amount(hands, line, line["quantity"] + 1, heard, hinglish)
+        if (extra := more(text)) and (line := _which_line(text, lines)):
+            return await _set_amount(hands, line, line["quantity"] + extra, heard, hinglish)
         new_amount = 0 if _REMOVE.search(text) else many
         only_a_number = not foods and listen(message) == Heard()  # "do plate kar do"
         if new_amount == 0 or (many and (points_back(text) or _AMOUNT_OF.search(text) or only_a_number)):
@@ -126,9 +136,11 @@ async def work(
     if len(named) > 1 and not lines and (said := await _find_together(hands, named, heard, hinglish)):
         return said
     keep_cart = bool(lines) and bool(_ADDING.search(text))
+    order_by = next((name for name, words in _ORDER_BY.items() if words.search(text)), None)
     said = []
     for food, amount in named:
-        said.append(await _find_and_add(hands, food, amount or 1, heard, lines, hinglish, show, keep_cart))
+        want = {"query": food or None, "sort_by": order_by}
+        said.append(await _find_and_add(hands, want, amount or 1, heard, lines, hinglish, show, keep_cart))
         lines, keep_cart = hands.cart["lines"], True  # the second dish joins the first one's cart
     return " ".join(said)
 
@@ -137,9 +149,16 @@ async def work(
 
 
 async def _find_and_add(
-    hands: Hands, food: str, many: int, heard: Heard, lines: list[dict], hinglish: bool, show, keep_cart: bool
+    hands: Hands,
+    want: dict,
+    many: int,
+    heard: Heard,
+    lines: list[dict],
+    hinglish: bool,
+    show,
+    keep_cart: bool,
 ) -> str:
-    found = await hands.use("search_restaurants", {"query": food} if food else {}, heard, many)
+    found = await hands.use("search_restaurants", want, heard, many)
     data = found.data
     if found.ok and data["restaurants"] and data["exact_match"]:
         best, same_place = _best(data, lines, hands)
