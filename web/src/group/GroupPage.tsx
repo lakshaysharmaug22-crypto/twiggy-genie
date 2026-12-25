@@ -2,6 +2,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api, type CartLine, type Diet, type GroupOrder, type Menu, message, Refused, rupees } from "../api";
 import FoodRules from "../parts/FoodRules";
 import { Leaf, Spice, VegMark, Wordmark } from "../parts/marks";
+import { useEvery } from "../parts/useEvery";
 import { BillLines } from "../room/Bill";
 
 interface Friend {
@@ -26,11 +27,9 @@ export default function GroupPage({ code }: { code: string }) {
     [code],
   );
 
-  useEffect(() => {
-    look();
-    const again = setInterval(look, 4000);
-    return () => clearInterval(again);
-  }, [look]);
+  const over = Boolean(closed) || group?.status === "DELIVERED" || group?.status === "CANCELLED";
+  useEffect(() => void look(), [look]);
+  useEvery(4000, !over, look);
 
   const restaurant = group?.restaurant_id;
   const ordered = Boolean(group?.status);

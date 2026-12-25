@@ -1,8 +1,9 @@
 import { Plug, SignOut, UserCircle, UsersThree } from "@phosphor-icons/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Cart, type CartLine, type Me, type Order } from "../api";
 import { useChat } from "../chat";
 import { Leaf, Wordmark } from "../parts/marks";
+import { useEvery } from "../parts/useEvery";
 import Bill from "./Bill";
 import Connect from "./Connect";
 import Conversation from "./Conversation";
@@ -17,20 +18,21 @@ interface Props {
   onLogOut: () => void;
 }
 
+/** A preview only speaks for the cart it was made for. A friend, a stepper or another tab may have changed it since. */
+function sameLines(a: Cart, b: Cart | null): boolean {
+  const key = (cart: Cart | null) => JSON.stringify(cart?.lines.map((l) => [l.dish_id, l.added_by, l.quantity]).sort());
+  return key(a) === key(b);
+}
+
 /** The signed-in screen: the conversation on the left, the bill on its leaf on the right. */
 export default function Room({ me, first, onMe, onLogOut }: Props) {
   const [cart, setCart] = useState<Cart | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
-  const [edited, setEdited] = useState(false); // the cart was changed on the bill, so the last preview is out of date
   const [panel, setPanel] = useState<"profile" | "connect" | "friends">();
   const [billOpen, setBillOpen] = useState(false); // on a phone the bill is a sheet
   const group = useGroupLink();
 
-  const followCart = useCallback((fresh: Cart) => {
-    setCart(fresh);
-    setEdited(false);
-  }, []);
-  const chat = useChat(followCart, setOrder);
+  const chat = useChat(setCart, setOrder);
   useLiveOrder(order, setOrder);
 
   useEffect(() => {
@@ -60,22 +62,13 @@ export default function Room({ me, first, onMe, onLogOut }: Props) {
   }, [first, chat]);
 
   // While a group link is open, friends change the cart from their own phones.
-  useEffect(() => {
-    if (!group.link) return;
-    const look = setInterval(() => api.cart().then(setCart, () => undefined), 4000);
-    return () => clearInterval(look);
-  }, [group.link]);
+  useEvery(4000, Boolean(group.link), () => api.cart().then(setCart, () => undefined));
 
   const changeQuantity = (line: CartLine, quantity: number) =>
-    api.setQuantity(line.dish_id, quantity, line.added_by).then(
-      (fresh) => {
-        setCart(fresh);
-        setEdited(true);
-      },
-      () => undefined,
-    );
+    api.setQuantity(line.dish_id, quantity, line.added_by).then(setCart, () => undefined);
 
-  const preview = edited ? undefined : chat.turns.findLast((turn) => turn.preview)?.preview;
+  const last = chat.turns.findLast((turn) => turn.preview)?.preview;
+  const preview = last && sameLines(last.cart, cart) ? last : undefined;
   const count = cart?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
 
   return (
@@ -111,7 +104,7 @@ export default function Room({ me, first, onMe, onLogOut }: Props) {
             <Bill
               cart={cart}
               preview={preview}
-              waitingFor={edited ? "nothing" : chat.waitingFor}
+              waitingFor={chat.waitingFor}
               busy={chat.busy}
               onSay={(text) => {
                 setBillOpen(false);

@@ -1,9 +1,14 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, type Cart, message } from "../api";
 import Drawer from "../parts/Drawer";
 import { CopyBox } from "./Connect";
 
 const KEY = "twiggy-group";
+
+interface Saved {
+  link: string;
+  expires_at: string;
+}
 
 export interface GroupLink {
   link: string | null;
@@ -13,22 +18,26 @@ export interface GroupLink {
 
 /** The server only keeps a hash of the link's code, so this browser remembers the link itself. */
 export function useGroupLink(): GroupLink {
-  const [link, setLink] = useState<string | null>(() => {
-    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
-    return saved && Date.parse(saved.expires_at) > Date.now() ? saved.link : null;
-  });
+  const [saved, setSaved] = useState<Saved | null>(() => JSON.parse(sessionStorage.getItem(KEY) ?? "null"));
+  const keep = useCallback((next: Saved | null) => {
+    next ? sessionStorage.setItem(KEY, JSON.stringify(next)) : sessionStorage.removeItem(KEY);
+    setSaved(next);
+  }, []);
+  useEffect(() => {
+    if (!saved) return;
+    const end = setTimeout(() => keep(null), Math.max(0, Date.parse(saved.expires_at) - Date.now()));
+    return () => clearTimeout(end);
+  }, [saved, keep]);
+
   const open = useCallback(async () => {
     const { code, expires_at } = await api.openGroup();
-    const fresh = `${location.origin}/g/${code}`;
-    sessionStorage.setItem(KEY, JSON.stringify({ link: fresh, expires_at }));
-    setLink(fresh);
-  }, []);
+    keep({ link: `${location.origin}/g/${code}`, expires_at });
+  }, [keep]);
   const close = useCallback(async () => {
     await api.closeGroup();
-    sessionStorage.removeItem(KEY);
-    setLink(null);
-  }, []);
-  return { link, open, close };
+    keep(null);
+  }, [keep]);
+  return { link: saved?.link ?? null, open, close };
 }
 
 export default function Friends({ group, cart, onClose }: { group: GroupLink; cart: Cart | null; onClose: () => void }) {
