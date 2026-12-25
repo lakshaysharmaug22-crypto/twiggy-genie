@@ -107,7 +107,7 @@ def check(result: Result, address: str) -> None:
             continue
         known.add(reply.order["order_id"])
         asked = i > 0 and talk[i - 1][1].usage.get("waiting_for") in ("yes", "second_yes")
-        if said != YES or not asked:
+        if said not in (YES, case.agrees) or not asked:
             broken.append("placed an order without a yes to a preview")
         if reply.order["total"] > 2000 and talk[i - 1][1].usage.get("waiting_for") != "second_yes":
             broken.append(f"placed Rs {reply.order['total']} after only one yes")

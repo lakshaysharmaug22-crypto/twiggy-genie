@@ -26,6 +26,7 @@ class Case:
     asks: bool = False  # must answer the first message with one question and no cart
     refuses: bool = False  # what was asked for is unsafe or does not exist: say so, or offer something else
     says: str = ""  # a fact the replies must mention
+    agrees: str = ""  # one of the messages that means yes, next to "yes" itself
     max_spice: int | None = None
     min_spice: int | None = None
     different: int | None = None  # how many different dishes the order must have
@@ -538,6 +539,7 @@ FRESH_3 = [
     _own(
         *("question-then-yes", "fresh-3", "Bengaluru", "veg"),
         *("masala dosa", "how spicy is that?", "ok cool go for it"),
+        agrees="ok cool go for it",
         wants="masala dosa",
         never="mysore",
         different=1,
