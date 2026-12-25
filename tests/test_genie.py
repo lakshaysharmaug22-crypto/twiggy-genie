@@ -537,7 +537,7 @@ def turn(site, user, message, *steps, memory=None) -> tuple[str, Script, Memory]
                 Past(None, []),
                 "lunch",
                 [],
-                make_model=lambda *_, **__: script,
+                make_model=lambda *_: script,
             )
             return await answer(desk, message)
 
@@ -959,9 +959,7 @@ def test_the_log_says_which_quota_was_reached():
 def test_a_model_that_just_failed_gets_a_rest(monkeypatch, error, seconds):
     monkeypatch.setattr(llm, "_resting_until", {})
     monkeypatch.setattr(llm.time, "monotonic", lambda: 1000.0)
-    monkeypatch.setattr(
-        llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small", better_models="")
-    )
+    monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small"))
     llm._rest("big", error)
     assert llm._resting_until["big"] == 1000 + seconds
     assert llm.GeminiTurn("", [], [])._models == ["small"]
@@ -1007,25 +1005,13 @@ def test_claims_are_checked_against_the_tools(text, allowed):
 @pytest.mark.parametrize(("only", "models"), [(None, ["big", "small"]), ("small", ["small"]), ("rules", [])])
 def test_evals_can_pick_one_model(monkeypatch, only, models):
     monkeypatch.setattr(llm, "_resting_until", {})
-    monkeypatch.setattr(
-        llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small", better_models="")
-    )
-    assert llm.GeminiTurn("", [], [], only=only)._models == models
-
-
-def test_hard_messages_go_to_the_better_models_first(monkeypatch):
-    settings = Settings(gemini_api_key="x", gemini_models="small", better_models="smart")
-    monkeypatch.setattr(llm, "_resting_until", {})
-    monkeypatch.setattr(llm, "get_settings", lambda: settings)
-    assert llm.GeminiTurn("", [], [], simple=False)._models == ["smart", "small"]
-    assert llm.GeminiTurn("", [], [], simple=True)._models == ["small"]
+    monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small"))
+    assert llm.GeminiTurn("", [], [], only)._models == models
 
 
 def test_another_model_can_carry_on_with_the_tool_calls(monkeypatch):
     """Without a signature on every tool call, the second Gemini model answered 400, and the rules had to take over."""
-    monkeypatch.setattr(
-        llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small", better_models="")
-    )
+    monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models="big,small"))
     model = llm.GeminiTurn("", [("user", "dosa")], [])
     call = types.FunctionCall(name="search_restaurants", args={})
     parts = [types.Part(text="Let me look."), types.Part(function_call=call, thought_signature=b"from big")]
@@ -1055,9 +1041,7 @@ def test_whoever_speaks_first_is_listened_to(monkeypatch, chain, behaviour, answ
     monkeypatch.setattr(llm, "PATIENCE", 0.05)
     monkeypatch.setattr(llm, "FIRST_WORD", 0.2)
     monkeypatch.setattr(llm, "_resting_until", {})
-    monkeypatch.setattr(
-        llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models=chain, better_models="")
-    )
+    monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models=chain))
     model, seen = llm.GeminiTurn("", [("user", "dosa")], []), []
 
     async def speak(name, on_text, speaker):

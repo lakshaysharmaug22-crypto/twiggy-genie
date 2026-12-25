@@ -10,7 +10,7 @@ from app.genie import phrases
 from app.genie.amounts import more, quantity, without_people
 from app.genie.desk import Desk
 from app.genie.foods import food_words
-from app.genie.llm import NoModel, ToolCall
+from app.genie.llm import SIMPLE_FIRST_WORD, NoModel, ToolCall
 from app.genie.planner import (
     changes_asked_for,
     cheaper,
@@ -54,8 +54,10 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
         history = [*desk.history, ("user", message)]
         if aside:
             history.append(("user", f"[Twiggy] {aside}"))
-        desk.model = desk.make_model(system_prompt(desk), history, tools, simple=understood(message))
+        desk.model = desk.make_model(system_prompt(desk), history, tools)
         desk.usage = desk.model.usage
+        if understood(message):
+            desk.model.first_word = SIMPLE_FIRST_WORD
         for call in _first_calls(desk, message):
             found = await _run(desk, call, message)
             desk.model.already([(call, found)])
