@@ -417,6 +417,11 @@ def welcome(hinglish: bool) -> str:
 
 
 def swapped(old: dict, new: dict, hinglish: bool) -> str:
+    if old["name"] == new["name"]:  # a menu can have the same dish at two prices
+        now, before = rupees(new["price"]), rupees(old["unit_price"])
+        if hinglish:
+            return f"{new['name']} {before} ki jagah {now} mein mil gaya."
+        return f"I found the same {new['name']} for {now} instead of {before}."
     if hinglish:
         return f"{old['name']} hata kar {new['name']} daal diya, spice level {new['spice_level']}."
     milder = (

@@ -373,6 +373,31 @@ def test_nuts_added_to_my_allergies_are_avoided(talk):
     )
 
 
+def test_a_dish_that_was_refused_makes_room_for_the_next_one(talk):
+    *_, dosa = talk(VEG, "idli", "no", "masala dosa")
+    assert [line["name"].split(" (")[0] for line in dosa.cart["lines"]] == ["Masala Dosa"]
+    *_, both = talk(VEG, "idli", "no", "add a masala dosa")
+    assert len(both.cart["lines"]) == 2
+
+
+def test_why_not_gets_the_reason_again(talk):
+    _, why = talk(VEG, "peanut chikki", "but why?")
+    assert "contain peanut" in why.text
+
+
+def test_something_veg_next_to_the_chicken(talk):
+    [two] = talk(VEG | {"diet": "nonveg", "city": "Mumbai"}, "chicken biryani and something veg")
+    assert sorted(line["veg_type"] for line in two.cart["lines"]) == ["nonveg", "veg"]
+
+
+def test_a_cheaper_dessert_is_a_dessert(talk):
+    first, cheaper = talk(VEG, "something sweet", "anything cheaper?")
+    limit = first.cart["lines"][0]["unit_price"]
+    assert cheaper.options and all(dish["price"] < limit for dish in cheaper.options)
+    desserts = {"Chocolate Brownie", "Fruit Custard", "Gulab Jamun", "Rasmalai"}
+    assert {catalog.base_name(dish["name"]) for dish in cheaper.options} <= desserts
+
+
 def test_one_clarifying_question_then_it_acts(talk):
     vague, still_vague = talk(VEG, "something nice", "anything")
     assert vague.text.endswith("?")

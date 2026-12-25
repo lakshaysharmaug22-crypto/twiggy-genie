@@ -13,6 +13,7 @@ from dataclasses import asdict
 
 from app.genie import phrases
 from app.genie.amounts import Party, is_number, joined, party, people, quantity, some_of_them
+from app.genie.claims import without_questions
 from app.genie.desk import Desk
 from app.genie.edits import REMOVE, amounts, change_amounts, line_meant
 from app.genie.foods import dishes_named, food_words, not_wanted
@@ -49,6 +50,7 @@ _ANOTHER = re.compile(
     r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|"
     r"\bwhat else (?:can|could|should) (?:i|we)\b"
 )
+_WHY = re.compile(r"\bwhy\b|\bkyu?n\b")
 _EITHER = re.compile(r"\b(?:or|ya|difference|vs|versus)\b")
 # Something to eat is wanted, and no dish is named: then the best dish that fits is an answer.
 _ANYTHING = re.compile(
@@ -224,9 +226,10 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
         return phrases.swapped(line, best, hinglish)
     sorry = phrases.nothing_to_swap(line, menu.data["restaurant"]["name"], wanted, hinglish)
     if wanted:
-        return await _offer_elsewhere(desk, {"query": wanted}, line, sorry)
+        return await _offer_elsewhere(desk, [{"query": wanted}], line, sorry)
     want = {"max_price": line["unit_price"] - 1, "sort_by": "price"}
-    return await _offer_elsewhere(desk, want, line, sorry) if less else sorry
+    same_kind = want | {"cuisine": menu.data["restaurant"]["cuisine"]}  # a cheaper dessert is a dessert
+    return await _offer_elsewhere(desk, [same_kind, want] if less else [], line, sorry)
 
 
 async def exchange(desk: Desk, change: dict, some: int | None) -> Outcome:
@@ -267,16 +270,17 @@ def _closest_to(line: dict, choices: list[dict], cheapest: bool) -> dict:
     return min(choices, key=lambda d: d["price"])
 
 
-async def _offer_elsewhere(desk: Desk, want: dict, line: dict, sorry: str) -> str:
+async def _offer_elsewhere(desk: Desk, wants: list[dict], line: dict, sorry: str) -> str:
     """No paneer at the dosa place: show who has some. Another restaurant means a new cart, so the user picks."""
-    found = (await desk.hands.use("search_restaurants", want, desk.heard)).data
-    options = different_dishes(found["restaurants"], 4) if found["exact_match"] else []
-    if "max_price" not in want:  # "another one with paneer" is not the same dish from somewhere else
-        options = [dish for dish in options if base_name(dish["name"]) != base_name(line["name"])]
-    if not options:
-        return sorry
-    desk.offer(options[:3], line["dish_id"])
-    return phrases.elsewhere(sorry, desk.memory.hinglish)
+    for want in wants:
+        found = (await desk.hands.use("search_restaurants", want, desk.heard)).data
+        options = different_dishes(found["restaurants"], 4) if found["exact_match"] else []
+        if "max_price" not in want:  # "another one with paneer" is not the same dish from somewhere else
+            options = [dish for dish in options if base_name(dish["name"]) != base_name(line["name"])]
+        if options:
+            desk.offer(options[:3], line["dish_id"])
+            return phrases.elsewhere(sorry, desk.memory.hinglish)
+    return sorry
 
 
 # ------------------------------------------------------------ finding dishes
@@ -294,11 +298,14 @@ async def _show_choices(desk: Desk, foods: str) -> str:
 async def _order(desk: Desk, text: str, many: int | None) -> str:
     if named := dishes_named(text)[:4]:
         if eat_differently(text):  # "he's vegetarian, I want chicken": one of each
-            named, many = [*((food, amount or 1) for food, amount in named), ("veg", 1)], None
+            theirs = "jain" if "jain" in split_words(text) else "veg"
+            named, many = [*((food, amount or 1) for food, amount in named), (theirs, 1)], None
         return await _get(desk, text, named, many)
     if unwanted := not_wanted(text):
         return await _anything_but(desk, unwanted, many or 1)
     if not wants_food(text) and not many:
+        if _WHY.search(text) and desk.memory.offered and desk.history:  # the reason was in the last reply
+            return without_questions(desk.history[-1][1])
         return phrases.lost(desk.memory.hinglish)
     if desk.hands.cart["lines"] and not adds(text):
         return await _refine(desk, text)

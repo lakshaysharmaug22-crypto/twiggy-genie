@@ -7,7 +7,7 @@ from typing import Literal
 
 from app.genie.llm import GeminiTurn, Usage
 from app.genie.tools import Emit, Hands
-from app.genie.words import Heard
+from app.genie.words import Heard, is_no
 from app.rules.food import stricter
 from app.services.accounts import User
 from app.services.catalog import base_name, split_words
@@ -101,8 +101,11 @@ class Desk:
         return Heard(**self.memory.heard)
 
     def asked_for(self, dish: str) -> bool:
-        """Whether the user named this dish, or Genie chose it. "Idli!" then takes its place, or comes on top."""
-        said = {word for who, text in self.history if who == "user" for word in split_words(text)}
+        """Whether the user named this dish and has not just said no to its bill. If not, "idli!" takes its place."""
+        messages = [text for who, text in self.history if who == "user"]
+        if messages and is_no(messages[-1]) and len(self.hands.cart["lines"]) == 1:
+            return False
+        said = {word for text in messages for word in split_words(text)}
         return bool(said & set(split_words(base_name(dish))))
 
     def on_bill(self, food: str) -> dict | None:

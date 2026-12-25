@@ -159,7 +159,7 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     memory, hands = desk.memory, desk.hands
     if lifts_diet(message):
         memory.heard["diet"] = None
-    new = listen(message)
+    new = listen(message, first=not hands.cart["lines"] and not memory.offered)
     if meal_for(desk, message):  # "one of them is jain" is about one plate
         new = replace(new, diet=None)
     memory.add(new)

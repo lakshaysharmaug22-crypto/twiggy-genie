@@ -78,6 +78,7 @@ _A_BIT_SPICY = re.compile(
     r"\b(?:medium|moderately|mildly|slightly|semi|kinda|thoda|a (?:bit|little)|little)[ -]?(?:spicy|teekha|tikha)\b"
 )
 _LESS_SPICY = re.compile(r"\b(?:less|too) (?:spicy|teekha|tikha)\b")  # than the dish they talk about
+LESS_THAN_USUAL = 2  # the highest spice level when there is no dish to compare with
 
 
 def _money(text: str) -> dict:
@@ -204,7 +205,9 @@ _FOR_SOMEONE_ELSE = re.compile(
     r"boyfriend|roommate|colleague|(?:one|two|some) of (?:us|them))"
     r"(?:(?:'s| is| are| eats?)? (?:a |an |pure |only )*(?:veg|vegetarian|vegan|jain|eggetarian)\b|"
     rf" (?:doesn't|does not|don't|do not|can't|won't) (?:eat|like|have|want) (?:any )?{_MEAT.pattern})|"
-    r"\b(?:veg|vegetarian|vegan|jain)(?: [a-z]+){0,2} for (?:her|him|them|my [a-z]+)\b"
+    r"\b(?:veg|vegetarian|vegan|jain)(?: [a-z]+){0,2} for (?:her|him|them|my [a-z]+)\b|"
+    r"\b(?:and|aur|plus) (?:something|anything|one|1|ek|kuch) (?:pure )?(?:veg|vegetarian|vegan|jain)"
+    r"(?= (?:dish|thing|item|one|too|also|please|for)\b|\W*$)"
 )
 
 
@@ -233,10 +236,11 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
     return {"diet": diet, "avoid": list(dict.fromkeys(avoid))}
 
 
-def listen(message: str, now: datetime | None = None) -> Heard:
+def listen(message: str, now: datetime | None = None, first: bool = False) -> Heard:
     """Pull every limit and safety rule out of one message.
 
-    "Is it spicy?" asks about the dish and does not wish for a spicy one, so such a sentence is left out.
+    "Is it spicy?" asks about the dish and does not wish for a spicy one, so such a sentence is left out. `first` means
+    that there is no dish yet, so "less spicy" is a limit and compares nothing.
     """
     everything = " ".join(message.lower().replace("’", "'").split())
     sentences = re.split(r"(?<=[.?!])\s+", everything)
@@ -245,7 +249,7 @@ def listen(message: str, now: datetime | None = None) -> Heard:
     return Heard(
         **_money(limits),
         **_wait(limits, now or datetime.now(INDIA)),
-        **_spice(wishes),
+        **({"max_spice": LESS_THAN_USUAL} if first and _LESS_SPICY.search(wishes) else _spice(wishes)),
         **_diet_and_allergies(wishes, everything),
     )
 

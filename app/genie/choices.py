@@ -37,7 +37,7 @@ _THE_ONE = re.compile(
     r"\b(?:the|that)\b.*\bone\b|\b(?:the|that) \w+est\b|\b(?:wala|wali)\b|^\W*\w+est(?: one)?\W*$"
 )
 _TAKE_IT = re.compile(  # "ok add it" with dishes on screen. With a bill on screen it is not a yes.
-    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool|nice|lovely|perfect|sounds good)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order|do|go (?:with|for))?"
+    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool|nice|lovely|perfect|sounds good|just)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order|do|go (?:with|for))?"
     r"(?: me)? ?(?:it|that|this|one)(?: one)?(?: for (?:him|her|them|me|us))?"
     r"\W*(?:then|please)?\W*$|^(?!.*(?:n't|not)\b).*\bkeep (?:it|that|this)\W*$"
 )
@@ -66,6 +66,7 @@ def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     return (
         takes_it(text)
         or any_will_do(text)
+        or (len(lines) == 1 and which_option(text) == 0)  # "the first one", of the one that is there
         or bool(names_it and not asks_for_more and not says_more(text, lines))
     )
 
