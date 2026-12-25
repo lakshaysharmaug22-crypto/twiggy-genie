@@ -110,6 +110,16 @@ INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_t
         ("veg biryani", Heard()),
         ("non vegetarian food", Heard()),
         ("not too spicy", Heard(max_spice=1)),
+        # Misread until twelve new chats were tried on the live site
+        ("food for 4 that isn't spicy", Heard(max_spice=1)),
+        ("nope, too spicy", Heard()),
+        ("something medium spicy", Heard(min_spice=2, max_spice=3)),
+        ("2 log hain, 500 ka budget", Heard(max_total=500)),
+        ("what can I get for 100", Heard(max_total=100)),
+        ("between 200 and 300 rupees", Heard(max_total=300)),
+        ("I don't want to go above 400", Heard(max_total=400)),
+        ("20-30 minutes is fine", Heard(max_eta=30)),
+        ("something under 500 calories", Heard()),
         ("swap the paneer for something less spicy", Heard()),
     ],
 )
@@ -251,6 +261,17 @@ def test_every_sample_intent_is_sorted_into_ask_or_act_as_expected():
         ("do you have dosa", None),
         ("order from Spice House 7", None),
         ("one more", None),
+        # People who eat together, with the one who writes
+        ("I have 1000 rupees and 3 hungry friends, one of them can't eat gluten", 4),
+        ("dinner for me, my wife and two kids under 1200", 4),
+        ("movie night with 2 friends", 3),
+        ("feeding a team of 10", 10),
+        ("my brother and sister are joining us", 3),
+        ("one for me and one for my wife", 2),
+        ("3 masala dosas for me and my wife", 3),
+        ("order for 3 friends", 3),
+        ("my wife wants something else", None),
+        ("my kid is allergic to peanuts", None),
     ],
 )
 def test_quantities(message, amount):
@@ -270,6 +291,10 @@ def test_quantities(message, amount):
         ("something spicy under 300, no peanuts", []),
         ("300 ke andar kuch teekha chahiye", []),
         ("oh wait, I'm allergic to peanuts", []),
+        ("something that isn't dosa or idli", []),
+        ("forget the dosa, get me noodles", ["noodle"]),
+        ("not in the mood for biryani, something else", []),
+        ("isn't there any dosa?", ["dosa"]),
     ],
 )
 def test_only_food_is_searched_for(message, dishes):
@@ -441,6 +466,7 @@ def test_a_time_on_the_clock_is_a_delivery_limit(message, minutes):
         ("dosa by 8 pm", [], "dosa by 8 pm"),
         ("same as yesterday", [], "same as yesterday"),
         ("no butter please", [], "no butter please"),
+        ("something good, not too oily", [], "something good, not too oily"),
     ],
 )
 def test_what_twiggy_cannot_do_is_taken_out(message, topics, rest):
@@ -619,13 +645,26 @@ def test_changes_that_need_no_model(message, changes):
         ("ok add it", 0),
         ("something cheaper", None),  # than all of these
         ("which one is the cheapest?", None),  # a question picks nothing
+        ("the vada please", 1),
+        ("ok rasmalai", 2),
+        ("the one from sweet corner", 1),
+        ("cheapest one", 2),
+        ("you decide", 0),
+        ("the sweet one", None),  # that is no name, although one is from Sweet Corner
+        ("the first two", None),
+        ("is the first one from a good place?", None),
+        ("whats rasmalai", None),
+        ("vada and rasmalai", None),
     ],
 )
 def test_which_dish_on_screen_is_meant(message, picked):
-    values = [(4.1, 300, 20, 2), (4.9, 250, 30, 5), (4.5, 90, 40, 0)]
-    offered = [
-        dict(zip(("rating", "price", "eta_minutes", "spice_level"), row, strict=True)) for row in values
+    fields = ("name", "restaurant_name", "rating", "price", "eta_minutes", "spice_level")
+    values = [
+        ("Pani Puri", "Urban Junction 109", 4.1, 300, 20, 2),
+        ("Medu Vada (Large)", "Sweet Corner 85", 4.9, 250, 30, 5),
+        ("Rasmalai", "Biryani Express 31", 4.5, 90, 40, 0),
     ]
+    offered = [dict(zip(fields, row, strict=True)) for row in values]
     assert choice(message, offered) == picked
 
 

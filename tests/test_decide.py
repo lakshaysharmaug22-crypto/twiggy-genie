@@ -1,0 +1,86 @@
+"""What Genie does with a message, before any model: one word per message, for each thing that can be on screen."""
+
+import pytest
+
+from app.genie import quick
+from app.genie.agent import decide
+from app.genie.desk import Memory
+from app.genie.faq import fixed_answers
+from app.genie.spelling import tidy
+from app.services.memory import Past
+
+DOSA = {"dish_id": "D1", "name": "Masala Dosa (Large)", "quantity": 1, "allergens": []}
+CARDS = [
+    {"name": "Medu Vada", "restaurant_name": "Sweet Corner 85", "rating": 4.9, "price": 341},
+    {"name": "Pani Puri (Special)", "restaurant_name": "Urban Junction 109", "rating": 4.7, "price": 92},
+    {"name": "Rasmalai (Large)", "restaurant_name": "Biryani Express 31", "rating": 4.8, "price": 124},
+]
+CARDS = [card | {"eta_minutes": 20 + n, "spice_level": n} for n, card in enumerate(CARDS)]
+
+WITH_A_BILL = {
+    # Only a plain yes orders
+    "place": "yes | ok | yesss | haan bhej do | order kar do bhai | chalo thik hai | go | thank you, order it | alright then",
+    "drop": "nah | no thanks | cancel this | leave it | wait",
+    # Changes of an amount, done at once
+    "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | one for me and one for my wife | remove dosa | start over",
+    # Questions that code can answer
+    "the_bill": "how long will it take | when will it reach | how much is it",
+    "contains": "isme nuts to nahi hai? | is there any dairy in this? | are you sure it has no peanuts?",
+    "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
+    "facts": "what's in it | is it jain?",
+    "why": "why this one | whats the rating of this place",
+    "my_profile": "where will you deliver",
+    "something_else": "i don't want dosa | not dosa, something else | any other options? | what else do they have",
+    "elsewhere": "other restaurants? | same thing from another restaurant",
+    # The bill stays, with a fixed answer above it
+    "again": "hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash",
+    # Somebody has to choose, or to understand more
+    "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | nope, too spicy | "
+    "my wife wants something else | is this enough for two people? | yes but no onion | how big is it? | i guess so",
+}
+WITH_CARDS = {
+    "accept 1": "the vada | 2 vadas | first | yes | you decide | any one | the one from sweet corner | the one with highest rating",
+    "accept 2": "pani puri x 3 | number 2 | the cheapest | sabse sasta wala | i'll take the pani puri | can i get two of the second one",
+    "accept 3": "ok rasmalai | rasmalai sounds good | option 3 | teesra wala do plate",
+    "which_is_best": "which one is best? | which one do you recommend? | which would you pick?",
+    "something_else": "none of these | neither | show me more | others? | nah something else | i don't like any of them",
+    "work": "whats rasmalai | does the vada have nuts? | is the first one from a good place? | vada and rasmalai | the first two | "
+    "the sweet one | something under 100 | tell me about the first one",
+}
+WITH_NOTHING = {
+    "clarify": "hi | something nice | make it two | what's popular here",
+    "work": "surprise me | something light | dinner for 4 | i just worked out, need something filling | who delivers fastest?",
+    "nothing_to_remove": "empty the cart",
+    "track": "where is my order?",
+}
+
+
+def _each(table):
+    return [(message.strip(), node) for node, messages in table.items() for message in messages.split("|")]
+
+
+def _what_happens(message: str, memory: Memory, lines: list) -> str:
+    message = fixed_answers(tidy(message))[1]
+    if lines and message and quick.amounts(message, lines) is not None:
+        return "amount"
+    node = decide(message, memory, lines, Past(None, []))
+    if node == "accept":
+        return f"accept {(quick.choice(message, memory.offered) or 0) % len(memory.offered) + 1}"
+    if node == "tell":
+        return quick.question(message, lines, memory.on_screen)[0].__name__
+    return node
+
+
+@pytest.mark.parametrize(("message", "node"), _each(WITH_A_BILL))
+def test_with_a_bill_on_screen(message, node):
+    assert _what_happens(message, Memory(waiting_for="yes", confirmation_id="cnf_1"), [DOSA]) == node
+
+
+@pytest.mark.parametrize(("message", "node"), _each(WITH_CARDS))
+def test_with_dishes_to_choose_from(message, node):
+    assert _what_happens(message, Memory(waiting_for="choice", offered=CARDS), []) == node
+
+
+@pytest.mark.parametrize(("message", "node"), _each(WITH_NOTHING))
+def test_with_nothing_on_screen(message, node):
+    assert _what_happens(message, Memory(), []) == node

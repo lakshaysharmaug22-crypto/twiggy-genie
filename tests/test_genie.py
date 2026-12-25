@@ -199,6 +199,43 @@ def test_a_party_where_two_are_vegetarian(talk):
     assert f"{veg} is vegetarian." in whose.text
 
 
+@pytest.mark.parametrize(
+    ("message", "people", "limit"),
+    [
+        ("I have 1000 rupees and 3 hungry friends, one of them can't eat gluten", 4, 1000),
+        ("dinner for me, my wife and two kids under 1200", 4, 1200),
+        ("we are 5 and everyone wants something different", 5, None),
+    ],
+)
+def test_a_meal_for_a_group_is_a_plate_for_each_within_the_total(talk, message, people, limit):
+    """The model once ordered one plate for four people."""
+    [reply] = talk(VEG, message)
+    cart = reply.preview["cart"]
+    assert sum(line["quantity"] for line in cart["lines"]) == people
+    assert len(cart["lines"]) == 2, "two different dishes"
+    assert limit is None or cart["total"] <= limit
+    if limit:
+        assert "usual" not in reply.text, "a limit for today replaces the usual budget"
+
+
+def test_a_dish_that_contains_what_was_asked_about_can_be_exchanged_or_kept(talk):
+    """ "Are there nuts in it?" There were, the model said it would take the dish out, and an "ok" kept it."""
+    sweet, nuts, ok = talk(VEG, "mujhe rasmalai chahiye", "isme nuts to nahi hai?", "theek hai mangwa do")
+    assert "tree nut" in nuts.text and not nuts.preview
+    *without, same = nuts.options
+    assert all("tree_nut" not in dish["allergens"] for dish in without)
+    assert same["dish_id"] == sweet.preview["cart"]["lines"][0]["dish_id"], "keeping it is one tap away"
+    assert [line["dish_id"] for line in ok.preview["cart"]["lines"]] == [without[0]["dish_id"]]
+
+
+def test_whoever_wants_lunch_does_not_get_a_dessert(talk):
+    [ideas] = talk(VEG, "something not spicy")
+    assert "Desserts" not in {dish.get("cuisine") for dish in ideas.options}
+    assert not {"Rasmalai", "Gulab Jamun", "Fruit Custard"} & {
+        catalog.base_name(line["name"]) for line in ideas.preview["cart"]["lines"]
+    }
+
+
 def test_without_a_model_it_says_what_it_does_not_understand(talk):
     """It used to answer "Nothing in Bengaluru matches 'joke'"."""
     [reply] = talk(VEG, "tell me a joke")
@@ -865,6 +902,18 @@ def test_a_choice_offered_instead_of_a_dish_replaces_it(site, make_user, run):
     _, _, memory = turn(site, user, "is there something cheaper?", menu, options, Step("This one?", []))
     turn(site, user, "yes", memory=memory)
     assert [(line.dish_id, line.quantity) for line in run(carts.view, user).lines] == [("D0005", 2)]
+
+
+@pytest.mark.parametrize(
+    ("message", "dishes"),
+    [("something crunchy", ["D0003"]), ("something crunchy on the side", ["D0001", "D0003"])],
+)
+def test_a_new_dish_takes_the_old_ones_place_unless_both_are_wanted(site, make_user, run, message, dishes):
+    user = make_user()
+    run(carts.add, user, "D0001")
+    menu = call("get_menu", restaurant_id="R001")
+    turn(site, user, message, menu, call("add_to_cart", dish_id="D0003", reply="Here you go."))
+    assert [line.dish_id for line in run(carts.view, user).lines] == dishes
 
 
 def test_the_log_says_which_quota_was_reached():

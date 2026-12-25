@@ -400,7 +400,7 @@ SMALL_TALK = set(
 )
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.
 _YOUR_CALL = re.compile(
-    r"\b(?:surprise me|you (?:choose|decide|pick)|your (?:choice|call)|anything is fine|kuch bhi|dealer's choice|up to you|"
+    r"\b(?:surprise me|(?<!would )(?<!do )(?<!did )you (?:choose|decide|pick)|your (?:choice|call)|anything is fine|kuch bhi|dealer's choice|up to you|"
     r"whatever you (?:like|think|want|say|recommend|suggest))\b"
 )
 

@@ -81,7 +81,8 @@ def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
     """
     text = message.lower()
     line = line_meant(text, lines)
-    if line is None or len(dishes_named(text)) > 1 or _says_more(without_people(text), lines):
+    says_more = len(dishes_named(text)) > 1 or _says_more(without_people(text), lines)
+    if line is None or says_more or asks_about_it(text):  # "is this enough for two?" changes nothing
         return None
     if _EVERYTHING.search(text):
         return [(line, 0) for line in lines]
