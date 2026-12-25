@@ -46,6 +46,10 @@ _SHOW = re.compile(
 _ANOTHER = re.compile(
     r"\b(?:something|anything) (?:else|different)\b|\bkuch aur\b|\bnot (?:this|that)(?: one)?\b"
 )
+_BUT_NOT = re.compile(  # "not in the mood for biryani, get me something else"
+    r"\b(?:not in the mood for|(?:anything|everything) (?:but|except)|except|(?:bored|tired|sick) of)\s+(.+?)"
+    r"(?=\s*(?:[,.;!?]|$|\b(?:but|so|get|give|something|anything|today|tonight)\b))"
+)
 _ABOUT_ME = re.compile(
     r"\b(?:what|which|kya)\b.*\b(?:my|mera|meri) (?:address|budget|diet|allerg\w+|profile)\b"
 )
@@ -76,18 +80,19 @@ _TIMES = re.compile(r"x\d{0,2}|\d{1,2}x")  # "x3", "3x"
 # Words around a dish that are not part of its name, on top of ordinary small talk.
 _NOT_FOOD = (SMALL_TALK - {"special", "specials"} | NUMBER_WORDS.keys()) | set(
     """
-    less spicy more extra mild teekha tikha kam zyada vegetarian veg jain vegan eggless eggetarian
-    add also make it them those these this double plate portion serving arrive arrives that they he she ka ki
-    aur bhi theek thik jaldi isko usko iska main mai please usual rupaye rupee today surprise fine show find
-    search look get but so actually instead then than only quick fast within each remove delete drop take out
-    hata hatao nikal swap replace change badal badlo cart oh wait sorry forgot btw by way yes yeah okay ok no
-    not nahi colleague wants wanted needs needed best top rated highest lowest price bucks money pay cheapest
-    cheap sasta sabse fastest quickest asap last time previous again repeat yesterday kal wahi mil sakta sakte
-    milega milta koi jo mere paas sirf batao dikhao within s re ve ll m same how much many long when will does
-    did cost costs total bill cheaper expensive there other option start over afresh clear empty everything all
-    sab spicier spiciest most least very deliver delivery home another too small big little bit open near nearby
-    who which restaurants place places choice list their hurry rush filling different kid kids child mom dad wife husband friend friends
-    boss office family guests people party team
+    less spicy more extra mild teekha tikha kam zyada vegetarian veg jain vegan eggless eggetarian add also
+    make it them those these this double plate portion serving arrive arrives that they he she ka ki aur bhi
+    theek thik jaldi isko usko iska main mai please usual rupaye rupee today surprise fine show find search
+    look get but so actually instead then than only quick fast within each remove delete drop take out hata
+    hatao nikal swap replace change badal badlo cart oh wait sorry forgot btw by way yes yeah okay ok no not
+    nahi colleague wants wanted needs needed best top rated highest lowest price bucks money pay cheapest
+    cheap sasta sabse fastest quickest asap last time previous again repeat yesterday kal wahi mil sakta
+    sakte milega milta koi jo mere paas sirf batao dikhao s re ve ll m same how much many long when will
+    does did cost costs total bill cheaper expensive there other option start over afresh clear empty
+    everything all sab spicier spiciest most least very deliver delivery home another too small big little
+    bit open near nearby who which restaurants place places choice list their hurry rush filling different
+    half couple mood till until kid kids child mom dad wife husband friend friends boss office family guests
+    people party team
     """.split()
 )
 
@@ -148,7 +153,8 @@ class Planner:
     async def _do(self, message: str) -> str:
         text = message.lower()
         cancel = _CANCEL.search(text) or (is_cancel(text) and not self.lines)
-        if cancel or _TRACK.search(text):
+        nothing_here = not self.lines and not self.offered  # so "how long will it take?" is about an order
+        if cancel or _TRACK.search(text) or (nothing_here and asks_about_it(text) and self._in_cart(text)):
             order_id = _ORDER_ID.search(message)
             outcome = await self.hands.use(
                 "cancel_order" if cancel else "track_order",
@@ -179,7 +185,7 @@ class Planner:
             for food in food_words(text)
             if unrecorded(read_allergens([food])) and food not in CUISINE_WORDS  # nuts, healthy
         ]
-        return not dishes or self._line(" ".join(dishes)) is not None
+        return not dishes or (bool(self.lines) and self._line(" ".join(dishes)) is not None)
 
     # ------------------------------------------------------------ changing the cart
 
@@ -295,12 +301,27 @@ class Planner:
             return await self._order_together(named)
         keep_cart = bool(self.lines) and adds(text)
         order_by = next((name for name, words in _ORDER_BY.items() if words.search(text)), None)
+        if but_not := _BUT_NOT.search(text):
+            return await self._anything_but(set(split_words(but_not[1])), many or 1)
         said = []
         for food, amount in named:
             want = {"query": food or None, "sort_by": order_by}
             said.append(await self._find_and_add(want, amount or 1, keep_cart))
             keep_cart = True  # the second dish joins the first one's cart
         return " ".join(said)
+
+    async def _anything_but(self, unwanted: set[str], many: int) -> str:
+        found = (await self.hands.use("search_restaurants", {"limit": 20}, self.heard, many)).data
+        for place in found["restaurants"]:
+            place["dishes"] = [
+                d
+                for d in place["dishes"]
+                if not unwanted & set(split_words(f"{d['name']} {place['cuisine']}"))
+            ]
+        if not any(place["dishes"] for place in found["restaurants"]):
+            return _reason(found)
+        dish, same_place = self._best(found)
+        return await self._add(dish, many, replaces_cart=bool(self.lines) and not same_place)
 
     async def _find_and_add(self, want: dict, many: int, keep_cart: bool) -> str:
         found = (await self.hands.use("search_restaurants", want, self.heard, many)).data

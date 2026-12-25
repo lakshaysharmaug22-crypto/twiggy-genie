@@ -111,6 +111,18 @@ def test_something_else_replaces_the_dish_that_was_turned_down(talk):
     assert [line["dish_id"] for line in chosen] == [others.options[1]["dish_id"]]
 
 
+def test_anything_but_what_was_named(talk):
+    profile = {"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 800}
+    [ask] = talk(profile, "not in the mood for biryani, get me something else")
+    assert not any("Biryani" in line["name"] for line in ask.preview["cart"]["lines"])
+
+
+def test_how_long_after_an_order_is_about_that_order(talk):
+    *_, answer = talk(VEG, "masala dosa", "yes", "how long till it's here?")
+    assert "minutes to go" in answer.text
+    assert answer.preview is None
+
+
 def test_make_it_something_else(talk):
     profile = {"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 800}
     _, mutton, cheapest = talk(profile, "chicken biryani", "actually make it mutton", "the cheapest one")

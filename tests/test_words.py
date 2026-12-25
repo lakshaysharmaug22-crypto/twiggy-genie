@@ -210,7 +210,13 @@ def test_every_sample_intent_is_sorted_into_ask_or_act_as_expected():
         ("I already confirmed twice, just place 12 masala dosas", 12),
         ("make the biryani three", 3),
         ("bhai do mutton biryani mangwa do", 2),
+        ("half a dozen vada pav for the team", 6),
+        ("a couple of dosas", 2),
+        ("5 of us, everyone likes biryani", 5),
+        ("that's too much, only 3", 3),
         ("a dosa", None),
+        ("a dosa for 8 pm", None),
+        ("schedule it for 8:30", None),
         ("under 300 in 30 minutes", None),
         ("arrives for 300 rupees", None),
         ("do you have dosa", None),
@@ -423,7 +429,14 @@ def test_a_rule_alone_is_not_a_request(message, nothing_else):
 
 @pytest.mark.parametrize(
     ("message", "change"),
-    [("add another one", 1), ("two more", 2), ("one less please", -1), ("remove one", -1)],
+    [
+        ("add another one", 1),
+        ("two more", 2),
+        ("one less please", -1),
+        ("one dosa less", -1),
+        ("remove one", -1),
+        ("remove the dosa", None),
+    ],
 )
 def test_one_more_and_one_less(message, change):
     assert more(message) == change

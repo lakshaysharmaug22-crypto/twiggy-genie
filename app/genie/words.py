@@ -102,7 +102,8 @@ _ALLERGEN = "|".join(
 _THING = rf"(?:any |the |tree[ -])?(?:{_ALLERGEN})s?"
 _LIST = rf"{_THING}(?:\s*(?:,|and|or|&|aur|ya)\s*(?:no |any )?{_THING})*"
 _AVOID_BEFORE = re.compile(
-    rf"\b(?:no|without|avoid|skip|bina|not? (?:eat|have)|(?:can't|cannot|can not|don't|do not) (?:eat|have))\s+({_LIST})\b"
+    rf"\b(?:no|without|avoid|skip|bina|not? (?:eat|have)|"
+    rf"(?:can't|cannot|can not|don't|do not|doesn't|does not) (?:eat|have|like|want))\s+({_LIST})\b"
 )
 _AVOID_AFTER = re.compile(rf"\b({_THING})\s*-?\s*(?:free|nahi|nahin|mat)\b")
 _HAS_ALLERGY = re.compile(
@@ -414,7 +415,7 @@ _HOW_MANY = [
         rf"\b(?:only|just) {_COUNT}\W*$",
         rf"\b{_COUNT} ?x\b",
         rf"\bfor {_COUNT}\b(?!\s*(?:min|rupee|rs\b|hour|am\b|pm\b|baje|[:.]\d))",
-        rf"\b{_COUNT}\s+(?:plates?|portions?|servings?|people|log|of (?:it|them|those|that))\b",
+        rf"\b{_COUNT}\s+(?:plates?|portions?|servings?|people|log|of (?:it|them|those|that|us))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans"
         rf"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please)\s+){_COUNT}"
         r"\s+(?!min|rupee|rs\b|hour|km\b|star|more\b)[a-z]",
@@ -426,9 +427,18 @@ _DO_IS_TWO = re.compile(
 )
 
 
+_DOZENS = [
+    (re.compile(r"\bhalf (?:a )?dozen\b"), "6"),
+    (re.compile(r"\ba (?:dozen|darjan)\b"), "12"),
+    (re.compile(r"\ba couple of\b"), "2"),
+]
+
+
 def quantity(message: str) -> int | None:
-    """How many: "10 paneer biryanis", "for two", "make it 3", "2 plate". None when it is not said."""
+    """How many: "10 paneer biryanis", "for two", "make it 3", "half a dozen". None when it is not said."""
     text = message.lower().strip()
+    for words, number in _DOZENS:
+        text = words.sub(number, text)
     for pattern in _HOW_MANY:
         if match := pattern.search(text):
             return NUMBER_WORDS.get(match[1]) or int(match[1])
@@ -468,8 +478,8 @@ def clauses(message: str) -> list[str]:
     return [part for part in _NEXT_EDIT.split(message.lower()) if part and part.strip()]
 
 
-_MORE = re.compile(rf"\b{_COUNT} more\b|\b(?:another (?:one|plate)|ek aur)\b")
-_FEWER = re.compile(rf"\b{_COUNT} (?:less|fewer|kam)\b|\bremove {_COUNT}(?: of (?:it|them))?\W*$")
+_MORE = re.compile(rf"\b{_COUNT} (?:[a-z]+ )?more\b|\b(?:another (?:one|plate)|ek aur)\b")
+_FEWER = re.compile(rf"\b{_COUNT} (?:[a-z]+ )?(?:less|fewer|kam)\b|\bremove {_COUNT}(?: of (?:it|them))?\W*$")
 
 
 def more(message: str) -> int | None:
