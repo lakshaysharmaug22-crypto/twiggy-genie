@@ -45,8 +45,9 @@ from app.genie.foods import dishes_named
 from app.genie.hindi import to_latin
 from app.genie.loop import ask_model
 from app.genie.planner import Planner
-from app.genie.tools import KEPT_FROM_MODEL
+from app.genie.tools import KEPT_FROM_MODEL, different_dishes
 from app.genie.words import (
+    Heard,
     correct_typing,
     in_hinglish,
     is_greeting,
@@ -62,6 +63,7 @@ from app.genie.words import (
     past_order,
     points_back,
     quantity,
+    without_pictures,
 )
 from app.rules.food import problems, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
@@ -104,12 +106,14 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
         return "again"
     if is_thanks(message):  # with a bill still open, "enjoy your meal" would sound like it was ordered
         return "again" if cart_lines else "welcome"
-    if quick.question(message, cart_lines, memory.on_screen):
+    if quick.question(message, cart_lines, memory.on_screen, memory.place):
         return "tell"
     if asked_for := past_order(message):
         if past.dishes(asked_for[0]):
             return "repeat"
         return "work" if memory.asked else "clarify"
+    if is_greeting(message) and is_vague(message):  # "hello??"
+        return "again" if cart_lines else "clarify"
     if memory.asked:  # one question per request; after that, act on the best guess
         return "work"
     nothing_to_point_at = not cart_lines and not memory.offered
@@ -142,6 +146,8 @@ async def hear(state: Turn, runtime: Node) -> dict:
             turn = {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
         elif not state.get("pick") and quick.choice(message, memory.on_screen) is None:
             turn = await _change_amounts(desk, message)
+    if topics and is_yes(turn["message"]):  # "yes, get it sent to my office" is no yes to the bill as it is
+        turn["message"] = ""
     if topics:
         said = " ".join(topic.say(desk.user.address_line, memory.hinglish) for topic in topics)
         turn["note"] = " ".join(filter(None, [said, turn.get("note")]))
@@ -258,7 +264,7 @@ async def accept(state: Turn, runtime: Node) -> dict:
 
 async def tell(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
-    kind = quick.question(state["message"], desk.hands.cart["lines"], memory.on_screen)
+    kind = quick.question(state["message"], desk.hands.cart["lines"], memory.on_screen, memory.place)
     memory.waiting_for = "nothing"  # `check` prints an open bill again under the answer
     return {"say": await quick.answer(desk, kind, state["message"])}
 
@@ -298,15 +304,20 @@ async def clarify(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
     memory.asked, memory.waiting_for = True, "answer"
     if past_order(state["message"]):
-        question = phrases.what_food(desk.ideas, desk.past.usual, memory.hinglish)
+        dishes = [idea.as_option() for idea in desk.ideas]
+        question = phrases.what_food(dishes, desk.past.usual, memory.hinglish)
         return {"say": phrases.no_past_order(memory.hinglish), "question": question}
     if is_no(state["message"]):
         memory.offered = []  # none of those, so "yes" must not mean one of them later
     if points_back(state["message"]):
         return {"question": phrases.which_one(quantity(state["message"]), memory.hinglish)}
     greeting = phrases.hello(desk.user.name, memory.hinglish) if is_greeting(state["message"]) else ""
-    desk.offer([idea.as_option() for idea in desk.ideas])
-    return {"say": greeting, "question": phrases.what_food(desk.ideas, desk.past.usual, memory.hinglish)}
+    usual, dishes = desk.past.usual, [idea.as_option() for idea in desk.ideas]
+    if desk.heard != Heard():  # after "no dairy" it once had Paneer Butter Masala on screen
+        found = (await desk.hands.use("search_restaurants", {"limit": 8}, desk.heard)).data
+        usual, dishes = None, different_dishes(found["restaurants"]) if found["exact_match"] else []
+    desk.offer(dishes)
+    return {"say": greeting, "question": phrases.what_food(dishes, usual, memory.hinglish)}
 
 
 async def work(state: Turn, runtime: Node) -> dict:
@@ -443,7 +454,7 @@ def _something_left(desk: Desk) -> bool:
 
 async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     """Run the graph and return the full reply. Events go out through `desk.emit` as they happen."""
-    message = correct_typing(to_latin(message))
+    message = correct_typing(to_latin(without_pictures(message)))
     turn: Turn = {"message": message, "pick": pick}
     result = await GRAPH.ainvoke(turn, context=desk, config={"recursion_limit": 20})
     say = (result.get("say") or "").strip()

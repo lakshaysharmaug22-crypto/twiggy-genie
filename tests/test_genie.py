@@ -83,6 +83,38 @@ def test_a_swap_that_this_restaurant_cannot_make(talk):
     assert (line["dish_id"], line["quantity"]) == (ask.options[1]["dish_id"], 2)
 
 
+@pytest.mark.parametrize(
+    "almost_yes",
+    ["yes, get it sent to my office", "send it at 9 pm", "get it delivered to my hostel", "ok with a coupon"],
+)
+def test_a_yes_with_a_condition_orders_nothing(talk, almost_yes):
+    dosa, answer = talk(VEG, "masala dosa", almost_yes)
+    assert answer.order is None
+    assert answer.preview["cart"] == dosa.preview["cart"], "the same bill is asked about again"
+
+
+def test_a_wish_about_the_dish_on_the_bill_never_adds_a_second_one(talk):
+    """ "Lol no, something normal" once doubled the bill: the same dish was picked again and added."""
+    _, answer, picked = talk(VEG, "medu vada", "lol no, something normal", "2")
+    assert len(answer.options) == 3 and answer.preview is None
+    [line] = picked.preview["cart"]["lines"]
+    assert line["dish_id"] == answer.options[1]["dish_id"]
+
+
+def test_something_else_is_never_the_same_again(talk):
+    seen = set()
+    for reply in talk(VEG, "something nice", "something else", "nah, i don't want any of those"):
+        names = {catalog.base_name(dish["name"]) for dish in reply.options}
+        assert len(names) == 3 and not names & seen
+        seen = names
+
+
+def test_ideas_follow_what_was_said_in_the_chat(talk):
+    """After "no dairy", Paneer Butter Masala was still on screen as an idea."""
+    [answer] = talk(VEG, "no dairy for me")
+    assert answer.options and all("dairy" not in dish["allergens"] for dish in answer.options)
+
+
 def test_it_says_what_twiggy_cannot_do(talk):
     dosa, later, yes = talk(VEG, "masala dosa to my office in Whitefield", "schedule it for 8 pm", "yes")
     assert "City centre, Bengaluru" in dosa.text, "it names the address the order really goes to"

@@ -25,6 +25,7 @@ class Memory:
     offered: list[dict] = field(default_factory=list)  # dishes on screen as options
     instead_of: str | None = None  # the dish in the cart that a choice would replace
     asked: bool = False  # the one clarifying question for this request has been used
+    place: str | None = None  # the restaurant that was talked about last, for "what's good there?"
     many: int | None = None
     hinglish: bool = False
 

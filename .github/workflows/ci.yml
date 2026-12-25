@@ -46,6 +46,7 @@ jobs:
           cat evals/results/ci.md >> "$GITHUB_STEP_SUMMARY"
           uv run python -m evals.run --set chats --label ci --at-least 11    # Tamil and Kannada need a model
           uv run python -m evals.run --set chats-2 --label ci --at-least 12
+          uv run python -m evals.run --set chats-3 --label ci --at-least 12
 
       - name: Browser tests
         working-directory: web

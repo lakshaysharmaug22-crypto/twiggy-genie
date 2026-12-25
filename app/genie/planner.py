@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from app.genie import phrases
 from app.genie.foods import dishes_named, food_words
 from app.genie.quick import REMOVE, amounts, line_meant
-from app.genie.tools import Hands
+from app.genie.tools import Hands, different_dishes
 from app.genie.words import (
     Heard,
     Party,
@@ -33,19 +33,25 @@ _SWAP = re.compile(
     r"\b(?:swap|replace|change|badal do|badlo)\b(?:\s+(?:the|my))?\s*(.*?)\s*\b(?:for|with|to|se)\b\s*(.*)"
 )
 _MAKE_IT = re.compile(r"\bmake (?:it|that|this) (?:an? |the )?(.+)|^(.+) instead\b")  # "make it mutton"
-_NO_RATHER = re.compile(r"^(?:actually|no|nahi|wait)\b\W*(?:no\b\W*)?(.+)$")  # "actually no, chicken"
+_NO_RATHER = re.compile(  # "actually no, chicken"
+    r"^(?:(?:lol|ha(?:ha)+|hmm+|oh|arre|yaar|ugh|eww?)\W+)*(?:actually|no|nahi|wait)\b\W*(?:no\b\W*)?(.+)$"
+)
 _CHEAPER = re.compile(r"\b(?:cheaper|cheapest|less expensive|sast[aei])\b")
 _SHOW = re.compile(
     r"\b(?:show|dikhao|list|options|choices|menu|compare|closest|which (?:restaurants?|places?|dish(?:es)?)|"
-    r"what (?:else )?(?:do (?:they|you)|can i))\b"
+    r"what (?:else )?(?:do (?:they|you)|can i)|do (?:you|they) (?:have|sell|serve)|available|milega|milta hai)\b"
 )
 _ANOTHER = re.compile(
     r"\b(?:something|anything) (?:else|different)\b|\bkuch aur\b|\bnot (?:this|that)(?: one)?\b|"
+    r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|"
     r"\bwhat else (?:can|could|should) (?:i|we)\b"
 )
 _BUT_NOT = re.compile(  # "not in the mood for biryani, get me something else"
     r"\b(?:not in the mood for|(?:anything|everything) (?:but|except)|except|(?:bored|tired|sick) of)\s+(.+?)"
     r"(?=\s*(?:[,.;!?]|$|\b(?:but|so|get|give|something|anything|today|tonight)\b))"
+)
+_TWO_OF_US = re.compile(
+    r"\bme and my (?:wife|husband|girlfriend|boyfriend|gf|bf|partner|mom|mum|dad|mother|father|friend|brother|sister|roommate)\b"
 )
 # Something to eat is wanted, and no dish is named: then the best dish that fits is an answer.
 _ANYTHING = re.compile(
@@ -233,7 +239,9 @@ class Planner:
         )
 
     async def _order(self, text: str, many: int | None) -> str:
-        if not dishes_named(text) and not wants_food(text):
+        if _TWO_OF_US.search(text) and not many:
+            many = 2
+        if not dishes_named(text) and not wants_food(text) and not many:
             return phrases.lost(self.hinglish)
         named = dishes_named(text)[:4] or [("", None)]
         if len(named) == 1 or all(amount is None for _, amount in named):
@@ -243,12 +251,39 @@ class Planner:
         keep_cart = bool(self.lines) and adds(text)
         if but_not := _BUT_NOT.search(text):
             return await self._anything_but(set(split_words(but_not[1])), many or 1)
+        if self.lines and not keep_cart and not dishes_named(text):
+            return await self._refine(text)
         said = []
         for food, amount in named:
             want = {"query": food or None, "sort_by": sort_by(text)}
             said.append(await self._find_and_add(want, amount or 1, keep_cart))
             keep_cart = True  # the second dish joins the first one's cart
         return " ".join(said)
+
+    async def _refine(self, text: str) -> str:
+        """ "Under 200", "lol no, something normal", with a dish on the bill: about that dish, never one more on top."""
+        line, wants = self.lines[-1], {"sort_by": sort_by(text)}
+        if listen(text) != Heard() and self._still_fits(line):
+            return phrases.fits_already(line, self.hinglish)
+        found = (await self.hands.use("search_restaurants", wants, self.heard)).data
+        have = {base_name(line["name"]) for line in self.lines}
+        others = [d for d in different_dishes(found["restaurants"], 6) if base_name(d["name"]) not in have]
+        if not others:
+            return _reason(found)
+        self.show(others[:3], line["dish_id"])
+        if not found["exact_match"]:
+            return phrases.offer(_reason(found), self.hinglish)
+        return phrases.choices(len(others[:3]), self.hinglish)
+
+    def _still_fits(self, line: dict) -> bool:
+        heard, cart = self.heard, self.hands.cart
+        return (
+            line["unit_price"] <= (heard.max_price or math.inf)
+            and cart["total"] <= (heard.max_total or math.inf)
+            and (cart["eta_minutes"] or 0) <= (heard.max_eta or math.inf)
+            and (heard.min_spice or 0) <= line["spice_level"]
+            and line["spice_level"] <= (5 if heard.max_spice is None else heard.max_spice)
+        )
 
     async def _anything_but(self, unwanted: set[str], many: int) -> str:
         found = (await self.hands.use("search_restaurants", {"limit": 20}, self.heard, many)).data
@@ -413,14 +448,3 @@ def _reason(found: dict) -> str:
 
 def _words_in(dishes: list[dict]) -> set[str]:
     return {word for dish in dishes for word in split_words(dish["name"])}
-
-
-def different_dishes(restaurants: list[dict], count: int = 3) -> list[dict]:
-    """Options worth choosing between: no two with the same name."""
-    options: dict[str, dict] = {}
-    for rank in range(max((len(r["dishes"]) for r in restaurants), default=0)):
-        for r in restaurants:
-            for d in r["dishes"][rank : rank + 1]:
-                place = {"restaurant_id": r["restaurant_id"], "restaurant_name": r["name"]}
-                options.setdefault(base_name(d["name"]), d | place)
-    return list(options.values())[:count]

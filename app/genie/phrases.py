@@ -9,7 +9,6 @@ from app.rules.limits import SECOND_YES_ABOVE
 from app.services.accounts import User
 from app.services.catalog import base_name
 from app.services.memory import PastDish, Usual
-from app.services.suggestions import Idea
 
 
 def rupees(amount: int) -> str:
@@ -132,6 +131,25 @@ def about_you(user: User, hinglish: bool) -> str:
     return f"Your profile says: {', '.join(facts)}. I deliver to {user.address_line}."
 
 
+def fits_already(line: dict, hinglish: bool) -> str:
+    name = base_name(line["name"])
+    return f"{name} is hisaab se theek hai." if hinglish else f"{name} fits that already."
+
+
+def is_open(place: dict | None, name: str, city: str, hinglish: bool) -> str:
+    if place is None:
+        return (
+            f"{city} mein {name.title()} nahi mila."
+            if hinglish
+            else f"I can't find {name.title()} in {city}."
+        )
+    if hinglish:
+        now = "abhi khula hai" if place["is_open"] else "abhi band hai, isliye order nahi ho sakta"
+        return f"{place['name']} {now}. Timing: {place['open_hours']}."
+    now = "is open now" if place["is_open"] else "is closed now and can't take orders"
+    return f"{place['name']} {now}. Its hours are {place['open_hours']}."
+
+
 def nothing_else(hinglish: bool) -> str:
     return (
         "Wahan aapke liye aur kuch nahi hai." if hinglish else "They have nothing else that fits your rules."
@@ -161,9 +179,9 @@ def once_more(dishes: Sequence[PastDish], hinglish: bool) -> str:
     return f"{names}, pehle jaisa." if hinglish else f"{names}, same as before."
 
 
-def what_food(ideas: list[Idea], usual: Usual | None, hinglish: bool) -> str:
+def what_food(dishes: list[dict], usual: Usual | None, hinglish: bool) -> str:
     """The one clarifying question for "something nice", with real dishes to choose from."""
-    names = list(dict.fromkeys(base_name(i.dish.name) for i in ideas))[:3]
+    names = list(dict.fromkeys(base_name(dish["name"]) for dish in dishes))[:3]
     if usual and usual.available:
         mine = "aapka usual" if hinglish else "your usual"
         names = [f"{mine} {base_name(usual.dish)} ({usual.restaurant})", *names[:2]]
@@ -222,6 +240,23 @@ def about_cart(cart: dict, hinglish: bool) -> str:
         labels = f"contains {contains}" if contains else "no labelled allergens"
         dishes.append(f"{line['name']}: {kind}, spice {line['spice_level']} of 5, {labels}.")
     return " ".join(dishes)
+
+
+def not_labelled(foods: list[str], hinglish: bool) -> str:
+    names = " or ".join(foods)
+    if hinglish:
+        return f"Restaurant {names} ka label nahi lagate, isliye pakka nahi keh sakta. Unse pooch lijiye."
+    return f"Restaurants do not label {names}, so I can't say. Please check with them."
+
+
+def last_order(order: dict, hinglish: bool) -> str:
+    """ "What did I order?" with the dishes in the answer, because an order number tells nobody anything."""
+    what = (
+        f"{_dishes(order)}, {order['restaurant_name']}"
+        if hinglish
+        else f"{_dishes(order)} from {order['restaurant_name']}"
+    )
+    return f"{what}. {for_people(order['message'])}"
 
 
 def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str:

@@ -21,6 +21,7 @@ from app import mcp_server
 from app.genie.phrases import for_people
 from app.genie.words import Heard
 from app.rules.food import STRICTNESS, label
+from app.services.catalog import base_name
 
 # The model never sees this one. Only code calls it, and only after a plain yes from the user.
 KEPT_FROM_MODEL = "place_order"
@@ -58,6 +59,17 @@ def tighten(tool: str, arguments: dict, heard: Heard, quantity: int = 1) -> dict
     if tool == "preview_order" and heard.max_total:
         args["max_total"] = min(args.get("max_total") or heard.max_total, heard.max_total)
     return args
+
+
+def different_dishes(restaurants: list[dict], count: int = 3) -> list[dict]:
+    """Options worth choosing between: no two with the same name."""
+    options: dict[str, dict] = {}
+    for rank in range(max((len(r["dishes"]) for r in restaurants), default=0)):
+        for r in restaurants:
+            for d in r["dishes"][rank : rank + 1]:
+                place = {"restaurant_id": r["restaurant_id"], "restaurant_name": r["name"]}
+                options.setdefault(base_name(d["name"]), d | place)
+    return list(options.values())[:count]
 
 
 class Hands:

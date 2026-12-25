@@ -37,6 +37,20 @@ _IMPORTANT = """
 """.split()
 
 
+_PICTURES = {
+    "🍕": "pizza", "🍔": "burger", "🍜": "noodles", "🍝": "pasta", "🍚": "rice", "🥗": "salad", "🍗": "chicken", "🍤": "prawns",
+    "🦐": "prawns", "🐟": "fish", "🦀": "crab", "🍰": "dessert", "🍨": "dessert", "🍮": "dessert", "🌶": "spicy", "☕": "coffee",
+    "👍": "yes", "✅": "yes", "👌": "yes", "👎": "no", "❌": "no",
+}  # fmt: skip
+
+
+def without_pictures(message: str) -> str:
+    """'🌶️ dosa 👍🏽' -> 'spicy dosa yes'."""
+    for picture, word in _PICTURES.items():
+        message = message.replace(picture, f" {word} ")
+    return " ".join(re.sub(r"[\ufe0f\u200d\U0001f3fb-\U0001f3ff]", " ", message).split())
+
+
 def correct_typing(message: str) -> str:
     """'mke it 2, no penuts' -> 'make it 2, no peanuts'. Only for the words above, and never for "makes" or "changed"."""
 
@@ -345,12 +359,13 @@ YES = set(
 )
 _YES_PHRASES = re.compile(
     r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|order (?:it|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
+    r"(?:get|send|book|take) it|"
     r"(?:sounds|looks|all) good|(?:sounds|looks) great|please do|of course|that works|works for me|"
     r"(?:theek|thik|sahi) hai|kar ?do|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
 )
 AROUND_YES = set(
     """
-    please thanks thank you it the my this order place now go ahead for do sounds looks good theek thik sahi
+    please thanks thank you it the my this order place get send book take now go ahead for do sounds looks good theek thik sahi
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
     also is let's mangwa mangwao lo dijiye bhej bhejdo
     """.split()
@@ -368,8 +383,6 @@ def is_yes(message: str) -> bool:
 
     Every word has to be known here. A missed yes costs one more message; a wrong one would place an order.
     """
-    if message.strip() in ("👍", "✅", "👌"):
-        return True
     words = re.findall(r"[a-z']+|\d+", message.lower())
     if words == ["why", "not"]:
         return True
@@ -492,6 +505,7 @@ _HOW_MANY = [
         rf"\b(?:make|change|set) (?:it|that|them|the [a-z ]+?)\s+(?:to )?{_COUNT}\b",
         rf"\b(?:quantity |x ?){_COUNT}\b",
         rf"\b(?:only|just) {_COUNT}\W*$",
+        rf"^(?:(?:actually|no|nahi|wait|sorry|oh|ok|okay|hmm+|make|sirf|bas|arre|yaar)\W+)+{_COUNT}(?: only| hi| please| plz)*\W*$",
         rf"\b{_COUNT} (?:is|are) (?:enough|fine|ok|okay)\b",
         rf"\b{_COUNT} ?x\b",
         rf"\bfor {_COUNT}\b(?!\s*(?:min|rupee|rs\b|hour|am\b|pm\b|baje|[:.]\d))",
@@ -534,10 +548,13 @@ _ORDINALS = {
     "dusra": 1, "dusri": 1, "third": 2, "3rd": 2, "teesra": 2, "teesri": 2, "last": -1, "aakhri": -1,
 }  # fmt: skip
 _AROUND_CHOICE = set("the one ones option number wala wali dish plate plates portion portions x".split())
+_BY_NUMBER = re.compile(r"\W*(?:(?:option|number|no) ?)?([1-3])\W*")  # "2", under three dishes to choose from
 
 
 def which_option(message: str) -> int | None:
     """'the second one, two plates' -> 1. None when it says more than which one and how many."""
+    if number := _BY_NUMBER.fullmatch(message.lower()):
+        return int(number[1]) - 1
     words = re.findall(r"[a-z]+|\d+(?:st|nd|rd)?", message.lower())
     picks = {_ORDINALS[w] for w in words if w in _ORDINALS}
     rest = [w for w in words if w not in _ORDINALS and w not in _AROUND_CHOICE and w not in NUMBER_WORDS]
@@ -563,7 +580,10 @@ def clauses(message: str) -> list[str]:
 
 
 _MORE = re.compile(rf"\b{_COUNT} (?:[a-z]+ )?more\b|\b(?:another (?:one|plate)|ek aur)\b")
-_FEWER = re.compile(rf"\b{_COUNT} (?:[a-z]+ )?(?:less|fewer|kam)\b|\bremove {_COUNT}(?: of (?:it|them))?\W*$")
+_FEWER = re.compile(
+    rf"\b{_COUNT} (?:[a-z]+ )?(?:less|fewer|kam)\b|"
+    rf"\b(?:remove|delete|drop|take out) {_COUNT}(?: (?:of )?[a-z]+(?: [a-z]+)?)?\W*$"  # "remove one vada" of three
+)
 
 
 def more(message: str) -> int | None:

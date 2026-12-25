@@ -12,13 +12,13 @@ from app.genie.foods import food_words
 from app.genie.llm import NoModel, ToolCall
 from app.genie.planner import (
     changes_asked_for,
-    different_dishes,
     sort_by,
     wants_food,
     wants_other_dish,
     wish_not_met,
 )
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
+from app.genie.tools import different_dishes
 from app.genie.words import Heard, adds, cuisine_named
 from app.rules.food import read_allergens
 

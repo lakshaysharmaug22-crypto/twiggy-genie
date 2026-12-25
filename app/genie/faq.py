@@ -36,7 +36,7 @@ def _any(*patterns: str) -> re.Pattern:
 ADDRESS = Topic(
     _any(
         r"\b(?:deliver|send|ship|bring)(?:ing|ed)?(?: (?:it|this|that|them|these|food|the (?:food|order)))? (?:to|at) "
-        rf"(?!me\b|us\b|\d+\W*$|once\b|the earliest|my (?:home|house|place|door\w*|address)\b){_REST}",
+        rf"(?!me\b|us\b|\d+\W*$|{_CLOCK}|once\b|the earliest|my (?:home|house|place|door\w*|address)\b){_REST}",
         rf"\bto (?:my|our) (?:office|work|hostel|hotel|college|friend|parents?|mom|dad)\b{_REST}",
         rf"\b(?:change|update|edit|switch)(?: my| the)?(?: delivery)? (?:address|location|city)\b{_ADDRESS}",
         rf"\bmy (?:new |current |delivery )?address is\b{_ADDRESS}",
@@ -167,7 +167,43 @@ REAL = Topic(
     "This is a demo: the food isn't real and nothing is charged.",
     "Yeh ek demo hai: khana asli nahi hai aur paise nahi lagte.",
 )
+HUMAN = Topic(
+    _any(
+        r"\b(?:(?:i want to|can i|let me|please) )?(?:talk|speak|chat|connect me)(?: (?:to|with))? (?:an? |the |your )?"
+        r"(?:real |live )?(?:human|person|agent|someone|manager|support(?: team)?|customer (?:care|service|support))\b",
+        r"\bcustomer (?:care|service|support)\b|\b(?:phone|contact|helpline) number\b",
+        rf"\b(?:call|phone|ring|contact) (?:up )?(?:the |my )?(?:{_RIDER})\b",
+    ),
+    "There is nobody to call here, but I can change or cancel your order for you.",
+    "Yahan call karne ke liye koi nahi hai, par main aapka order badal ya cancel kar sakta hoon.",
+)
+THINKING = Topic(
+    _any(
+        r"^\W*(?:(?:hmm+|umm*|uhh*|well|not sure|i don'?t know|idk|one (?:sec(?:ond)?|min(?:ute)?|moment)|hold on|give me a (?:sec|minute|moment)|"
+        r"let me (?:think|see|check)|ek (?:min(?:ute)?|second)|ruko|soch(?:ne do| raha hoon| rahi hoon))\W*)+$",
+    ),
+    "No hurry.",
+    "Aaram se.",
+)
+DONE = Topic(
+    _any(
+        r"^\W*(?:(?:ok|okay|no|nahi|and|yeah|yes)\W+)*(?:that(?:'?s| is| will be| would be)? (?:all|it|enough)|nothing (?:else|more)|"
+        r"bas(?: itna)?(?: hi)?|itna hi)(?:\W+(?:thanks?|thank you|for now|please|bhai|yaar))*\W*$",
+    ),
+    "Got it.",
+    "Theek hai.",
+)
+HERE = Topic(
+    _any(
+        r"^\W*(?:(?:hi|hello|hey)\W+)?(?:are you (?:there|alive|awake|working)|(?:is )?any(?:one|body)(?: there| here| home)?|you there)\W*$",
+    ),
+    "I'm here.",
+    "Main yahin hoon.",
+)
 TOPICS = (
+    THINKING,
+    DONE,
+    HERE,
     ADDRESS,
     LATER,
     COUPON,
@@ -182,6 +218,7 @@ TOPICS = (
     HOW,
     RULES,
     REAL,
+    HUMAN,
 )
 
 # "Low calorie" is a wish that a kind of kitchen can meet, unlike "how many calories?".

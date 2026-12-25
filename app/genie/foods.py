@@ -5,8 +5,9 @@ every unknown word counted as a dish.
 """
 
 import re
+from collections.abc import Iterator
 
-from app.genie.words import quantity, without_rules
+from app.genie.words import NUMBER_WORDS, quantity, without_rules
 from app.services.catalog import CUISINE_WORDS, closest_spelling, split_words
 
 # Every word in a dish name on Twiggy's menus, and the cuisines. A test compares this with the dataset.
@@ -43,6 +44,9 @@ _PLACE = re.compile(  # "Dosa Junction 7", with or without its number, and cuisi
     r"(?:cafe|co|corner|darbar|express|house|hub|junction|kitchen|point)\b(?: \d+)?"
 )
 _AND = re.compile(r",|\+|&|\band\b|\baur\b|\bwith\b|\bor\b")
+_NEXT_ONE = re.compile(
+    rf"(?<=[a-z])\s+(?=(?:\d{{1,2}}|{'|'.join(NUMBER_WORDS)})\s+(?:plates? (?:of )?)?([a-z]+))"
+)
 
 
 def as_food(word: str) -> str | None:
@@ -55,11 +59,24 @@ def as_food(word: str) -> str | None:
     return close if close in ON_MENUS else None
 
 
+def _one_by_one(text: str) -> Iterator[str]:
+    """'1 dosa 2 idli' -> '1 dosa', '2 idli'. But 'dosa 2 plates' is one dish."""
+    for part in _AND.split(text):
+        start = 0
+        for gap in _NEXT_ONE.finditer(part):
+            if as_food(gap[1]) and any(
+                as_food(word) for word in re.findall(r"[a-z]+", part[start : gap.start()])
+            ):
+                yield part[start : gap.start()]
+                start = gap.start()
+        yield part[start:]
+
+
 def dishes_named(message: str) -> list[tuple[str, int | None]]:
     """The dishes in a message, each with its own amount: 'two dosas and a brownie' -> dosa 2, brownie None."""
     text = re.sub(r"\bice[ -]cream\b", "icecream", without_rules(message))
     dishes = []
-    for part in _AND.split(text):
+    for part in _one_by_one(text):
         places, words = _PLACE.findall(part), re.findall(r"[a-z0-9]+", _PLACE.sub(" ", part))
         foods = [food for word in words if (food := as_food(word))]
         if foods:  # "veg biryani" is another dish than "biryani"; "veg" alone is a diet
