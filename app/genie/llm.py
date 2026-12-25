@@ -152,40 +152,42 @@ class GeminiTurn:
         one is asked the same thing as well. With only one model left, that one is asked again: a second try often gets
         through.
         """
-        waiting = list(self._models) if len(self._models) > 1 else self._models * 2
         asked: dict[asyncio.Task, str] = {}
         speaker: asyncio.Future[asyncio.Task] = asyncio.get_running_loop().create_future()
         give_up_at = time.monotonic() + FIRST_WORD
         try:
-            while waiting or asked:
-                if waiting:
-                    model = waiting.pop(0)
+            for model in self._models if len(self._models) > 1 else self._models * 2:
+                left = give_up_at - time.monotonic()
+                if speaker.done() or left <= 0:
+                    break
+                if model in self._models:  # not when it has just failed
                     asked[asyncio.create_task(self._ask(model, on_text, speaker))] = model
-                left = max(give_up_at - time.monotonic(), 0)
-                patience = min(PATIENCE, left) if waiting else left
-                await asyncio.wait({*asked, speaker}, timeout=patience, return_when=asyncio.FIRST_COMPLETED)
-                if not speaker.done() and time.monotonic() >= give_up_at:
-                    for model in dict.fromkeys(asked.values()):
-                        self._gave_up(model, TimeoutError(f"not a word in {FIRST_WORD} seconds"))
-                    raise NoModel("nobody spoke in time")
-                if speaker.done():  # the others are not needed any more
-                    for task in [t for t in asked if t is not speaker.result()]:
-                        task.cancel()
-                        del asked[task]
-                    await asyncio.wait(asked)
-                    waiting = []
-                for task in [t for t in asked if t.done()]:
-                    model = asked.pop(task)
-                    if (error := task.exception()) is None:
-                        return self._take(model, *task.result())
+                    await self._listen(asked, speaker, min(PATIENCE, left))
+            while asked and not speaker.done() and (left := give_up_at - time.monotonic()) > 0:
+                await self._listen(asked, speaker, left)
+            if speaker.done():
+                model = asked.pop(speaker.result())  # the others are cancelled below
+                try:
+                    return self._take(model, *await speaker.result())
+                except Exception as error:  # it broke off in the middle
                     self._gave_up(model, error)
-                    waiting = [m for m in waiting if m != model]
+            for model in dict.fromkeys(asked.values()) if not speaker.done() else ():
+                self._gave_up(model, TimeoutError(f"not a word in {FIRST_WORD} seconds"))
         finally:
             for task in asked:
                 task.cancel()
-        if self._models:  # the one that spoke broke off, and the rest has not been asked yet
+        if speaker.done() and self._models:
             return await self.next(on_text)
-        raise NoModel("every model in the chain failed")
+        raise NoModel("no model answered")
+
+    async def _listen(self, asked: dict[asyncio.Task, str], speaker: asyncio.Future, seconds: float) -> None:
+        """Until somebody speaks, somebody fails, or the time is up."""
+        await asyncio.wait({*asked, speaker}, timeout=seconds, return_when=asyncio.FIRST_COMPLETED)
+        for task in [task for task in asked if task.done() and not speaker.done()]:
+            if error := task.exception():
+                self._gave_up(asked.pop(task), error)
+            else:  # an empty answer is an answer
+                speaker.set_result(task)
 
     def _gave_up(self, model: str, error: BaseException) -> None:
         if not isinstance(error, (APIError, TimeoutError, OSError)):

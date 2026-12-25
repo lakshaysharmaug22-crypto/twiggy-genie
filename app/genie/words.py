@@ -473,9 +473,10 @@ def clauses(message: str) -> list[str]:
     return [part for part in _NEXT_EDIT.split(message.lower()) if part and part.strip()]
 
 
-_ADDS = re.compile(
-    r"\b(?:add|also|bhi|along with|one more|as well|on the side|to (?:that|it|my (?:cart|order)))\b|\btoo\W*(?:please\W*)?$|"
-    r"^(?:and|aur) (?:an?|some|one|two|ek|do|\d+)\b"
+_ADDS = re.compile(  # and a dessert or a drink goes with a meal, unless it is "instead"
+    r"\b(?:add|also|plus|bhi|along with|(?:goes )?with (?:it|this|that)|one more|as well|(?:on the|a) side|"
+    r"to (?:that|it|my (?:cart|order)))\b|\btoo\W*(?:please\W*)?$|^(?:and|aur) (?:an?|some|one|two|ek|do|\d+)\b|"
+    r"\b(?:desserts?|something sweet|meetha|drinks?|coffee|tea|chai|lassi|juice)\b(?!.*\binstead\b)"
 )
 
 

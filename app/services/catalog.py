@@ -384,52 +384,61 @@ def _search_one(
     )
     want.text = query or want.text
     want.words = closest_spelling(want.words, _words_in(in_city))
-    elsewhere = bool(city) and (city_name(city) or city).lower() != user.city.lower()
-    asked, exact = ([], False) if elsewhere else _match_words(rows, want)
+    if city and (city_name(city) or city).lower() != user.city.lower():
+        why = f"The user's address is in {user.city}, so a restaurant in {city} cannot deliver to them."
+        return _result(user, want, False, {}, Counter(), why, limit, dishes_each)
 
+    asked, exact = _match_words(rows, want)
     safe, unsafe = _split_by_safety(asked, want)
     instead = ""
-    if rows and not safe and not elsewhere:
+    if rows and not safe:
         safe, instead = _come_close(user, rows, want, asked, unsafe, named)
         exact = False
-
-    left, stopped_at, before = safe, None, safe
-    for name, keep in _filters(user, want):
-        before, left = left, [r for r in left if keep(r)]
-        if before and not left:
-            stopped_at = name
-            break
-
-    groups: dict[str, list[dict]] = {}
+    left, stopped = _narrow(user, want, safe)
+    places: dict[str, list[dict]] = {}
     for row in sorted(left, key=_order(user, want, sort_by)):
-        groups.setdefault(row["restaurant_id"], []).append(row)
+        places.setdefault(row["restaurant_id"], []).append(row)
 
-    if elsewhere:
-        message = f"The user's address is in {user.city}, so a restaurant in {city} cannot deliver to them."
-    elif not rows:
+    if not rows:
         message = f"Twiggy does not deliver in {user.city} yet."
     elif instead:
-        message = f"{instead} These are safe dishes that come close." if groups else instead
+        message = f"{instead} These are safe dishes that come close." if places else instead
     elif not asked:
         message = _nothing_like_that(user, want, rows)
-    elif stopped_at:
-        message = _too_narrow(user, want, stopped_at, before)
     else:
-        message = f"{len(groups)} restaurants in {user.city} match."
-        if len(groups) == 1:
-            message = f"1 restaurant in {user.city} matches."
-        if unsafe:
-            message += f" Left out for safety: {_count(unsafe)}."
-    if asked and not exact and not instead:
-        message = f"No exact match for {want.text!r} in {user.city}; these are the closest dishes. {message}"
+        message = stopped or _how_many(user, len(places), unsafe)
+        if not exact:
+            closest = f"No exact match for {want.text!r} in {user.city}; these are the closest dishes."
+            message = f"{closest} {message}"
+    return _result(user, want, exact, places, unsafe, message, limit, dishes_each)
 
+
+def _narrow(user: User, want: Want, rows: list[dict]) -> tuple[list[dict], str]:
+    """The rows that pass every filter. When none does, also a sentence about the filter that took the last ones."""
+    for name, keep in _filters(user, want):
+        before, rows = rows, [row for row in rows if keep(row)]
+        if before and not rows:
+            return [], _too_narrow(user, want, name, before)
+    return rows, ""
+
+
+def _result(
+    user: User,
+    want: Want,
+    exact: bool,
+    places: dict[str, list[dict]],
+    unsafe: Counter[str],
+    message: str,
+    limit: int,
+    dishes_each: int,
+) -> SearchResult:
     return SearchResult(
         city=user.city,
         diet=want.diet,
         avoid_allergens=want.avoid,
         exact_match=exact,
-        total_restaurants=len(groups),
-        restaurants=[_match(user, want, dishes, dishes_each) for dishes in list(groups.values())[:limit]],
+        total_restaurants=len(places),
+        restaurants=[_match(user, want, dishes, dishes_each) for dishes in list(places.values())[:limit]],
         hidden_for_safety=sum(unsafe.values()),
         message=message,
     )
@@ -547,6 +556,12 @@ def _unsafe_reason(code: str, row: dict, want: Want) -> str:
 
 def _count(reasons: Counter[str]) -> str:
     return ", ".join(f"{n} {why}" for why, n in reasons.most_common())
+
+
+def _how_many(user: User, places: int, unsafe: Counter[str]) -> str:
+    count = "1 restaurant" if places == 1 else f"{places} restaurants"
+    left_out = f" Left out for safety: {_count(unsafe)}." if unsafe else ""
+    return f"{count} in {user.city} {'matches' if places == 1 else 'match'}.{left_out}"
 
 
 def _nothing_like_that(user: User, want: Want, rows: list[dict]) -> str:

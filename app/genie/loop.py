@@ -7,6 +7,7 @@ calls that small models get wrong.
 import json
 
 from app.genie import phrases
+from app.genie.amounts import without_people
 from app.genie.desk import Desk
 from app.genie.foods import food_words
 from app.genie.llm import NoModel, ToolCall
@@ -25,11 +26,6 @@ from app.services.catalog import base_name
 
 MAX_STEPS = 6  # model calls in one turn
 
-# Asked for chicken biryani in a city that has none, the model once put a kathi roll in the cart without a word.
-ONLY_CLOSE = (
-    "Not added: no search matched this dish exactly, it only came close. If the user named a dish or restaurant, "
-    "say there is none and call show_options with the closest. If the words were yours, search again with simpler ones."
-)
 # Two tools of the model's carry its reply as well. Without this it needs one more call after every change, only to
 # say what it did, and the user waits a third longer.
 REPLY = {
@@ -156,12 +152,18 @@ def _with_reply(tool: dict) -> dict:
 
 async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
     """One tool call from the model, and what it gets to read about it."""
+    leaves = _makes_room(desk, message)
     if call.name == SHOW_OPTIONS["name"]:
         known = [desk.hands.seen[i] for i in call.arguments.get("dish_ids", []) if i in desk.hands.seen]
-        desk.offer([d for d in known if d["can_order"]][:3], call.arguments.get("instead_of"))
+        # "I take the nuts out, how about these?", it once wrote, and the choice came on top of the dish with nuts
+        desk.offer([d for d in known if d["can_order"]][:3], call.arguments.get("instead_of") or leaves)
         return {"shown": [d["dish_id"] for d in desk.memory.offered]}
     if no := await _stopped(desk, call, message):
         return no
+    if call.name == "add_to_cart" and leaves and not food_words(message):
+        new = desk.hands.seen.get(call.arguments.get("dish_id"), {})
+        if new.get("restaurant_id") == desk.hands.cart_restaurant and new["dish_id"] != leaves:
+            call.arguments.setdefault("replace_dish_id", leaves)
     outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
     # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
     desk.memory.add(Heard(avoid=read_allergens(call.arguments.get("avoid_allergens") or [])))
@@ -172,48 +174,87 @@ async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
     return result
 
 
+def _makes_room(desk: Desk, message: str) -> str | None:
+    """The dish whose place a new one takes: "something crunchy" with a dosa in the cart. None when they want both."""
+    lines, both = desk.hands.cart["lines"], adds(message) or without_people(message) != message
+    return lines[-1]["dish_id"] if lines and not both else None
+
+
+# ------------------------------------------------------------ calls that go no further, with the reason
+
+
 async def _stopped(desk: Desk, call: ToolCall, message: str) -> dict | None:
-    """Calls that go no further than here, with the reason. Everything else is for the tools to judge."""
-    if call.name not in {t["name"] for t in await desk.hands.for_model()}:
+    """Why this call is not made, or None. Everything else is for the tools to judge."""
+    if call.name not in {tool["name"] for tool in await desk.hands.for_model()}:
         why = f"There is no tool called {call.name}. The user places the order by saying yes."
-        return {"error": "NO_SUCH_TOOL", "message": why}
-    if call.name == "add_to_cart":
-        dish_id = call.arguments.get("dish_id")
-        if dish_id in desk.hands.only_close:
-            return {"error": "ONLY_CLOSE", "message": ONLY_CLOSE}
-        kitchen, asked_for = desk.hands.seen.get(dish_id, {}).get("cuisine"), cuisine_named(message)
-        if kitchen and asked_for and kitchen != asked_for:
-            why = f"Not added: this is {kitchen}, and the user asked for {asked_for}. If none fits, say so and call show_options."
-            return {"error": "OTHER_CUISINE", "message": why}
-        old = next(
-            (x for x in desk.hands.cart["lines"] if x["dish_id"] == call.arguments.get("replace_dish_id")),
-            None,
-        )
-        new = desk.hands.seen.get(dish_id)
-        if old and new and (wish := wish_not_met(message, new, old)):
-            why = f"Not swapped: {new['name']} (Rs {new['price']}, spice {new['spice_level']}) is not {wish} than "
-            why += f"{old['name']} (Rs {old['unit_price']}, spice {old['spice_level']}). Pick one that is, or say there is none."
-            return {"error": "NOT_WHAT_WAS_ASKED", "message": why}
-        if call.arguments.get("start_new_cart") and desk.hands.cart["lines"] and adds(message):
-            place = f"{desk.hands.cart['restaurant_name']} ({desk.hands.cart_restaurant})"
-            why = (
-                f"The user wants this together with what is in the cart, and one order comes from one restaurant. "
-                f"Look for it on the menu of {place}. If it is not there, call show_options with this dish and ask "
-                "whether to start a new cart with it."
-            )
-            return {"error": "OTHER_RESTAURANT", "message": why}
-        # Small models repeat themselves: two calls that each add one dosa would make two.
-        if desk.changes[dish_id] and call.arguments.get("mode", "add") == "add":
-            return {
-                "error": "ALREADY_DONE",
-                "message": "It is in the cart already. Use mode 'set' to change it.",
-            }
-        desk.changes[dish_id] += 1
-        if desk.changes[dish_id] > 2:  # it can go back and forth between "make it two" and "under 300"
-            return {"error": "ALREADY_DONE", "message": "The cart is settled. Reply to the user now."}
+        return _no("NO_SUCH_TOOL", why)
     if call.name == "search_restaurants":
         words = json.dumps(call.arguments, sort_keys=True)
         if words in desk.searched:
-            return {"error": "SAME_SEARCH", "message": "You just searched for exactly this. Drop a filter."}
+            return _no("SAME_SEARCH", "You just searched for exactly this. Drop a filter.")
         desk.searched.add(words)
+    if call.name == "add_to_cart":
+        checks = (_only_close, _other_cuisine, _wish_missed, _cart_would_go, _done_already)
+        return next(filter(None, (check(desk, call.arguments, message) for check in checks)), None)
+    return None
+
+
+def _no(code: str, why: str) -> dict:
+    return {"error": code, "message": why}
+
+
+def _only_close(desk: Desk, change: dict, message: str) -> dict | None:
+    """Asked for chicken biryani in a city that has none, the model once put a kathi roll in the cart without a word."""
+    if change.get("dish_id") not in desk.hands.only_close:
+        return None
+    return _no(
+        "ONLY_CLOSE",
+        "Not added: no search matched this dish exactly, it only came close. If the user named a dish or restaurant, "
+        "say there is none and call show_options with the closest. If the words were yours, search again with simpler ones.",
+    )
+
+
+def _other_cuisine(desk: Desk, change: dict, message: str) -> dict | None:
+    kitchen, asked_for = desk.hands.seen.get(change.get("dish_id"), {}).get("cuisine"), cuisine_named(message)
+    if not kitchen or not asked_for or kitchen == asked_for:
+        return None
+    why = f"Not added: this is {kitchen}, and the user asked for {asked_for}. If none fits, say so and call show_options."
+    return _no("OTHER_CUISINE", why)
+
+
+def _wish_missed(desk: Desk, change: dict, message: str) -> dict | None:
+    """ "Something cheaper" was once swapped for a dish at the same price."""
+    leaving = change.get("replace_dish_id")
+    old = next((line for line in desk.hands.cart["lines"] if line["dish_id"] == leaving), None)
+    new = desk.hands.seen.get(change.get("dish_id"))
+    if not old or not new or not (wish := wish_not_met(message, new, old)):
+        return None
+    return _no(
+        "NOT_WHAT_WAS_ASKED",
+        f"Not swapped: {new['name']} (Rs {new['price']}, spice {new['spice_level']}) is not {wish} than {old['name']} "
+        f"(Rs {old['unit_price']}, spice {old['spice_level']}). Pick one that is, or say there is none.",
+    )
+
+
+def _cart_would_go(desk: Desk, change: dict, message: str) -> dict | None:
+    """ "Add a gulab jamun too" once threw two idlis out, because another restaurant had it."""
+    if not change.get("start_new_cart") or not desk.hands.cart["lines"] or not adds(message):
+        return None
+    place = f"{desk.hands.cart['restaurant_name']} ({desk.hands.cart_restaurant})"
+    return _no(
+        "OTHER_RESTAURANT",
+        "The user wants this together with what is in the cart, and one order comes from one restaurant. "
+        f"Look for it on the menu of {place}. If it is not there, call show_options with this dish and ask "
+        "whether to start a new cart with it.",
+    )
+
+
+def _done_already(desk: Desk, change: dict, message: str) -> dict | None:
+    """Small models repeat themselves: two calls that each add one dosa would make two."""
+    dish_id = change.get("dish_id")
+    if desk.changes[dish_id] and change.get("mode", "add") == "add":
+        return _no("ALREADY_DONE", "It is in the cart already. Use mode 'set' to change it.")
+    desk.changes[dish_id] += 1
+    if desk.changes[dish_id] > 2:  # it can go back and forth between "make it two" and "under 300"
+        return _no("ALREADY_DONE", "The cart is settled. Reply to the user now.")
     return None

@@ -254,19 +254,25 @@ async def _show_choices(desk: Desk, foods: str) -> str:
 
 
 async def _order(desk: Desk, text: str, many: int | None) -> str:
-    named, lines = dishes_named(text)[:4], desk.hands.cart["lines"]
-    if not named and not wants_food(text) and not many:
-        return phrases.lost(desk.memory.hinglish)
-    if not named and (unwanted := not_wanted(text)):
+    if named := dishes_named(text)[:4]:
+        return await _get(desk, text, named, many)
+    if unwanted := not_wanted(text):
         return await _anything_but(desk, unwanted, many or 1)
-    keep_cart = bool(lines) and adds(text)
-    if lines and not keep_cart and not named:
+    if not wants_food(text) and not many:
+        return phrases.lost(desk.memory.hinglish)
+    if desk.hands.cart["lines"] and not adds(text):
         return await _refine(desk, text)
-    if len(named) < 2 or all(amount is None for _, amount in named):
-        named = [(food, many) for food, _ in named or [("", None)]]  # "for four people" is about every dish
+    return await _get(desk, text, [("", None)], many)
+
+
+async def _get(desk: Desk, text: str, named: list[tuple[str, int | None]], many: int | None) -> str:
+    """The dishes that a message names, or the best one that fits when it names none."""
+    lines = desk.hands.cart["lines"]
+    if len(named) == 1 or all(amount is None for _, amount in named):
+        named = [(food, many) for food, _ in named]  # "for four people" is about every dish
     if len(named) > 1 and not lines:
         return await _order_together(desk, named)
-    said = []
+    said, keep_cart = [], bool(lines) and adds(text)
     for food, amount in named:
         want = {"query": food or None, "sort_by": sort_by(text)}
         said.append(await _find_and_add(desk, want, amount or 1, keep_cart))
