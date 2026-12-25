@@ -1,0 +1,122 @@
+"""Changes of the bill that leave nothing to choose: "make it two", "one less", "remove the vada", "just the dosa".
+
+Code does them at once, with or without a model. A model needs a second or two for them and uses up free quota, and
+once it wrote "I've removed the biryani for you" with the biryani still in the cart.
+"""
+
+import re
+
+from app.genie import phrases
+from app.genie.amounts import NUMBER_WORDS, is_number, more, quantity, without_people
+from app.genie.desk import Desk
+from app.genie.foods import DIET_WORDS, ON_MENUS, dishes_named, food_words, not_wanted
+from app.genie.words import (
+    AROUND_YES,
+    SMALL_TALK,
+    YES,
+    adds,
+    asks_about_it,
+    points_back,
+    without_rules,
+)
+from app.services.catalog import CUISINE_WORDS, FILLER, SPICY_WORDS, closest_spelling, split_words
+
+REMOVE = re.compile(  # also "cancel the vada pav", but not "cancel the order"
+    r"\b(?:remove|delete|drop|skip|leave out|take out|hata ?o|hata do|nikal do|chh?odo|rehne do|"
+    r"cancel (?!(?:the |my |this |that |last )*(?:order|it|that|this)\b)(?=\w))"
+)
+EVERYTHING = re.compile(
+    r"\b(?:remove|delete|clear|empty|take out|hata do|hatao)\b.*\b(?:everything|all|sab|cart)\b|"
+    r"\b(?:sab|cart) (?:kuch )?(?:hata do|hatao|khaali)\b|\bstart (?:over|again|afresh)\b|"
+    r"^\W*(?:please )?(?:empty|clear)(?: (?:it|that|out))*\W*(?:please)?\W*$"
+)
+_ONLY_THE = re.compile(  # "just the dosa then", "remove everything except the dosa"
+    r"\b(?:just|only|sirf) (?:the|that|this)\b|\beverything (?:except|but)\b|\bkeep (?:just|only)\b"
+)
+_AMOUNT_OF = re.compile(
+    r"\b(?:make|change|set) (?!me\b)"
+)  # "make the biryani two", but not "make me two biryanis"
+_KNOWN = set(
+    split_words(
+        """
+        make change set it them that this those these to just only sirf remove delete drop skip leave take out off hata hatao nikal
+        add more less fewer kam another plate portion serving then but instead actually oh wait sorry no not quantity x double
+        everything all cart clear empty start over again afresh sab one too much many enough ll d ve re m s gimme lemme with wahi
+        nahi nahin hi aur chhodo chodo rehne keep except
+        arrive arriving deliver delivery fast quick soon time cancel lot bit
+        """
+    )
+) | {
+    word
+    for words in (NUMBER_WORDS, YES, AROUND_YES, FILLER, SMALL_TALK)
+    for w in words
+    for word in split_words(w)
+}
+_NEXT_PART = re.compile(  # "ek aur" is one more, and so is "and one for my wife"
+    r"(?<=\S)\s*(?:[,.;!]|\band\b|\baur\b(?!\W*$)|\bthen\b)+\s*"
+)
+
+
+def first_part(message: str) -> tuple[str, str]:
+    """'make it 2 and add a vada' -> 'make it 2', 'add a vada'."""
+    pieces = [piece for piece in _NEXT_PART.split(message.lower(), maxsplit=1) if piece.strip()]
+    return (pieces[0], pieces[1] if len(pieces) > 1 else "") if pieces else ("", "")
+
+
+def line_meant(text: str, lines: list[dict]) -> dict | None:
+    """The line that a message means: the one it names, or the last one when it names no food at all."""
+    in_cart = {word for line in lines for word in split_words(line["name"])}
+    words = set(closest_spelling(split_words(text), in_cart))
+    score, line = max(
+        ((len(words & set(split_words(x["name"]))), x) for x in lines), key=lambda s: s[0], default=(0, None)
+    )
+    if score:
+        return line
+    return lines[-1] if lines and not food_words(text) else None
+
+
+def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
+    """Which lines change and to how many: 'make it two', 'one less', 'remove the vada', 'just the dosa'.
+
+    None when the message says anything else, so that it goes to the model or the planner.
+    """
+    text = message.lower()
+    line = line_meant(text, lines)
+    about_more = len(dishes_named(text)) > 1 or says_more(without_people(text), lines)
+    if line is None or about_more or asks_about_it(text):  # "is this enough for two?" changes nothing
+        return None
+    if _ONLY_THE.search(text) and (food_words(text) or not_wanted(text)):
+        return [(other, 0) for other in lines if other is not line]
+    if EVERYTHING.search(text):
+        return [(line, 0) for line in lines]
+    if extra := more(text):
+        return [(line, max(line["quantity"] + extra, 0))]
+    many = 0 if REMOVE.search(text) else quantity(f"just {text}" if is_number(text) else text)
+    # "2 masala dosas", with one on the bill, is how many they want. "Add 2 masala dosas" is not.
+    sets_it = many == 0 or points_back(text) or _AMOUNT_OF.search(text) or not adds(text)
+    return [(line, many)] if many is not None and sets_it else None
+
+
+def says_more(text: str, dishes: list[dict]) -> bool:
+    """Whether there is a word in it that is neither known here nor in the name of one of these dishes."""
+    names = {
+        word for dish in dishes for word in split_words(f"{dish['name']} {dish.get('restaurant_name', '')}")
+    }
+    unknown = [word for word in split_words(text) if not word.isdigit() and word not in _KNOWN | names]
+    return any(word not in _KNOWN | names for word in closest_spelling(unknown, (_KNOWN | names) & ON_MENUS))
+
+
+def understood(message: str) -> bool:
+    """Whether the rules know every word of it: then they can answer about as well as a model."""
+    words = set(split_words(without_people(without_rules(message))))
+    return words <= _KNOWN | ON_MENUS | DIET_WORDS | SPICY_WORDS | CUISINE_WORDS.keys()
+
+
+async def change_amounts(desk: Desk, changes: list[tuple[dict, int]]) -> str:
+    for line, amount in changes:
+        change = {"dish_id": line["dish_id"], "quantity": amount, "mode": "set"}
+        outcome = await desk.hands.use("add_to_cart", change, desk.heard)
+        if not outcome.ok:
+            return phrases.for_people(outcome.data["message"])
+    desk.hands.cart_changed = True  # "just the dosa" may change nothing, and the bill is still the answer
+    return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)

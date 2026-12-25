@@ -1,7 +1,6 @@
-"""What code does at once, with or without a model: changes of an amount, and questions with one right answer.
+"""Questions with one right answer, such as "what's the total?" or "are there nuts in it?".
 
-"Make it two" and "what's the total?" leave nothing to choose. A model needs a second or two for them and uses up free
-quota, and once it wrote "I've removed the biryani for you" with the biryani still in the cart.
+Code answers them from the data, at once and without a model. Every question stands right above its answer.
 """
 
 import math
@@ -10,251 +9,14 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from app.genie import phrases
-from app.genie.amounts import NUMBER_WORDS, is_number, more, quantity, without_people
+from app.genie.choices import ASKS, ELSE, THE_OTHER, best_by, of_those
 from app.genie.desk import Desk
-from app.genie.foods import DIET_WORDS, ON_MENUS, dishes_named, food_words, not_wanted
+from app.genie.edits import EVERYTHING, REMOVE, line_meant
+from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.tools import different_dishes
-from app.genie.words import (
-    AROUND_YES,
-    SMALL_TALK,
-    YES,
-    Heard,
-    adds,
-    any_will_do,
-    asks_about_it,
-    asks_for_help,
-    is_cancel,
-    leaves_it_to_you,
-    listen,
-    points_back,
-    which_option,
-    without_rules,
-)
-from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, problems, read_allergens, unrecorded
-from app.services.catalog import (
-    CUISINE_WORDS,
-    FILLER,
-    SPICY_WORDS,
-    base_name,
-    closest_spelling,
-    split_words,
-)
-
-# ------------------------------------------------------------ changes of an amount
-
-REMOVE = re.compile(  # also "cancel the vada pav", but not "cancel the order"
-    r"\b(?:remove|delete|drop|skip|leave out|take out|hata ?o|hata do|nikal do|chh?odo|rehne do|"
-    r"cancel (?!(?:the |my |this |that |last )*(?:order|it|that|this)\b)(?=\w))"
-)
-_EVERYTHING = re.compile(
-    r"\b(?:remove|delete|clear|empty|take out|hata do|hatao)\b.*\b(?:everything|all|sab|cart)\b|"
-    r"\b(?:sab|cart) (?:kuch )?(?:hata do|hatao|khaali)\b|\bstart (?:over|again|afresh)\b|"
-    r"^\W*(?:please )?(?:empty|clear)(?: (?:it|that|out))*\W*(?:please)?\W*$"
-)
-_ONLY_THE = re.compile(  # "just the dosa then", "remove everything except the dosa"
-    r"\b(?:just|only|sirf) (?:the|that|this)\b|\beverything (?:except|but)\b|\bkeep (?:just|only)\b"
-)
-_AMOUNT_OF = re.compile(
-    r"\b(?:make|change|set) (?!me\b)"
-)  # "make the biryani two", but not "make me two biryanis"
-_KNOWN = set(
-    split_words(
-        """
-        make change set it them that this those these to just only sirf remove delete drop skip leave take out off hata hatao nikal
-        add more less fewer kam another plate portion serving then but instead actually oh wait sorry no not quantity x double
-        everything all cart clear empty start over again afresh sab one too much many enough ll d ve re m s gimme lemme with wahi
-        nahi nahin hi aur chhodo chodo rehne keep except
-        arrive arriving deliver delivery fast quick soon time cancel lot bit
-        """
-    )
-) | {
-    word
-    for words in (NUMBER_WORDS, YES, AROUND_YES, FILLER, SMALL_TALK)
-    for w in words
-    for word in split_words(w)
-}
-_NEXT_PART = re.compile(  # "ek aur" is one more, and so is "and one for my wife"
-    r"(?<=\S)\s*(?:[,.;!]|\band\b|\baur\b(?!\W*$)|\bthen\b)+\s*"
-)
-
-
-def first_part(message: str) -> tuple[str, str]:
-    """'make it 2 and add a vada' -> 'make it 2', 'add a vada'."""
-    pieces = [piece for piece in _NEXT_PART.split(message.lower(), maxsplit=1) if piece.strip()]
-    return (pieces[0], pieces[1] if len(pieces) > 1 else "") if pieces else ("", "")
-
-
-def line_meant(text: str, lines: list[dict]) -> dict | None:
-    """The line that a message means: the one it names, or the last one when it names no food at all."""
-    in_cart = {word for line in lines for word in split_words(line["name"])}
-    words = set(closest_spelling(split_words(text), in_cart))
-    score, line = max(
-        ((len(words & set(split_words(x["name"]))), x) for x in lines), key=lambda s: s[0], default=(0, None)
-    )
-    if score:
-        return line
-    return lines[-1] if lines and not food_words(text) else None
-
-
-def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
-    """Which lines change and to how many: 'make it two', 'one less', 'remove the vada', 'just the dosa'.
-
-    None when the message says anything else, so that it goes to the model or the planner.
-    """
-    text = message.lower()
-    line = line_meant(text, lines)
-    says_more = len(dishes_named(text)) > 1 or _says_more(without_people(text), lines)
-    if line is None or says_more or asks_about_it(text):  # "is this enough for two?" changes nothing
-        return None
-    if _ONLY_THE.search(text) and (food_words(text) or not_wanted(text)):
-        return [(other, 0) for other in lines if other is not line]
-    if _EVERYTHING.search(text):
-        return [(line, 0) for line in lines]
-    if extra := more(text):
-        return [(line, max(line["quantity"] + extra, 0))]
-    many = 0 if REMOVE.search(text) else quantity(f"just {text}" if is_number(text) else text)
-    # "2 masala dosas", with one on the bill, is how many they want. "Add 2 masala dosas" is not.
-    sets_it = many == 0 or points_back(text) or _AMOUNT_OF.search(text) or not adds(text)
-    return [(line, many)] if many is not None and sets_it else None
-
-
-def _says_more(text: str, dishes: list[dict]) -> bool:
-    """Whether there is a word in it that is neither known here nor in the name of one of these dishes."""
-    names = {
-        word for dish in dishes for word in split_words(f"{dish['name']} {dish.get('restaurant_name', '')}")
-    }
-    unknown = [word for word in split_words(text) if not word.isdigit() and word not in _KNOWN | names]
-    return any(word not in _KNOWN | names for word in closest_spelling(unknown, (_KNOWN | names) & ON_MENUS))
-
-
-def understood(message: str) -> bool:
-    """Whether the rules know every word of it: then they can answer about as well as a model."""
-    words = set(split_words(without_people(without_rules(message))))
-    return words <= _KNOWN | ON_MENUS | DIET_WORDS | SPICY_WORDS | CUISINE_WORDS.keys()
-
-
-async def change_amounts(desk: Desk, changes: list[tuple[dict, int]]) -> str:
-    for line, amount in changes:
-        change = {"dish_id": line["dish_id"], "quantity": amount, "mode": "set"}
-        outcome = await desk.hands.use("add_to_cart", change, desk.heard)
-        if not outcome.ok:
-            return phrases.for_people(outcome.data["message"])
-    desk.hands.cart_changed = True  # "just the dosa" may change nothing, and the bill is still the answer
-    return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
-
-
-# ------------------------------------------------------------ which dish on screen
-
-# "The cheaper one", "which has the best rating?": the field, and whether the highest or the lowest is meant.
-_BY = [
-    (
-        "rating",
-        max,
-        re.compile(
-            r"\b(?:best|highest|top|better)\b(?:[ -]?(?:rat\w+|review\w*))?|\b(?:recommend|suggest)\b|"
-            r"\b(?:would|do) you (?:pick|choose|take|prefer)\b"
-        ),
-    ),
-    ("price", min, re.compile(r"\b(?:cheap(?:er|est)?|(?:least|less) expensive|lowest price|sast[aei])\b")),
-    ("eta_minutes", min, re.compile(r"\b(?:fast(?:er|est)?|quick(?:er|est)?|soonest)\b")),
-    ("spice_level", max, re.compile(r"\b(?:spicier|spiciest|(?:most|more|the) spicy|hottest)\b")),
-    ("spice_level", min, re.compile(r"\b(?:milder|mildest|the mild|(?:least|less) spicy)\b")),
-]
-_THE_ONE = re.compile(
-    r"\b(?:the|that)\b.*\bone\b|\b(?:the|that) \w+est\b|\b(?:wala|wali)\b|^\W*\w+est(?: one)?\W*$"
-)
-_TAKE_IT = re.compile(  # "ok add it" with dishes on screen. With a bill on screen it is not a yes.
-    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool|nice|lovely|perfect|sounds good)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order|do|go (?:with|for))?"
-    r"(?: me)? ?(?:it|that|this|one)(?: one)?(?: for (?:him|her|them|me|us))?"
-    r"\W*(?:then|please)?\W*$|^(?!.*(?:n't|not)\b).*\bkeep (?:it|that|this)\W*$"
-)
-_ASKS = re.compile(
-    r"\?\s*$|\bkya\W*$|^(?:(?:so|and|but|wait|ok|okay)\W+)*"
-    r"(?:(?:is|are|does|do (?:you|they|i|we)|will|can|any|kya|has|which|why)\b|(?:how|what|who|where|when)(?:'?s)?\b|tell me)"
-)
-_ASKS_FOR = re.compile(r"^(?:can|could|may) (?:i|we|you) (?:please )?(?:get|have|try|order|add|take|give)\b")
-
-
-THE_OTHER = re.compile(r"\bthe other(?: one| dish)?\W*(?:please|then|instead)?\W*$")
-
-
-def takes_it(message: str) -> bool:
-    return bool(_TAKE_IT.search(message.lower()))
-
-
-def takes_what_is_there(message: str, lines: list[dict]) -> bool:
-    """'fine, I'll take the paneer', with that paneer on the bill already. The model once added a second one."""
-    text = message.lower()
-    another = _ELSE & set(re.findall(r"[a-z]+", text))  # "not that one, something else with paneer"
-    asks_for_more = adds(text) or quantity(text) or more(text) or _ASKS.search(text) or another
-    names_it = food_words(text) and all(line_meant(food, lines) for food in food_words(text))
-    return (
-        takes_it(text)
-        or any_will_do(text)
-        or bool(names_it and not asks_for_more and not _says_more(text, lines))
-    )
-
-
-def _of_those(text: str, offered: list[dict]) -> list[dict]:
-    """The dishes on screen that a question is about: only the biryanis in "which biryani is the best?"."""
-    foods = set(split_words(" ".join(food_words(text))))
-    return [dish for dish in offered if foods <= set(split_words(dish["name"]))]
-
-
-def _best_by(text: str, offered: list[dict]) -> tuple[int, str, object] | None:
-    """Where the best dish is, by which field, and whether that is its highest or lowest value."""
-    for field, best, words in _BY:
-        if offered and words.search(text):
-            values = [dish[field] for dish in offered]
-            return values.index(best(values)), field, best
-    return None
-
-
-def choice(message: str, offered: list[dict]) -> int | None:
-    """Which of the dishes on screen is meant: 'the second one' -> 1, 'the vada please' or 'the cheaper one' ->
-    wherever that is. None for a question, and for a message that says more than which one and how many."""
-    text = message.lower().replace("’", "'").strip()
-    if not offered:
-        return None
-    if takes_it(text) or leaves_it_to_you(text):
-        return 0
-    if len(offered) == 1 and (THE_OTHER.search(text) or (quantity(text) and not _says_more(text, offered))):
-        return 0  # "get 3", of the one dish on screen
-    if _ASKS.search(text) and not _ASKS_FOR.search(text):
-        return None
-    option = which_option(message)
-    if option is not None:
-        return option if option < len(offered) else None
-    foods = set(split_words(" ".join(food_words(text))))
-    if foods - CUISINE_WORDS.keys():
-        named = [
-            n
-            for n, dish in enumerate(offered)
-            if foods <= set(split_words(f"{dish['name']} {dish['restaurant_name']}"))
-        ]
-        return named[0] if len(named) == 1 and not _says_more(text, offered) else None
-    if found := _best_by(text, offered) if _THE_ONE.search(text) else None:
-        return found[0]
-    return _one_that_fits(text, offered) if re.search(r"\bone\b", text) else None
-
-
-def _one_that_fits(text: str, offered: list[dict]) -> int | None:
-    """'one without nuts please', 'the veg one' -> the first that is."""
-    heard = listen(text)
-    if heard == Heard() or _says_more(without_rules(text), offered):
-        return None
-    fits = (
-        n
-        for n, dish in enumerate(offered)
-        if not problems(dish, heard.diet or "nonveg", heard.avoid)
-        and dish["price"] <= (heard.max_price or heard.max_total or math.inf)
-        and (heard.min_spice or 0) <= dish["spice_level"]
-        and dish["spice_level"] <= (5 if heard.max_spice is None else heard.max_spice)
-    )
-    return next(fits, None)
-
-
-# ------------------------------------------------------------ questions with one right answer
+from app.genie.words import asks_about_it, asks_for_help, is_cancel, listen
+from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, read_allergens, unrecorded
+from app.services.catalog import CUISINE_WORDS, base_name, split_words
 
 
 @dataclass
@@ -410,9 +172,6 @@ async def my_profile(desk: Desk, scene: Scene) -> str:
 
 # ---- about what is on screen
 
-_ELSE = set(
-    "else other others another different more alternative alternatives none neither aur alag next".split()
-)
 _AROUND_ELSE = (
     set(
         """
@@ -422,7 +181,7 @@ _AROUND_ELSE = (
         you got is please plz then can see kuch dikhao batao chahiye they the a
         """.split()
     )
-    | _ELSE
+    | ELSE
 )
 _DISLIKE = re.compile(
     r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|\b(?:had|tried) (?:this|that|it|these|them)\b"
@@ -444,10 +203,10 @@ def _wants_another(scene: Scene) -> bool:
     if unwanted := _only_not(scene):
         return line_meant(unwanted, scene.lines) is not None
     words = set(re.findall(r"[a-z']+", scene.text))
-    return words <= _AROUND_ELSE and bool(words & _ELSE or _DISLIKE.search(scene.text))
+    return words <= _AROUND_ELSE and bool(words & ELSE or _DISLIKE.search(scene.text))
 
 
-@_when(lambda s: not s.lines and (REMOVE.search(s.text) or _EVERYTHING.search(s.text)))
+@_when(lambda s: not s.lines and (REMOVE.search(s.text) or EVERYTHING.search(s.text)))
 async def nothing_to_remove(desk: Desk, scene: Scene) -> str:
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 
@@ -465,12 +224,10 @@ async def not_in_it(desk: Desk, scene: Scene) -> str:
     return phrases.not_in_cart(gone[0], desk.hands.cart, desk.memory.hinglish)
 
 
-@_when(
-    lambda s: len(s.offered) > 1 and _ASKS.search(s.text) and _best_by(s.text, _of_those(s.text, s.offered))
-)
+@_when(lambda s: len(s.offered) > 1 and ASKS.search(s.text) and best_by(s.text, of_those(s.text, s.offered)))
 async def which_is_best(desk: Desk, scene: Scene) -> str:
-    those = _of_those(scene.text, scene.offered)
-    place, field, best = _best_by(scene.text, those)
+    those = of_those(scene.text, scene.offered)
+    place, field, best = best_by(scene.text, those)
     dish = those[place]
     others = [d for d in scene.offered if d is not dish]
     desk.offer([dish, *others], desk.memory.instead_of)  # first now, because a "yes" takes the first one
@@ -567,15 +324,13 @@ async def how_far(desk: Desk, scene: Scene) -> str:
 
 
 @_when(
-    lambda s: (
-        (s.about_cart or s.offered) and _ASKS.search(s.text) and _IN_IT.search(s.text) and s.not_labelled
-    )
+    lambda s: (s.about_cart or s.offered) and ASKS.search(s.text) and _IN_IT.search(s.text) and s.not_labelled
 )
 async def nobody_labels_that(desk: Desk, scene: Scene) -> str:
     return phrases.not_labelled(scene.not_labelled, desk.memory.hinglish)
 
 
-@_when(lambda s: s.about_cart and _ASKS.search(s.text) and _IN_IT.search(s.text) and s.allergens)
+@_when(lambda s: s.about_cart and ASKS.search(s.text) and _IN_IT.search(s.text) and s.allergens)
 async def contains(desk: Desk, scene: Scene) -> str:
     """ "Are there nuts in it?" If so, dishes without them are one tap away. The model once
     wrote that it takes the dish out, and left it in."""

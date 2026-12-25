@@ -10,6 +10,7 @@ import re
 from app.genie import phrases
 from app.genie.amounts import more, quantity, some_of_them, without_people
 from app.genie.desk import Desk
+from app.genie.edits import understood
 from app.genie.foods import food_words
 from app.genie.llm import SIMPLE_FIRST_WORD, NoModel, ToolCall
 from app.genie.planner import (
@@ -22,7 +23,6 @@ from app.genie.planner import (
     wish_not_met,
 )
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
-from app.genie.quick import understood
 from app.genie.tools import different_dishes
 from app.genie.words import Heard, adds, cuisine_named
 from app.rules.food import KNOWN_ALLERGENS, read_allergens

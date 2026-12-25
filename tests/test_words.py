@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 from app.genie.amounts import Party, more, party, quantity
+from app.genie.choices import choice
 from app.genie.claims import without_budget_claims, without_health_claims, without_times
+from app.genie.edits import amounts
 from app.genie.faq import (
     ADDRESS,
     COUPON,
@@ -29,7 +31,6 @@ from app.genie.faq import (
     fixed_answers,
 )
 from app.genie.foods import DIET_WORDS, ON_MENUS, dishes_named, food_words
-from app.genie.quick import amounts, choice
 from app.genie.spelling import tidy
 from app.genie.words import (
     Heard,

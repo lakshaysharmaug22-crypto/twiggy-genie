@@ -14,8 +14,9 @@ from dataclasses import asdict
 from app.genie import phrases
 from app.genie.amounts import Party, is_number, joined, party, people, quantity, some_of_them
 from app.genie.desk import Desk
+from app.genie.edits import REMOVE, amounts, change_amounts, line_meant
 from app.genie.foods import dishes_named, food_words, not_wanted
-from app.genie.quick import REMOVE, Scene, amounts, change_amounts, line_meant, something_else
+from app.genie.questions import Scene, something_else
 from app.genie.tools import Outcome, different_dishes
 from app.genie.words import (
     Heard,

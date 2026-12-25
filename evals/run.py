@@ -19,7 +19,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from evals.cases import Case, all_cases
-from evals.chats import SETS, After, Chat, problems_with
+from evals.chats import SETS
+from evals.checks import After, Chat, problems_with
 from evals.client import Reply, Twiggy
 from evals.oracle import DISHES, RESTAURANTS, can_be_met, cuisine_of, fitting, is_named, is_safe
 

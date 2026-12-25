@@ -27,7 +27,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
-from app.genie import phrases, quick
+from app.genie import choices, edits, phrases
 from app.genie.amounts import more, quantity
 from app.genie.claims import (
     amounts_in,
@@ -46,6 +46,7 @@ from app.genie.faq import fixed_answers
 from app.genie.foods import dishes_named, food_words
 from app.genie.loop import ask_model
 from app.genie.planner import group, meal_for, plan
+from app.genie.questions import question
 from app.genie.spelling import tidy
 from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
 from app.genie.words import (
@@ -91,7 +92,7 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
     """Ask, act or place. The first rule that holds decides, so "why did it do that?" always has its answer here."""
     yes, no, thanks, vague = is_yes(message), is_no(message), is_thanks(message), is_vague(message)
     bill_waits = memory.waiting_for in ("yes", "second_yes")
-    picks = memory.on_screen and (yes or quick.choice(message, memory.on_screen) is not None)
+    picks = memory.on_screen and (yes or choices.choice(message, memory.on_screen) is not None)
     before = past_order(message)
     nothing_there = not cart_lines and not memory.offered
     bill_or_ask = "again" if cart_lines else "clarify"
@@ -102,10 +103,10 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
         (bill_waits and no, "drop"),
         (picks, "accept"),
         # a yes with no preview waiting, so show one; and "ok add it", about a dish that is on the bill already
-        (cart_lines and (yes or thanks or quick.takes_what_is_there(message, cart_lines)), "again"),
+        (cart_lines and (yes or thanks or choices.takes_what_is_there(message, cart_lines)), "again"),
         (cart_lines and no and memory.on_screen, "again"),  # none of those: what is in the cart stays
         (thanks, "welcome"),
-        (quick.question(message, cart_lines, memory.on_screen, memory.place), "tell"),
+        (question(message, cart_lines, memory.on_screen, memory.place), "tell"),
         (before and past.dishes(before[0]), "repeat"),
         (group(message) and not cart_lines, "work"),  # "we are five": that is enough to plan a meal
         (is_greeting(message) and vague, bill_or_ask),
@@ -139,7 +140,7 @@ def _what_it_points_to(desk: Desk, message: str) -> str:
     """ "The other one" is the card they did not take. And after "Nothing is under ₹150. The cheapest is Idli Sambar at
     ₹184", an "ok fine" means that Idli Sambar, so their limit is gone."""
     memory = desk.memory
-    if memory.others and quick.THE_OTHER.search(message.lower()):
+    if memory.others and choices.THE_OTHER.search(message.lower()):
         memory.offered, memory.waiting_for = memory.others, "choice"
         memory.instead_of = next((line["dish_id"] for line in desk.hands.cart["lines"]), None)
     nearest = phrases.nearest_told(desk.history[-1][1]) if desk.history else ""
@@ -171,7 +172,7 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
 async def _at_once(desk: Desk, message: str, new: Heard, tapped: bool) -> dict:
     """Take out what is unsafe, note a rule, or change an amount. What is left of the message goes on."""
     memory = desk.memory
-    chosen = quick.choice(message, memory.on_screen)
+    chosen = choices.choice(message, memory.on_screen)
     lost = await _take_out_unsafe(desk)
     if lost and chosen is None:
         return lost | {"message": message}
@@ -187,12 +188,12 @@ async def _at_once(desk: Desk, message: str, new: Heard, tapped: bool) -> dict:
 
 async def _take_first(desk: Desk, message: str) -> dict | None:
     """ "The first one, and tell me why": the choice is made at once, the rest goes on."""
-    first, rest = quick.first_part(message)
-    place = quick.choice(first, desk.memory.on_screen)
+    first, rest = edits.first_part(message)
+    place = choices.choice(first, desk.memory.on_screen)
     if place is None or not rest:
         return None
     note = await _put_in_cart(desk, desk.memory.offered[place]["dish_id"])
-    if quick.amounts(rest, desk.hands.cart["lines"]):  # "and make it two" has been heard already
+    if edits.amounts(rest, desk.hands.cart["lines"]):  # "and make it two" has been heard already
         rest = ""
     return {"message": rest, "note": note}
 
@@ -201,13 +202,13 @@ async def _change_amounts(desk: Desk, message: str) -> dict:
     """ "Make it 2 and add a vada": the first part is done at once, the rest goes on. Nobody has to choose anything."""
     said, rest = "", message
     while rest:
-        first, after = quick.first_part(rest)
-        changes = quick.amounts(first, desk.hands.cart["lines"])
+        first, after = edits.first_part(rest)
+        changes = edits.amounts(first, desk.hands.cart["lines"])
         if changes is None:  # "too much, 2 is enough" says one thing in two parts
-            changes, after = quick.amounts(rest, desk.hands.cart["lines"]), ""
+            changes, after = edits.amounts(rest, desk.hands.cart["lines"]), ""
         if changes is None:
             break
-        said, rest = await quick.change_amounts(desk, changes), after
+        said, rest = await edits.change_amounts(desk, changes), after
     return {"message": rest, "note": said} if said else {"message": message}
 
 
@@ -285,7 +286,7 @@ async def accept(state: Turn, runtime: Node) -> dict:
     """The dish that was tapped or named ("the second one") goes in the cart, and yes means the first one.
     The order itself still needs its own yes."""
     memory = runtime.context.memory
-    place = quick.choice(state["message"], memory.offered) or 0
+    place = choices.choice(state["message"], memory.offered) or 0
     return {"say": await _put_in_cart(runtime.context, state.get("pick") or memory.offered[place]["dish_id"])}
 
 
@@ -311,7 +312,7 @@ async def _put_in_cart(desk: Desk, dish_id: str) -> str:
 async def tell(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
     choosing = memory.on_screen
-    answer, scene = quick.question(state["message"], desk.hands.cart["lines"], choosing, memory.place)
+    answer, scene = question(state["message"], desk.hands.cart["lines"], choosing, memory.place)
     memory.waiting_for = "nothing"  # `check` prints an open bill again under the answer
     say = await answer(desk, scene)
     if choosing and choosing == memory.offered and not desk.hands.cart_changed:
@@ -343,8 +344,8 @@ async def repeat(state: Turn, runtime: Node) -> dict:
             "aside": " ".join([*why_not.values(), "Find me something similar."]),
         }
     say = " ".join([phrases.once_more(added, memory.hinglish), *why_not.values()])
-    if changes := quick.amounts(rest, desk.hands.cart["lines"]):  # "... but two plates this time"
-        say, rest = await quick.change_amounts(desk, changes), ""
+    if changes := edits.amounts(rest, desk.hands.cart["lines"]):  # "... but two plates this time"
+        say, rest = await edits.change_amounts(desk, changes), ""
     if not rest:
         return {"say": say}
     return {"message": rest, "say": say, "aside": "What I had before is in the cart already."}

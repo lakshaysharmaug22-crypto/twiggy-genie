@@ -2,10 +2,11 @@
 
 import pytest
 
-from app.genie import quick
+from app.genie import choices, edits
 from app.genie.agent import decide
 from app.genie.desk import Memory
 from app.genie.faq import fixed_answers
+from app.genie.questions import question
 from app.genie.spelling import tidy
 from app.services.memory import Past
 
@@ -78,13 +79,13 @@ def _each(table):
 
 def _what_happens(message: str, memory: Memory, lines: list) -> str:
     message = fixed_answers(tidy(message))[1]
-    if lines and message and quick.amounts(message, lines) is not None:
+    if lines and message and edits.amounts(message, lines) is not None:
         return "amount"
     node = decide(message, memory, lines, Past(None, []))
     if node == "accept":
-        return f"accept {(quick.choice(message, memory.offered) or 0) % len(memory.offered) + 1}"
+        return f"accept {(choices.choice(message, memory.offered) or 0) % len(memory.offered) + 1}"
     if node == "tell":
-        return quick.question(message, lines, memory.on_screen)[0].__name__
+        return question(message, lines, memory.on_screen)[0].__name__
     return node
 
 

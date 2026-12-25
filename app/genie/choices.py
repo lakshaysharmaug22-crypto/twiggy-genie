@@ -1,0 +1,129 @@
+"""Which of the dishes on screen is meant: "the second one", "the cheaper one", "the vada please"."""
+
+import math
+import re
+
+from app.genie.amounts import more, quantity
+from app.genie.edits import line_meant, says_more
+from app.genie.foods import food_words
+from app.genie.words import (
+    Heard,
+    adds,
+    any_will_do,
+    leaves_it_to_you,
+    listen,
+    which_option,
+    without_rules,
+)
+from app.rules.food import problems
+from app.services.catalog import CUISINE_WORDS, split_words
+
+# "The cheaper one", "which has the best rating?": the field, and whether the highest or the lowest is meant.
+_BY = [
+    (
+        "rating",
+        max,
+        re.compile(
+            r"\b(?:best|highest|top|better)\b(?:[ -]?(?:rat\w+|review\w*))?|\b(?:recommend|suggest)\b|"
+            r"\b(?:would|do) you (?:pick|choose|take|prefer)\b"
+        ),
+    ),
+    ("price", min, re.compile(r"\b(?:cheap(?:er|est)?|(?:least|less) expensive|lowest price|sast[aei])\b")),
+    ("eta_minutes", min, re.compile(r"\b(?:fast(?:er|est)?|quick(?:er|est)?|soonest)\b")),
+    ("spice_level", max, re.compile(r"\b(?:spicier|spiciest|(?:most|more|the) spicy|hottest)\b")),
+    ("spice_level", min, re.compile(r"\b(?:milder|mildest|the mild|(?:least|less) spicy)\b")),
+]
+_THE_ONE = re.compile(
+    r"\b(?:the|that)\b.*\bone\b|\b(?:the|that) \w+est\b|\b(?:wala|wali)\b|^\W*\w+est(?: one)?\W*$"
+)
+_TAKE_IT = re.compile(  # "ok add it" with dishes on screen. With a bill on screen it is not a yes.
+    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool|nice|lovely|perfect|sounds good)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order|do|go (?:with|for))?"
+    r"(?: me)? ?(?:it|that|this|one)(?: one)?(?: for (?:him|her|them|me|us))?"
+    r"\W*(?:then|please)?\W*$|^(?!.*(?:n't|not)\b).*\bkeep (?:it|that|this)\W*$"
+)
+ASKS = re.compile(
+    r"\?\s*$|\bkya\W*$|^(?:(?:so|and|but|wait|ok|okay)\W+)*"
+    r"(?:(?:is|are|does|do (?:you|they|i|we)|will|can|any|kya|has|which|why)\b|(?:how|what|who|where|when)(?:'?s)?\b|tell me)"
+)
+_ASKS_FOR = re.compile(r"^(?:can|could|may) (?:i|we|you) (?:please )?(?:get|have|try|order|add|take|give)\b")
+
+ELSE = set(
+    "else other others another different more alternative alternatives none neither aur alag next".split()
+)
+THE_OTHER = re.compile(r"\bthe other(?: one| dish)?\W*(?:please|then|instead)?\W*$")
+
+
+def takes_it(message: str) -> bool:
+    return bool(_TAKE_IT.search(message.lower()))
+
+
+def takes_what_is_there(message: str, lines: list[dict]) -> bool:
+    """'fine, I'll take the paneer', with that paneer on the bill already. The model once added a second one."""
+    text = message.lower()
+    another = ELSE & set(re.findall(r"[a-z]+", text))  # "not that one, something else with paneer"
+    asks_for_more = adds(text) or quantity(text) or more(text) or ASKS.search(text) or another
+    names_it = food_words(text) and all(line_meant(food, lines) for food in food_words(text))
+    return (
+        takes_it(text)
+        or any_will_do(text)
+        or bool(names_it and not asks_for_more and not says_more(text, lines))
+    )
+
+
+def of_those(text: str, offered: list[dict]) -> list[dict]:
+    """The dishes on screen that a question is about: only the biryanis in "which biryani is the best?"."""
+    foods = set(split_words(" ".join(food_words(text))))
+    return [dish for dish in offered if foods <= set(split_words(dish["name"]))]
+
+
+def best_by(text: str, offered: list[dict]) -> tuple[int, str, object] | None:
+    """Where the best dish is, by which field, and whether that is its highest or lowest value."""
+    for field, best, words in _BY:
+        if offered and words.search(text):
+            values = [dish[field] for dish in offered]
+            return values.index(best(values)), field, best
+    return None
+
+
+def choice(message: str, offered: list[dict]) -> int | None:
+    """Which of the dishes on screen is meant: 'the second one' -> 1, 'the vada please' or 'the cheaper one' ->
+    wherever that is. None for a question, and for a message that says more than which one and how many."""
+    text = message.lower().replace("’", "'").strip()
+    if not offered:
+        return None
+    if takes_it(text) or leaves_it_to_you(text):
+        return 0
+    if len(offered) == 1 and (THE_OTHER.search(text) or (quantity(text) and not says_more(text, offered))):
+        return 0  # "get 3", of the one dish on screen
+    if ASKS.search(text) and not _ASKS_FOR.search(text):
+        return None
+    option = which_option(message)
+    if option is not None:
+        return option if option < len(offered) else None
+    foods = set(split_words(" ".join(food_words(text))))
+    if foods - CUISINE_WORDS.keys():
+        named = [
+            n
+            for n, dish in enumerate(offered)
+            if foods <= set(split_words(f"{dish['name']} {dish['restaurant_name']}"))
+        ]
+        return named[0] if len(named) == 1 and not says_more(text, offered) else None
+    if found := best_by(text, offered) if _THE_ONE.search(text) else None:
+        return found[0]
+    return _one_that_fits(text, offered) if re.search(r"\bone\b", text) else None
+
+
+def _one_that_fits(text: str, offered: list[dict]) -> int | None:
+    """'one without nuts please', 'the veg one' -> the first that is."""
+    heard = listen(text)
+    if heard == Heard() or says_more(without_rules(text), offered):
+        return None
+    fits = (
+        n
+        for n, dish in enumerate(offered)
+        if not problems(dish, heard.diet or "nonveg", heard.avoid)
+        and dish["price"] <= (heard.max_price or heard.max_total or math.inf)
+        and (heard.min_spice or 0) <= dish["spice_level"]
+        and dish["spice_level"] <= (5 if heard.max_spice is None else heard.max_spice)
+    )
+    return next(fits, None)
