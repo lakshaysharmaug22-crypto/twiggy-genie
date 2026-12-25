@@ -81,12 +81,84 @@ def test_it_says_what_twiggy_cannot_do(talk):
 
 
 @pytest.mark.parametrize(
-    "question", ["is it very spicy?", "does it have peanuts?", "is the dosa vegan?", "is it healthy?"]
+    ("question", "answer"),
+    [
+        ("is it very spicy?", "spice 2 of 5"),
+        ("is the dosa vegan?", "vegetarian"),
+        ("what's in it?", "no labelled allergens"),
+        ("does it have peanuts?", "lists no peanut in it"),
+        ("is it safe for someone allergic to cashew?", "lists no tree nut in it"),
+        ("why this one?", "rated 4.8 of 5 and fits your rules: vegetarian, no peanut"),
+        ("total kitna hua?", "The total is ₹272"),
+        ("how long will it take?", "about 20 minutes"),
+        ("is it healthy?", "spice 2 of 5"),
+    ],
 )
-def test_a_question_does_not_change_the_cart(talk, question):
-    dosa, answer = talk(VEG, "masala dosa", question)
-    assert "spice 2 of 5" in answer.text
-    assert answer.preview["cart"] == dosa.preview["cart"]
+def test_a_question_is_answered_from_the_data_and_changes_nothing(talk, question, answer):
+    dosa, reply = talk(VEG, "masala dosa", question)
+    assert answer in reply.text
+    assert reply.preview["cart"] == dosa.preview["cart"]
+    assert reply.usage["waiting_for"] == "yes"
+
+
+def test_an_edit_and_a_wish_in_one_message(talk):
+    """The first half needs no model. It once became "2" of the dessert."""
+    _, both = talk(VEG, "masala dosa", "make it 2 and add something sweet")
+    [dosa] = both.preview["cart"]["lines"]
+    assert dosa["quantity"] == 2
+    assert "one order comes from one restaurant" in both.text
+
+
+def test_remove_it_and_get_something_else(talk):
+    profile = {"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 800}
+    _, other = talk(profile, "chicken biryani", "remove it, get me something light instead, I have a fever")
+    assert not any("Biryani" in line["name"] for line in other.cart["lines"])
+
+
+def test_the_same_dish_from_another_restaurant(talk):
+    noodles, moved = talk(VEG, "veg hakka noodles", "no wait, I want it from a different restaurant")
+    before, after = noodles.preview["cart"], moved.preview["cart"]
+    assert after["restaurant_id"] != before["restaurant_id"]
+    assert [catalog.base_name(line["name"]) for line in after["lines"]] == ["Veg Hakka Noodles"]
+
+
+def test_the_best_of_the_dishes_on_screen(talk):
+    ask, best, yes = talk(VEG, "show me some snacks", "which of these has the best rating?", "yes")
+    rating = max(dish["rating"] for dish in ask.options)
+    assert f"has the best rating: {rating} of 5" in best.text
+    assert yes.preview["cart"]["lines"][0]["dish_id"] == best.options[0]["dish_id"], "yes means that one"
+
+
+def test_the_cheaper_one_is_one_of_those_on_screen(talk):
+    ask, picked = talk(VEG, "show me some snacks", "the cheaper one")
+    assert picked.preview["cart"]["lines"][0]["unit_price"] == min(dish["price"] for dish in ask.options)
+
+
+def test_a_party_where_two_are_vegetarian(talk):
+    profile = {"diet": "nonveg", "allergens": ["shellfish"], "city": "Chennai", "budget": 800}
+    ask, whose = talk(
+        profile,
+        "I have 5 friends coming over, budget 2500 for everyone, two are vegetarian",
+        "which one is vegetarian?",
+    )
+    plates = {line["veg_type"]: line["quantity"] for line in ask.preview["cart"]["lines"]}
+    assert plates == {"veg": 2, "nonveg": 4}
+    assert ask.preview["total"] <= 2500
+    [veg] = [line["name"] for line in ask.preview["cart"]["lines"] if line["veg_type"] == "veg"]
+    assert f"{veg} is vegetarian." in whose.text
+
+
+def test_without_a_model_it_says_what_it_does_not_understand(talk):
+    """It used to answer "Nothing in Bengaluru matches 'joke'"."""
+    [reply] = talk(VEG, "tell me a joke")
+    assert "I didn't get that" in reply.text
+
+
+def test_a_question_comes_with_dishes_to_tap(talk):
+    ask, picked = talk(VEG, "something nice", "the second one")
+    assert ask.text.endswith("?")
+    assert len(ask.options) == 3
+    assert [line["dish_id"] for line in picked.preview["cart"]["lines"]] == [ask.options[1]["dish_id"]]
 
 
 def test_a_rule_alone_is_noted_and_kept(talk):
@@ -339,7 +411,11 @@ class Script:
 
     steps: list
     usage: Usage = field(default_factory=Usage)
+    first: list = field(default_factory=list)  # what code had looked up before the model was asked
     results: list = field(default_factory=list)
+
+    def already(self, results):
+        self.first += [(call.name, data) for call, data in results]
 
     async def next(self, on_text):
         step = self.steps.pop(0) if self.steps else Step("Done.", [])
@@ -382,6 +458,52 @@ def turn(site, user, message, *steps, memory=None) -> tuple[str, Script, Memory]
 
 def call(name, **arguments) -> Step:
     return Step("", [ToolCall(name, arguments)])
+
+
+def test_code_searches_first_so_an_order_takes_one_answer(site, make_user, run):
+    user = make_user()
+    added = call("add_to_cart", dish_id="D0001", reply="A crisp Schezwan Fried Rice for you.")
+    _, script, memory = turn(site, user, "schezwan fried rice", added)
+    [(tool, found)] = script.first
+    assert tool == "search_restaurants"
+    assert found["exact_match"]
+    assert memory.waiting_for == "yes", "the model was asked once and the bill is there"
+
+
+def test_code_opens_the_menu_first_for_a_change(site, make_user, run):
+    user = make_user()
+    run(carts.add, user, "D0001")
+    _, script, _ = turn(site, user, "swap it for something milder", Step("Here you go.", []))
+    assert [tool for tool, _ in script.first] == ["get_menu"]
+
+
+def test_nothing_is_searched_for_when_no_food_is_named(site, make_user):
+    _, script, _ = turn(site, make_user(), "tell me a joke", Step("Why did the dosa blush?", []))
+    assert script.first == []
+
+
+@pytest.mark.parametrize("message", ["make it two", "remove it", "what's the total?", "why this one?"])
+def test_what_leaves_nothing_to_choose_does_not_ask_the_model(site, make_user, run, message):
+    user = make_user()
+    run(carts.add, user, "D0001")
+    _, script, _ = turn(site, user, message, NoModel("must not be asked"))
+    assert len(script.steps) == 1
+
+
+def test_it_does_not_say_that_it_removed_something_and_did_not(site, make_user, run):
+    user = make_user()
+    run(carts.add, user, "D0001")
+    said = Step("I've removed the fried rice for you. Here are some light dishes.", [])
+    reply, _, _ = turn(site, user, "I have a fever, get me something lighter", said)
+    assert "removed" not in reply
+    assert "Your cart now has 1 x" in reply
+
+
+def test_what_the_model_writes_about_is_what_is_on_screen(site, make_user):
+    user = make_user(city="Hyderabad")
+    said = Step("The biryani of Tiffin Express 76 is spicy, the one of Urban Express 28 is milder.", [])
+    _, _, memory = turn(site, user, "compare the two best chicken biryanis", said)
+    assert {d["restaurant_name"] for d in memory.offered} == {"Tiffin Express 76", "Urban Express 28"}
 
 
 def test_the_model_cannot_place_an_order(site, make_user, run):
@@ -739,6 +861,41 @@ def test_another_model_can_carry_on_with_the_tool_calls(monkeypatch):
     model = llm.GeminiTurn("", [("user", "dosa")], [])
     call = types.FunctionCall(name="search_restaurants", args={})
     parts = [types.Part(text="Let me look."), types.Part(function_call=call, thought_signature=b"from big")]
-    model._contents.append(types.Content(role="model", parts=parts))
-    model._hand_over()
-    assert [p.thought_signature for p in parts] == [None, b"skip_thought_signature_validator"]
+    model._take("big", model._contents, parts, None)
+    assert model._contents_for("big")[-1].parts == parts
+    unsigned = [p.thought_signature for p in model._contents_for("small")[-1].parts]
+    assert unsigned == [None, b"skip_thought_signature_validator"]
+
+
+@pytest.mark.parametrize(
+    ("chain", "behaviour", "answers", "asked"),
+    [
+        ("big,small", {"big": [0.01], "small": [0.01]}, "big", ["big"]),
+        ("big,small", {"big": [5], "small": [0.01]}, "small", ["big", "small"]),  # slow: ask the next as well
+        ("big,small", {"big": [TimeoutError()], "small": [0.01]}, "small", ["big", "small"]),
+        ("big", {"big": [5, 0.01]}, "big", ["big", "big"]),  # nobody else to ask, so once more
+        ("big,small", {"big": [TimeoutError()], "small": [OSError()]}, None, ["big", "small"]),
+    ],
+)
+def test_whoever_speaks_first_is_listened_to(monkeypatch, chain, behaviour, answers, asked):
+    monkeypatch.setattr(llm, "PATIENCE", 0.05)
+    monkeypatch.setattr(llm, "_resting_until", {})
+    monkeypatch.setattr(llm, "get_settings", lambda: Settings(gemini_api_key="x", gemini_models=chain))
+    model, seen = llm.GeminiTurn("", [("user", "dosa")], []), []
+
+    async def speak(name, on_text, speaker):
+        seen.append(name)
+        wait = behaviour[name].pop(0)
+        if isinstance(wait, Exception):
+            raise wait
+        await asyncio.sleep(wait)
+        speaker.set_result(asyncio.current_task())
+        return [], [types.Part(text=name)], None
+
+    monkeypatch.setattr(model, "_ask", speak)
+    if answers:
+        assert asyncio.run(model.next(print)).text == answers
+    else:
+        with pytest.raises(NoModel):
+            asyncio.run(model.next(print))
+    assert seen == asked

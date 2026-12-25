@@ -8,8 +8,16 @@ import json
 
 from app.genie import phrases
 from app.genie.desk import Desk
+from app.genie.foods import food_words
 from app.genie.llm import NoModel, ToolCall
-from app.genie.planner import changes_asked_for, different_dishes, wish_not_met
+from app.genie.planner import (
+    changes_asked_for,
+    different_dishes,
+    sort_by,
+    wants_food,
+    wants_other_dish,
+    wish_not_met,
+)
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
 from app.genie.words import Heard, adds, cuisine_named
 from app.rules.food import read_allergens
@@ -49,6 +57,8 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
             history.append(("user", f"[Twiggy] {aside}"))
         desk.model = desk.make_model(system_prompt(desk), history, tools)
         desk.usage = desk.model.usage
+        for call in _first_calls(desk, message):
+            desk.model.already([(call, await _run(desk, call, message))])
     if fix:
         desk.changes.clear()
         desk.model.tell(
@@ -68,7 +78,7 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
             )
             continue
         if not step.calls:
-            _show_what_was_found(desk)
+            _show_what_was_found(desk, step.text)
             return step.text
         if step.text:  # a remark on the way to a tool call; the trace already shows what is happening
             desk.emit("replace", {"text": ""})
@@ -84,12 +94,38 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 
 
-def _show_what_was_found(desk: Desk) -> None:
+def _first_calls(desk: Desk, message: str) -> list[ToolCall]:
+    """The calls that almost every answer begins with: a search for a new dish, or the menu for another one instead.
+
+    Code makes them before the model is asked. The model can then choose at once, so an order takes one call to it and
+    not two. It may still search again in its own words.
+    """
+    text, foods, cart = message.lower(), food_words(message), desk.hands.cart
+    calls = []
+    if cart["lines"] and (adds(message) or wants_other_dish(text)):
+        calls.append(ToolCall("get_menu", {"restaurant_id": cart["restaurant_id"]}, "first_menu"))
+    if foods or (not calls and wants_food(text)):
+        query = {"query": " and ".join(foods), "sort_by": sort_by(text)}
+        calls.append(ToolCall("search_restaurants", {k: v for k, v in query.items() if v}, "first_search"))
+    return calls
+
+
+def _show_what_was_found(desk: Desk, text: str) -> None:
     """Asked for a dessert in Mumbai, the model once wrote "here are some options" and showed none. So when it has
-    searched and neither added nor offered a dish, the best of its last search go on screen."""
+    searched and neither added nor offered a dish, what it writes about goes on screen, or else the best it found."""
     idle = not desk.hands.cart["lines"] and not desk.hands.order_seen and desk.memory.waiting_for != "choice"
-    if idle and (found := different_dishes(desk.hands.last_search)):
-        desk.offer([dish for dish in found if dish["can_order"]])
+    if not idle:
+        return
+    talks_about = [r for r in desk.hands.last_search if r["name"] in text]
+    if talks_about:  # "the two best biryanis" have the same name, so here every restaurant counts
+        found = [
+            r["dishes"][0] | {"restaurant_id": r["restaurant_id"], "restaurant_name": r["name"]}
+            for r in talks_about
+        ]
+    else:
+        found = different_dishes(desk.hands.last_search)
+    if fits := [dish for dish in found if dish["can_order"]][:3]:
+        desk.offer(fits)
 
 
 def _with_reply(tool: dict) -> dict:

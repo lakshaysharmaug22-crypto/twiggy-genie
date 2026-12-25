@@ -1,5 +1,5 @@
 """Talks to Gemini. One key, several models: each model has its own free daily quota, so when one is
-used up or busy the next one takes over in the middle of a turn. If none answers, the caller gets NoModel
+used up, busy or slow the next one takes over in the middle of a turn. If none answers, the caller gets NoModel
 and Genie carries on with the rule-based planner."""
 
 import asyncio
@@ -16,7 +16,8 @@ from google.genai.errors import APIError
 from app.config import get_settings
 
 log = logging.getLogger(__name__)
-CALL_SECONDS = 10
+CALL_SECONDS = 10  # for a whole answer
+PATIENCE = 3.5  # seconds until its first word; after that the next model is asked as well
 
 # Models that just failed, and until when they are skipped. Without this, every message would first wait for a
 # model whose daily quota is used up. It is per server instance, which is good enough.
@@ -32,6 +33,10 @@ def _rest(model: str, error: Exception) -> None:
         seconds = QUOTA_REST if "PerDay" in text else min(int(asked[1]) + 1, 60) if asked else SHORT_REST
     _resting_until[model] = time.monotonic() + seconds
 
+
+# Gemini 3 refuses a tool call without a signature of its own. This is the value that Google's documentation gives for
+# calls that come from somewhere else: from another model, or from code.
+NO_SIGNATURE = b"skip_thought_signature_validator"
 
 # US dollars per million tokens (input, output) on the paid tier, December 2026. The free tier costs nothing;
 # these prices show what the same traffic would cost.
@@ -97,6 +102,7 @@ class GeminiTurn:
         now = time.monotonic()
         self._models = []
         self._relay = only == "relay"
+        self._signed_by: str | None = None  # whose signatures are in the conversation
         for model in (m for m in settings.model_chain if only in (None, "relay", m)):
             if _resting_until.get(model, 0) < now:
                 self._models.append(model)
@@ -127,22 +133,49 @@ class GeminiTurn:
         )
 
     async def next(self, on_text: Callable[[str], None]) -> Step:
-        while self._models:
-            model = self._models[0]
-            try:
-                async with asyncio.timeout(CALL_SECONDS):
-                    step = await self._ask(model, on_text)
-                if self._relay:
-                    self._models.append(self._models.pop(0))
-                    self._hand_over()
-                return step
-            except (APIError, TimeoutError, OSError) as error:
-                why = f"{model}: {str(error)[:200] or type(error).__name__}"
-                log.warning("No answer, trying the next model. %s", why)
-                self.usage.failed.append(why)
-                _rest(self._models.pop(0), error)
-                self._hand_over()
+        """The next answer, from whichever model speaks first.
+
+        A free model answers in about a second, or not for ten. So when it has said nothing for a few seconds, the next
+        one is asked the same thing as well. With only one model left, that one is asked again: a second try often gets
+        through.
+        """
+        waiting = list(self._models) if len(self._models) > 1 else self._models * 2
+        asked: dict[asyncio.Task, str] = {}
+        speaker: asyncio.Future[asyncio.Task] = asyncio.get_running_loop().create_future()
+        try:
+            while waiting or asked:
+                if waiting:
+                    model = waiting.pop(0)
+                    asked[asyncio.create_task(self._ask(model, on_text, speaker))] = model
+                patience = PATIENCE if waiting else None
+                await asyncio.wait({*asked, speaker}, timeout=patience, return_when=asyncio.FIRST_COMPLETED)
+                if speaker.done():  # the others are not needed any more
+                    for task in [t for t in asked if t is not speaker.result()]:
+                        task.cancel()
+                        del asked[task]
+                    await asyncio.wait(asked)
+                    waiting = []
+                for task in [t for t in asked if t.done()]:
+                    model = asked.pop(task)
+                    if (error := task.exception()) is None:
+                        return self._take(model, *task.result())
+                    self._gave_up(model, error)
+                    waiting = [m for m in waiting if m != model]
+        finally:
+            for task in asked:
+                task.cancel()
+        if self._models:  # the one that spoke broke off, and the rest has not been asked yet
+            return await self.next(on_text)
         raise NoModel("every model in the chain failed")
+
+    def _gave_up(self, model: str, error: BaseException) -> None:
+        if not isinstance(error, (APIError, TimeoutError, OSError)):
+            raise error
+        why = f"{model}: {str(error)[:200] or type(error).__name__}"
+        log.warning("No answer, trying the next model. %s", why)
+        self.usage.failed.append(why)
+        _rest(model, error)
+        self._models = [m for m in self._models if m != model]
 
     def give_results(self, results: list[tuple[ToolCall, dict]]) -> None:
         self._contents.append(
@@ -157,22 +190,51 @@ class GeminiTurn:
             )
         )
 
+    def already(self, results: list[tuple[ToolCall, dict]]) -> None:
+        """Calls that code made before it asked the model, written down as if the model had made them."""
+        calls = [types.FunctionCall(id=call.id, name=call.name, args=call.arguments) for call, _ in results]
+        parts = [types.Part(function_call=call, thought_signature=NO_SIGNATURE) for call in calls]
+        self._contents.append(types.Content(role="model", parts=parts))
+        self.give_results(results)
+
     def tell(self, text: str) -> None:
         self._contents.append(types.Content(role="user", parts=[types.Part(text=text)]))
 
-    async def _ask(self, model: str, on_text: Callable[[str], None]) -> Step:
-        parts: list[types.Part] = []
-        meta = None
-        stream = await self._client.aio.models.generate_content_stream(
-            model=model, contents=self._contents, config=self._config
-        )
-        async for chunk in stream:
-            meta = chunk.usage_metadata or meta
-            content = chunk.candidates[0].content if chunk.candidates else None
-            for part in (content.parts if content else None) or []:
-                parts.append(part)
-                if part.text and not part.thought:
-                    on_text(part.text)
+    def _contents_for(self, model: str) -> list[types.Content]:
+        """The conversation as this model may read it: a signature only means something to the model that made it."""
+        if self._signed_by in (None, model):
+            return list(self._contents)
+
+        def unsigned(part: types.Part) -> types.Part:
+            return part.model_copy(update={"thought_signature": NO_SIGNATURE if part.function_call else None})
+
+        return [
+            types.Content(role=c.role, parts=[unsigned(p) for p in c.parts or []]) for c in self._contents
+        ]
+
+    async def _ask(
+        self, model: str, on_text: Callable[[str], None], speaker: asyncio.Future
+    ) -> tuple[list[types.Content], list[types.Part], object]:
+        contents, parts, meta = self._contents_for(model), [], None
+        async with asyncio.timeout(CALL_SECONDS):
+            stream = await self._client.aio.models.generate_content_stream(
+                model=model, contents=contents, config=self._config
+            )
+            async for chunk in stream:
+                if not speaker.done():
+                    speaker.set_result(asyncio.current_task())
+                if speaker.result() is not asyncio.current_task():
+                    break
+                meta = chunk.usage_metadata or meta
+                content = chunk.candidates[0].content if chunk.candidates else None
+                for part in (content.parts if content else None) or []:
+                    parts.append(part)
+                    if part.text and not part.thought:
+                        on_text(part.text)
+        return contents, parts, meta
+
+    def _take(self, model: str, contents: list[types.Content], parts: list[types.Part], meta) -> Step:
+        """This answer counts: add it to the conversation, and ask this model first from now on."""
         if meta:
             self.usage.add(
                 model,
@@ -180,7 +242,11 @@ class GeminiTurn:
                 (meta.candidates_token_count or 0) + (meta.thoughts_token_count or 0),
             )
         # Kept exactly as received: Gemini needs its own thought signatures back with the tool results.
-        self._contents.append(types.Content(role="model", parts=parts or [types.Part(text="")]))
+        self._contents = [*contents, types.Content(role="model", parts=parts or [types.Part(text="")])]
+        self._signed_by = model
+        self._models.sort(key=lambda m: m != model)
+        if self._relay:
+            self._models.append(self._models.pop(0))
         return Step(
             text="".join(p.text for p in parts if p.text and not p.thought).strip(),
             calls=[
@@ -189,12 +255,3 @@ class GeminiTurn:
                 if p.function_call
             ],
         )
-
-    def _hand_over(self) -> None:
-        """A signature only means something to the model that made it, but Gemini 3 refuses a tool call that has none.
-
-        Google's documentation gives this value for calls that come from another model.
-        """
-        for content in self._contents:
-            for part in content.parts or []:
-                part.thought_signature = b"skip_thought_signature_validator" if part.function_call else None
