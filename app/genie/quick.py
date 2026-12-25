@@ -41,8 +41,9 @@ from app.services.catalog import (
 
 # ------------------------------------------------------------ changes of an amount
 
-REMOVE = re.compile(
-    r"\b(?:remove|delete|drop|skip|leave out|take out|hata ?o|hata do|nikal do|chh?odo|rehne do)\b"
+REMOVE = re.compile(  # also "cancel the vada pav", but not "cancel the order"
+    r"\b(?:remove|delete|drop|skip|leave out|take out|hata ?o|hata do|nikal do|chh?odo|rehne do|"
+    r"cancel (?!(?:the |my |this |that |last )*(?:order|it|that|this)\b)(?=\w))"
 )
 _EVERYTHING = re.compile(
     r"\b(?:remove|delete|clear|empty|take out|hata do|hatao)\b.*\b(?:everything|all|sab|cart)\b|"
@@ -60,7 +61,7 @@ _KNOWN = set(
         add more less fewer kam another plate portion serving then but instead actually oh wait sorry no not quantity x double
         everything all cart clear empty start over again afresh sab one too much many enough ll d ve re m s gimme lemme with wahi
         nahi nahin hi aur chhodo chodo rehne keep
-        arrive arriving deliver delivery fast quick soon time
+        arrive arriving deliver delivery fast quick soon time cancel
         """
     )
 ) | {
@@ -158,8 +159,8 @@ _THE_ONE = re.compile(
     r"\b(?:the|that)\b.*\bone\b|\b(?:the|that) \w+est\b|\b(?:wala|wali)\b|^\W*\w+est(?: one)?\W*$"
 )
 _TAKE_IT = re.compile(  # "ok add it" with dishes on screen. With a bill on screen it is not a yes.
-    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order|go (?:with|for))?"
-    r"(?: me)? ?(?:it|that|this)(?: one)?(?: for (?:him|her|them|me|us))?"
+    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool|nice|lovely|perfect|sounds good)\W+)*(?:i'll |i want |let's )?(?:add|take|get|give|have|try|order|go (?:with|for))?"
+    r"(?: me)? ?(?:it|that|this|one)(?: one)?(?: for (?:him|her|them|me|us))?"
     r"\W*(?:then|please)?\W*$|^(?!.*(?:n't|not)\b).*\bkeep (?:it|that|this)\W*$"
 )
 _ASKS = re.compile(

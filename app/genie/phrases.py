@@ -256,6 +256,7 @@ def about_cart(cart: dict, hinglish: bool) -> str:
     for line in cart["lines"]:
         contains = ", ".join(label(a) for a in line["allergens"])
         kind = {"veg": "vegetarian", "egg": "with egg", "nonveg": "non-veg"}[line["veg_type"]]
+        kind = "Jain friendly" if line["jain_friendly"] else kind
         labels = f"contains {contains}" if contains else "no labelled allergens"
         dishes.append(f"{line['name']}: {kind}, spice {line['spice_level']} of 5, {labels}.")
     return " ".join(dishes)

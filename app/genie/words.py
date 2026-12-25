@@ -176,7 +176,7 @@ _PERSON = r"(?:i am|i'm|im|we are|we're|main|mai|hum|i eat|i only eat|only|pure|
 _ONION_OR_GARLIC = r"(?:onions?|pyaa?z|garlic|lehsun|lahsun)"
 _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
     (re.compile(r"\bvegan\b"), "veg", ["dairy"]),
-    (re.compile(r"\bjain\b"), "jain", []),
+    (re.compile(r"\bjain\b|\bno root veg"), "jain", []),
     # Neither onion nor garlic is what Jain food means on a menu.
     (
         re.compile(
@@ -242,7 +242,7 @@ def listen(message: str, now: datetime | None = None) -> Heard:
     everything = " ".join(message.lower().replace("’", "'").split())
     sentences = re.split(r"(?<=[.?!])\s+", everything)
     wishes = " ".join(s for s in sentences if not asks_about_it(s) and not _WHICH_ONE.match(s))
-    limits = _FROM_TO.sub("", wishes)
+    limits = re.sub(r"(?<=\d)ish\b", "", _FROM_TO.sub("", wishes))  # "200ish"
     return Heard(
         **_money(limits),
         **_wait(limits, now or datetime.now(INDIA)),

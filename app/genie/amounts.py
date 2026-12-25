@@ -31,7 +31,7 @@ _COMPANY = (
     r"(?:friends|guests|cousins|colleagues|roommates|others|buddies)"  # the one who writes eats with them
 )
 _SOMEBODY = re.compile(
-    rf"\b(?:my|and|a) {_ONE_MORE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
+    rf"\b(?:my|and|a|for) {_ONE_MORE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
     rf"(?P<for_them>\bfor (?:my )?)?\b{COUNT} (?:[a-z]+ ){{0,2}}(?P<many>{_COMPANY}|kids|children|brothers|sisters|sons|daughters)\b"
 )
 _AND_ME = re.compile(
@@ -46,7 +46,8 @@ _ALL_OF_US = re.compile(
 )
 
 
-_EACH_THEIR_OWN = re.compile(r"(?<!one )\bfor (?:me|my)\b.*(?<!one) for (?:me|my|her|him)\b")
+_EACH_THEIR_OWN = re.compile(r"\bfor (?:me|my)\b.* for (?:me|my|her|him)\b")
+_SHARE = re.compile(rf"\b{COUNT} for (?:me|my|her|him|them|mom|mum|dad|papa)\b")
 
 
 def _company(text: str) -> int | None:
@@ -102,6 +103,8 @@ def quantity(message: str) -> int | None:
     text = message.lower().replace("’", "'").strip()
     for words, number in _SAME_AS:
         text = words.sub(number, text)
+    if len(shares := _SHARE.findall(text)) > 1:  # "one for me and one for my wife"
+        return sum(map(_number, shares))
     if everybody := _ALL_OF_US.search(text):
         return _number(next(filter(None, everybody.groups())))
     about_food = _SOMEBODY.sub(" , ", text)  # "and two kids" is not an amount of kids

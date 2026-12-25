@@ -50,26 +50,8 @@ async def ask_model(desk: Desk, message: str, aside: str | None = None, fix: str
 
 
 async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) -> str | None:
-    if desk.model is None:
-        tools = [_with_reply(tool) for tool in (*await desk.hands.for_model(), SHOW_OPTIONS)]
-        history = [*desk.history, ("user", message)]
-        if aside:
-            history.append(("user", f"[Twiggy] {aside}"))
-        desk.model = desk.make_model(system_prompt(desk), history, tools)
-        desk.usage = desk.model.usage
-        if understood(message):
-            desk.model.first_word = SIMPLE_FIRST_WORD
-        for call in _first_calls(desk, message):
-            found = await _run(desk, call, message)
-            desk.model.already([(call, found)])
-            nothing = not found.get("exact_match", True) or not found.get("restaurants", True)
-            if call.id == "first_search" and food_words(message) and nothing:
-                desk.why_not = found["message"]
-        if desk.hands.found_nothing:  # no pizza in town: have something else ready to offer
-            call = ToolCall("search_restaurants", {}, "first_others")
-            desk.model.already([(call, await _run(desk, call, message))])
-        if desk.hands.found_nothing:  # nor anything else inside their limits: nothing is left to choose
-            return None
+    if desk.model is None and not await _begin(desk, message, aside):
+        return None
     if fix:
         desk.changes.clear()
         desk.model.tell(
@@ -103,6 +85,28 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
                 dict.fromkeys(filter(None, replies))
             )  # two dishes in one step: a sentence for each
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+
+
+async def _begin(desk: Desk, message: str, aside: str | None) -> bool:
+    """Set up the model, and look up what it will need. False when their limits leave nothing to choose from."""
+    tools = [_with_reply(tool) for tool in (*await desk.hands.for_model(), SHOW_OPTIONS)]
+    history = [*desk.history, ("user", message)]
+    if aside:
+        history.append(("user", f"[Twiggy] {aside}"))
+    desk.model = desk.make_model(system_prompt(desk), history, tools)
+    desk.usage = desk.model.usage
+    if understood(message):
+        desk.model.first_word = SIMPLE_FIRST_WORD
+    for call in _first_calls(desk, message):
+        found = await _run(desk, call, message)
+        desk.model.already([(call, found)])
+        nothing = not found.get("exact_match", True) or not found.get("restaurants", True)
+        if call.id == "first_search" and food_words(message) and nothing:
+            desk.why_not = found["message"]
+    if desk.hands.found_nothing:  # no pizza in town: have something else ready to offer
+        call = ToolCall("search_restaurants", {}, "first_others")
+        desk.model.already([(call, await _run(desk, call, message))])
+    return not desk.hands.found_nothing
 
 
 def _first_calls(desk: Desk, message: str) -> list[ToolCall]:

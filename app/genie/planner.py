@@ -69,7 +69,7 @@ _WISHES: list[tuple[str, re.Pattern, Callable[[dict, dict], bool]]] = [
     (
         _CHEAPER,
         re.compile(
-            r"\b(?:cheaper|cheapest|less expensive|sast[aei]|too (?:expensive|costly|much money)|too much\W*$|meh[ae]?nga)\b"
+            r"\b(?:cheaper|cheapest|(?<!most )(?:expensive|costly|pricey)|sast[aei]|too much money|too much\W*$|meh[ae]?nga)\b"
         ),
         lambda new, old: new["price"] < old["unit_price"],
     ),

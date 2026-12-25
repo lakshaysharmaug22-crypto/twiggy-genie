@@ -9,6 +9,7 @@ import re
 from typing import NamedTuple
 
 from app.genie.words import SMALL_TALK
+from app.places import CITY_CENTRES
 from app.services.catalog import FILLER, split_words
 
 # Up to where a place or a note runs: "to my office in Whitefield, please" -> "my office in Whitefield".
@@ -138,6 +139,14 @@ PROFILE = Topic(
     "Your diet, allergies and budget are in your profile. To change them, tap your name at the top.",
     "Aapki diet, allergy aur budget profile mein hain. Badalne ke liye upar apne naam par tap kijiye.",
 )
+_SERVED = " and ".join([", ".join([*CITY_CENTRES][:-1]), [*CITY_CENTRES][-1]])
+WHERE = Topic(
+    _any(
+        r"\b(?:which|what) (?:cities|areas|places)\b[^.!?]*\bdeliver\b[^.!?]*|\bwhere (?:all )?do you deliver\b"
+    ),
+    f"Twiggy delivers in {_SERVED}.",
+    f"Twiggy {_SERVED.replace(' and ', ' aur ')} mein deliver karta hai.",
+)
 KITCHENS = Topic(
     _any(
         r"\b(?:(?:get|order|bring) (?:it|them|these|those|both) )?from (?:two |2 |both |several )?(?:different|separate|two|2|both|several) "
@@ -148,7 +157,7 @@ KITCHENS = Topic(
 )
 ME = Topic(
     _any(
-        r"\b(?:who|what) are you\b(?! (?:doing|waiting))|\bwho (?:made|built|created|wrote) (?:you|this)\b",
+        r"\bis this (?:twiggy|genie)\b|\b(?:who|what) are you\b(?! (?:doing|waiting))|\bwho (?:made|built|created|wrote) (?:you|this)\b",
         r"\bare you (?:really |actually )?(?:an? )?(?:bot|robot|human|person|real|ai|chat ?gpt|gpt|claude|gemini|siri|alexa|swiggy|zomato)\b",
     ),
     "I'm Genie, Twiggy's food assistant. An AI helps me choose, and plain code checks every rule. Lakshay Sharma built me.",
@@ -193,7 +202,7 @@ HUMAN = Topic(
     _any(
         r"\b(?:(?:i want to|can i|let me|please) )?(?:talk|speak|chat|connect me)(?: (?:to|with))? (?:an? |the |your )?"
         r"(?:real |live )?(?:human|person|agent|someone|manager|support(?: team)?|customer (?:care|service|support))\b",
-        r"\bcustomer (?:care|service|support)\b|\b(?:phone|contact|helpline) number\b",
+        r"\bcustomer (?:care|service|support)\b|\b(?:phone|contact|helpline) number\b|\b(?:i want to |can i )?complain(?:t|ts)?\b[^.!?]*",
         rf"\b(?:call|phone|ring|contact) (?:up )?(?:the |my )?(?:{_RIDER})\b",
     ),
     "There is nobody to call here, but I can change or cancel your order for you.",
@@ -236,6 +245,7 @@ TOPICS = (
     NOTES,
     PICKUP,
     PROFILE,
+    WHERE,
     KITCHENS,
     ME,
     HOW,

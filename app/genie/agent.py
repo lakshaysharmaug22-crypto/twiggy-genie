@@ -56,6 +56,7 @@ from app.genie.words import (
     is_thanks,
     is_vague,
     is_yes,
+    leaves_it_to_you,
     lifts_diet,
     listen,
     only_names_rules,
@@ -117,46 +118,14 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
 
 
 async def hear(state: Turn, runtime: Node) -> dict:
+    """Read the message, remember what it says, and do at once what leaves nothing to choose."""
     desk, memory = runtime.context, runtime.context.memory
-    topics, message = fixed_answers(state["message"])
     desk.bill_was_waiting = memory.waiting_for in ("yes", "second_yes")
     await desk.hands.look_at_cart()
-    if lifts_diet(message):
-        memory.heard["diet"] = None
-    new = listen(message)
-    if meal_for(desk, message):  # "one of them is jain" is about one plate
-        new = replace(new, diet=None)
-    memory.add(new)
-    # "Nothing is under ₹150. The cheapest is Idli Sambar at ₹184", Genie said last, and they want it: the limit is gone.
-    nearest = phrases.nearest_told(desk.history[-1][1]) if desk.history else ""
-    foods, told = set(food_words(message)), set(split_words(nearest))
-    if nearest and (foods & told or (is_yes(message) and not memory.on_screen)):
-        memory.heard |= {"max_total": None, "max_price": None, "max_eta": None}
-        if foods <= told:
-            message = f"{quantity(message) or ''} {nearest}".strip()
-    memory.many = quantity(message) or memory.many
-    memory.hinglish = in_hinglish(state["message"]) or (
-        memory.hinglish and len(state["message"].split()) <= 3
-    )
-    desk.hands.names |= {dish["dish_id"]: dish["name"] for dish in memory.offered}
-    desk.hands.seen |= {dish["dish_id"]: dish for dish in memory.offered}
-    desk.hands.names |= {dish.dish_id: dish.name for dish in desk.past.last_order}
-    desk.emit("heard", {k: v for k, v in memory.heard.items() if v})
-    if memory.others and quick.THE_OTHER.search(message.lower()):
-        memory.offered, memory.waiting_for = memory.others, "choice"
-        memory.instead_of = next((line["dish_id"] for line in desk.hands.cart["lines"]), None)
-    chosen = quick.choice(message, memory.on_screen)
-    turn = await _take_out_unsafe(desk) | {"message": message}
-    if turn.get("lost") and chosen is not None:  # "the one without nuts" has said already what comes instead
-        memory.waiting_for = "choice"
-        del turn["lost"]
-    if not turn.get("lost"):
-        if not memory.asked and only_names_rules(message):
-            turn = {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
-        elif meal_for(desk, message):  # "8 now, two more joined" is not eight of the last dish
-            pass
-        elif not state.get("pick") and chosen is None:
-            turn = await _take_first(desk, message) or await _change_amounts(desk, message)
+    topics, message = fixed_answers(state["message"])
+    message = _what_it_points_to(desk, message)
+    new = _remember(desk, message, state["message"])
+    turn = await _at_once(desk, message, new, bool(state.get("pick")))
     if topics and is_yes(turn["message"]):  # "yes, get it sent to my office" is no yes to the bill as it is
         turn["message"] = ""
     if topics:
@@ -164,6 +133,57 @@ async def hear(state: Turn, runtime: Node) -> dict:
         turn["note"] = " ".join(filter(None, [said, turn.get("note")]))
         turn["aside"] = " ".join(filter(None, [f"I have told them: {said}", turn.get("aside")]))
     return turn
+
+
+def _what_it_points_to(desk: Desk, message: str) -> str:
+    """ "The other one" is the card they did not take. And after "Nothing is under ₹150. The cheapest is Idli Sambar at
+    ₹184", an "ok fine" means that Idli Sambar, so their limit is gone."""
+    memory = desk.memory
+    if memory.others and quick.THE_OTHER.search(message.lower()):
+        memory.offered, memory.waiting_for = memory.others, "choice"
+        memory.instead_of = next((line["dish_id"] for line in desk.hands.cart["lines"]), None)
+    nearest = phrases.nearest_told(desk.history[-1][1]) if desk.history else ""
+    foods, told = set(food_words(message)), set(split_words(nearest))
+    takes_it = is_yes(message) or leaves_it_to_you(message)
+    if foods & told or (nearest and takes_it and not memory.on_screen):
+        memory.heard |= {"max_total": None, "max_price": None, "max_eta": None}
+        return f"{quantity(message) or ''} {nearest}".strip() if foods <= told else message
+    return message
+
+
+def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
+    """Limits, allergies and amounts for the rest of the chat. Returns what is new."""
+    memory, hands = desk.memory, desk.hands
+    if lifts_diet(message):
+        memory.heard["diet"] = None
+    new = listen(message)
+    if meal_for(desk, message):  # "one of them is jain" is about one plate
+        new = replace(new, diet=None)
+    memory.add(new)
+    memory.many = quantity(message) or memory.many
+    memory.hinglish = in_hinglish(as_typed) or (memory.hinglish and len(as_typed.split()) <= 3)
+    hands.names |= {dish["dish_id"]: dish["name"] for dish in memory.offered}
+    hands.seen |= {dish["dish_id"]: dish for dish in memory.offered}
+    hands.names |= {dish.dish_id: dish.name for dish in desk.past.last_order}
+    desk.emit("heard", {k: v for k, v in memory.heard.items() if v})
+    return new
+
+
+async def _at_once(desk: Desk, message: str, new: Heard, tapped: bool) -> dict:
+    """Take out what is unsafe, note a rule, or change an amount. What is left of the message goes on."""
+    memory = desk.memory
+    chosen = quick.choice(message, memory.on_screen)
+    lost = await _take_out_unsafe(desk)
+    if lost and chosen is None:
+        return lost | {"message": message}
+    if lost:  # "the one without nuts" has said already what comes instead
+        memory.waiting_for = "choice"
+        return {"message": message, "note": lost["note"], "aside": lost["aside"]}
+    if not memory.asked and only_names_rules(message):
+        return {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
+    if tapped or chosen is not None or meal_for(desk, message):  # "8 now" is not eight of the last dish
+        return {"message": message}
+    return await _take_first(desk, message) or await _change_amounts(desk, message)
 
 
 async def _take_first(desk: Desk, message: str) -> dict | None:

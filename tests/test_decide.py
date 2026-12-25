@@ -28,7 +28,8 @@ WITH_A_BILL = {
     "drop": "nah | no thanks | cancel this | leave it | wait",
     # Changes of an amount, done at once
     "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | add another for my sister | one for me and one for my wife | remove dosa | start over | "
-    "make the dosa 2 | 2 masala dosas | ek aur | nahi ek hi | ok get two | 3 is too much, 2 | skip the dosa",
+    "make the dosa 2 | 2 masala dosas | ek aur | nahi ek hi | ok get two | 3 is too much, 2 | skip the dosa | "
+    "cancel the dosa | one for me one for mom",
     # Questions that code can answer
     "the_bill": "how long will it take | when will it reach | how much is it",
     "contains": "isme nuts to nahi hai? | is there any dairy in this? | are you sure it has no peanuts? | without egg right?",
