@@ -18,6 +18,7 @@ Who decides what:
 """
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields, replace
 from typing import Literal, TypedDict
@@ -90,6 +91,17 @@ class Memory:
             merged["max_spice"] = None
         self.heard = merged
 
+    def dish_is_found(self, over_limit: bool) -> None:
+        """A preview is on screen, so what was said about finding this dish does not bind the next one.
+
+        "Something spicy", then "add a lemon rice": the rice need not be spicy. And whoever makes it two and is
+        told that this is above their ₹300 has moved on from the ₹300.
+        """
+        self.offered, self.many = [], None
+        self.heard["min_spice"] = None
+        if over_limit:
+            self.heard["max_total"] = None
+
     def request_is_done(self) -> None:
         """After an order: forget this request's limits, keep what is about the person."""
         self.heard = asdict(Heard(diet=self.heard["diet"], avoid=self.heard["avoid"]))
@@ -112,6 +124,7 @@ class Desk:
     make_model: Callable = GeminiTurn
     usage: Usage = field(default_factory=Usage)
     model: object | None = None
+    changes: Counter = field(default_factory=Counter)  # how often the model changed each dish this turn
     said: str = ""  # the reply without the parts that code writes, for the model to read next time
 
     @property
@@ -342,6 +355,7 @@ async def _with_model(desk: Desk, state: Turn) -> str:
         desk.model = desk.make_model(system_prompt(desk), history, tools)
         desk.usage = desk.model.usage
     if state.get("fix"):
+        desk.changes.clear()
         desk.model.tell(
             f"Twiggy refused to preview this cart: {state['fix']} Change the cart so it passes, or explain."
         )
@@ -370,8 +384,13 @@ async def _run(desk: Desk, call) -> dict:
             "error": "NO_SUCH_TOOL",
             "message": f"There is no tool called {call.name}. The user places the order by saying yes.",
         }
-    if call.name == "add_to_cart" and call.arguments.get("dish_id") in desk.hands.only_close:
-        return {"error": "ONLY_CLOSE", "message": ONLY_CLOSE}
+    if call.name == "add_to_cart":
+        dish_id = call.arguments.get("dish_id")
+        if dish_id in desk.hands.only_close:
+            return {"error": "ONLY_CLOSE", "message": ONLY_CLOSE}
+        desk.changes[dish_id] += 1
+        if desk.changes[dish_id] > 2:  # it can go back and forth between "make it two" and "under 300"
+            return {"error": "ALREADY_DONE", "message": "The cart is settled. Reply to the user now."}
     outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
     # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
     desk.memory.add(Heard(avoid=read_allergens(call.arguments.get("avoid_allergens") or [])))
@@ -419,7 +438,8 @@ async def check(state: Turn, runtime: Node) -> dict:
         return {"question": phrases.for_people(outcome.data["message"])}
     seen = outcome.data
     memory.waiting_for, memory.confirmation_id = "yes", seen["confirmation_id"]
-    memory.over_budget, memory.offered = seen["over_budget"], []
+    memory.over_budget = seen["over_budget"]
+    memory.dish_is_found(over_limit is not None)
     desk.emit("preview", seen)
     not_labelled = unrecorded([*desk.user.allergens, *desk.heard.avoid])
     return {"question": phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled), "fix": None}

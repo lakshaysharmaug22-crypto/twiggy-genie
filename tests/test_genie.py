@@ -340,6 +340,24 @@ def test_naming_an_amount_may_go_above_the_limit_and_says_so(site, make_user, ru
     assert memory.waiting_for == "yes"
 
 
+def test_a_model_going_back_and_forth_is_stopped(site, make_user, run):
+    user = make_user()
+
+    def amount(n):
+        return call("add_to_cart", dish_id="D0005", quantity=n, mode="set")
+
+    _, script, _ = turn(site, user, "idli sambar", amount(2), amount(1), amount(2), Step("Done.", []))
+    assert script.results[2]["error"] == "ALREADY_DONE"
+    assert run(carts.view, user).lines[0].quantity == 1
+
+
+def test_a_second_dish_is_not_bound_by_what_was_said_about_the_first(talk):
+    *_, both = talk(VEG, "something spicy under 300", "make it two", "add a masala dosa")
+    names = [line["name"] for line in both.preview["cart"]["lines"]]
+    assert any(name.startswith("Masala Dosa") for name in names), "it is neither spicy nor under 150"
+    assert "₹300" not in both.text, "that limit was given up by making it two"
+
+
 def test_only_code_asks_the_question_that_a_yes_answers(site, make_user):
     talkative = Step("Idli Sambar it is. Would you like a coffee with it? Shall I place it?", [])
     reply, _, _ = turn(site, make_user(), "idli sambar", call("add_to_cart", dish_id="D0005"), talkative)
