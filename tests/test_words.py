@@ -12,6 +12,7 @@ from app.genie.planner import food_words
 from app.genie.words import (
     Heard,
     clauses,
+    cuisine_named,
     in_hinglish,
     is_no,
     is_vague,
@@ -440,3 +441,18 @@ def test_a_rule_alone_is_not_a_request(message, nothing_else):
 )
 def test_one_more_and_one_less(message, change):
     assert more(message) == change
+
+
+@pytest.mark.parametrize(
+    ("message", "cuisine"),
+    [
+        ("chinese food, I am allergic to soy", "Chinese"),
+        ("a dessert under 150", "Desserts"),
+        ("anything except chinese food", None),
+        ("I don't want chinese today", None),
+        ("something light", None),  # a wish, not a kind of kitchen
+        ("north indian or south indian, you choose", None),
+    ],
+)
+def test_the_cuisine_that_was_asked_for(message, cuisine):
+    assert cuisine_named(message) == cuisine

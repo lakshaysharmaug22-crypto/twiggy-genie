@@ -542,5 +542,23 @@ def lifts_diet(message: str) -> bool:
     return bool(_NO_DIET.search(message.lower()))
 
 
+_CUISINES = {
+    "chinese": "Chinese", "north indian": "North Indian", "south indian": "South Indian",
+    "seafood": "Seafood", "street food": "Street Food", "desserts?": "Desserts",
+}  # fmt: skip
+_NOT_WANTED = (
+    r"\b(?:no|not|don't|except|but|without|instead of|bored of|tired of|sick of|other than) (?:[a-z]+ ){0,2}"
+)
+
+
+def cuisine_named(message: str) -> str | None:
+    """'chinese food, no peanuts' -> 'Chinese'. None for "anything but chinese", or when it names more than one."""
+    text = message.lower().replace("’", "'")
+    found = {cuisine: words for words, cuisine in _CUISINES.items() if re.search(rf"\b{words}\b", text)}
+    if len(found) != 1 or re.search(_NOT_WANTED + "".join(found.values()), text):
+        return None
+    return next(iter(found))
+
+
 def in_hinglish(message: str) -> bool:
     return len(HINGLISH_WORDS & set(re.findall(r"[a-z]+", message.lower()))) >= 1

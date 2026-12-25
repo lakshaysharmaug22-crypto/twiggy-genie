@@ -9,9 +9,9 @@ import json
 from app.genie import phrases
 from app.genie.desk import Desk
 from app.genie.llm import NoModel, ToolCall
-from app.genie.planner import changes_asked_for
+from app.genie.planner import changes_asked_for, different_dishes
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
-from app.genie.words import Heard, adds
+from app.genie.words import Heard, adds, cuisine_named
 from app.rules.food import read_allergens
 
 MAX_STEPS = 6  # model calls in one turn
@@ -59,6 +59,7 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
     for _ in range(MAX_STEPS):
         step = await desk.model.next(lambda text: desk.emit("token", {"text": text}))
         if not step.calls:
+            _show_what_was_found(desk)
             return step.text
         if step.text:  # a remark on the way to a tool call; the trace already shows what is happening
             desk.emit("replace", {"text": ""})
@@ -70,6 +71,14 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
         if replies[-1] and answered and not refused:
             return replies[-1]
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+
+
+def _show_what_was_found(desk: Desk) -> None:
+    """Asked for a dessert in Mumbai, the model once wrote "here are some options" and showed none. So when it has
+    searched and neither added nor offered a dish, the best of its last search go on screen."""
+    idle = not desk.hands.cart["lines"] and not desk.hands.order_seen and desk.memory.waiting_for != "choice"
+    if idle and (found := different_dishes(desk.hands.last_search)):
+        desk.offer([dish for dish in found if dish["can_order"]])
 
 
 def _with_reply(tool: dict) -> dict:
@@ -110,6 +119,10 @@ async def _stopped(desk: Desk, call: ToolCall, message: str) -> dict | None:
         dish_id = call.arguments.get("dish_id")
         if dish_id in desk.hands.only_close:
             return {"error": "ONLY_CLOSE", "message": ONLY_CLOSE}
+        kitchen, asked_for = desk.hands.seen.get(dish_id, {}).get("cuisine"), cuisine_named(message)
+        if kitchen and asked_for and kitchen != asked_for:
+            why = f"Not added: this is {kitchen}, and the user asked for {asked_for}. If none fits, say so and call show_options."
+            return {"error": "OTHER_CUISINE", "message": why}
         if call.arguments.get("start_new_cart") and desk.hands.cart["lines"] and adds(message):
             place = f"{desk.hands.cart['restaurant_name']} ({desk.hands.cart_restaurant})"
             why = (

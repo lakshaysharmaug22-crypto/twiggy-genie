@@ -287,7 +287,7 @@ class Planner:
             if not found["exact_match"]:
                 return await self._offer(found, _reason(found), 1)
             places = found["restaurants"]
-        options = _different_dishes(places)
+        options = different_dishes(places)
         self.show(options, instead_of)
         return (
             phrases.choices(len(options), self.hinglish) if options else phrases.nothing_else(self.hinglish)
@@ -380,10 +380,10 @@ class Planner:
 
     async def _offer(self, found: dict, why: str, many: int) -> str:
         """Nothing fits exactly: say why, and show up to three dishes that do fit the rules."""
-        options = _different_dishes(found.get("restaurants", []))
+        options = different_dishes(found.get("restaurants", []))
         if not options:  # look again with the same rules but without the dish name
             found = (await self.hands.use("search_restaurants", {}, self.heard, many)).data
-            options = _different_dishes(found.get("restaurants", []))
+            options = different_dishes(found.get("restaurants", []))
             if not options:
                 return " ".join(dict.fromkeys(filter(None, [why, _reason(found)])))
         self.show(options)
@@ -428,7 +428,7 @@ def _words_in(dishes: list[dict]) -> set[str]:
     return {word for dish in dishes for word in split_words(dish["name"])}
 
 
-def _different_dishes(restaurants: list[dict], count: int = 3) -> list[dict]:
+def different_dishes(restaurants: list[dict], count: int = 3) -> list[dict]:
     """Options worth choosing between: no two with the same name."""
     options: dict[str, dict] = {}
     for rank in range(max((len(r["dishes"]) for r in restaurants), default=0)):

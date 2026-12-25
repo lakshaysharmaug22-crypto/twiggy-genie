@@ -513,6 +513,30 @@ def test_adding_a_dish_never_empties_the_cart(site, make_user, run):
     assert "This started a new cart" in reply
 
 
+def test_another_cuisine_is_offered_and_not_just_added(site, make_user, run):
+    """Asked for chinese food without soy, which Pune does not have, the model put a North Indian dish in the cart."""
+    user = make_user()
+    look = call("search_restaurants", cuisine="South Indian")
+    idli = call("add_to_cart", dish_id="D0005", reply="No Chinese without soy, so here are idlis.")
+    offer = call("show_options", dish_ids=["D0005"], reply="No Chinese without soy. Idlis instead?")
+    menu = call("get_menu", restaurant_id="R001")
+    reply, script, memory = turn(site, user, "chinese food, I am allergic to soy", look, menu, idli, offer)
+    assert script.results[2]["error"] == "OTHER_CUISINE"
+    assert not run(carts.view, user).lines
+    assert reply == "No Chinese without soy. Idlis instead?"
+    assert memory.waiting_for == "choice"
+
+
+def test_options_that_are_promised_are_shown(site, make_user):
+    """The model wrote "here are some options" and forgot to show any."""
+    search = call("search_restaurants", query="masala dosa")
+    said = Step("No pizza here, but these are popular.", [])
+    reply, _, memory = turn(site, make_user(), "pizza please", search, said)
+    assert reply == "No pizza here, but these are popular."
+    assert memory.waiting_for == "choice"
+    assert 1 <= len(memory.offered) <= 3
+
+
 def test_a_dish_the_model_adds_twice_is_added_once(site, make_user, run):
     """Seen on the live site: "masala dosa" put two on the bill."""
     user = make_user()
