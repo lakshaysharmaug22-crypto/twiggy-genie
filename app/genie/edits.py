@@ -90,12 +90,18 @@ def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
         return [(other, 0) for other in lines if other is not line]
     if EVERYTHING.search(text):
         return [(line, 0) for line in lines]
+    many = _new_amount(text, line["quantity"])
+    return None if many is None else [(line, many)]
+
+
+def _new_amount(text: str, now: int) -> int | None:
     if extra := more(text):
-        return [(line, max(line["quantity"] + extra, 0))]
-    many = 0 if REMOVE.search(text) else quantity(f"just {text}" if is_number(text) else text)
+        return max(now + extra, 0)
+    if REMOVE.search(text):
+        return 0
     # "2 masala dosas", with one on the bill, is how many they want. "Add 2 masala dosas" is not.
-    sets_it = many == 0 or points_back(text) or _AMOUNT_OF.search(text) or not adds(text)
-    return [(line, many)] if many is not None and sets_it else None
+    sets_it = points_back(text) or _AMOUNT_OF.search(text) or not adds(text)
+    return quantity(f"just {text}" if is_number(text) else text) if sets_it else None
 
 
 def says_more(text: str, dishes: list[dict]) -> bool:

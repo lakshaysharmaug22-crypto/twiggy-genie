@@ -318,23 +318,28 @@ async def _order(desk: Desk, text: str, many: int | None) -> str:
 
 async def _get(desk: Desk, text: str, named: list[tuple[str, int | None]], many: int | None) -> str:
     """The dishes that a message names, or the best one that fits when it names none."""
-    lines = desk.hands.cart["lines"]
     if len(named) == 1 or all(amount is None for _, amount in named):
         named = [(food, many or amount) for food, amount in named]  # "for four people" is about every dish
     if len(named) > 1 and _EITHER.search(text):
         return await _show_each(desk, [food for food, _ in named])
-    if len(named) > 1 and not lines:
+    if len(named) > 1 and not desk.hands.cart["lines"]:
         return await _order_together(desk, named)
-    said, keep_cart = [], bool(lines) and adds(text)
+    return await _one_by_one(desk, text, named)
+
+
+async def _one_by_one(desk: Desk, text: str, named: list[tuple[str, int | None]]) -> str:
+    """Each dish into the cart: next to what is there, or in its place."""
+    lines, more = desk.hands.cart["lines"], adds(text)
+    said, keep_cart = [], bool(lines) and more
     # When Genie chose the dish on the bill, the one that the user names now takes its place.
-    genies_pick = len(named) == len(lines) == 1 and not keep_cart and not desk.asked_for(lines[0]["name"])
+    genies_pick = len(named) == len(lines) == 1 and not more and not desk.asked_for(lines[0]["name"])
     instead_of = lines[0]["dish_id"] if genies_pick else None
     for food, amount in named:
-        same = desk.on_bill(food)
-        if same and amount and not adds(text):  # how many they want, and not how many more
+        same = None if more else desk.on_bill(food)
+        if same and amount:  # how many they want, and not how many more
             await change_amounts(desk, [(same, amount)])
             continue
-        if same and not adds(text):  # "mutton under 300", with a dearer one on the bill
+        if same:  # "mutton under 300", with a dearer one on the bill
             instead_of = same["dish_id"]
         want = {"query": food or None, "sort_by": sort_by(text)}
         said.append(await _find_and_add(desk, want, amount or 1, keep_cart, instead_of))

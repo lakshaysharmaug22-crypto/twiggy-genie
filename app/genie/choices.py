@@ -103,17 +103,21 @@ def choice(message: str, offered: list[dict]) -> int | None:
         return option if option < len(offered) else None
     foods = set(split_words(" ".join(food_words(text))))
     if foods - CUISINE_WORDS.keys():
-        named = _named(foods, [dish["name"] for dish in offered])
-        # "the one from Sweet Corner". The dish's name comes first: Dosa Point sells khichdi too
-        named = named or _named(foods, [f"{dish['name']} {dish['restaurant_name']}" for dish in offered])
-        return named[0] if len(named) == 1 and not says_more(text, offered) else None
+        return _by_name(foods, offered) if not says_more(text, offered) else None
     if found := best_by(text, offered) if _THE_ONE.search(text) else None:
         return found[0]
     return _one_that_fits(text, offered) if re.search(r"\bone\b", text) else None
 
 
-def _named(foods: set[str], names: list[str]) -> list[int]:
-    return [n for n, name in enumerate(names) if foods <= set(split_words(name))]
+def _by_name(foods: set[str], offered: list[dict]) -> int | None:
+    """The one card with this name, or else the one card of this restaurant: Dosa Point sells khichdi too."""
+    for names in (
+        [dish["name"] for dish in offered],
+        [f"{dish['name']} {dish['restaurant_name']}" for dish in offered],
+    ):
+        if named := [n for n, name in enumerate(names) if foods <= set(split_words(name))]:
+            return named[0] if len(named) == 1 else None
+    return None
 
 
 def _one_that_fits(text: str, offered: list[dict]) -> int | None:
