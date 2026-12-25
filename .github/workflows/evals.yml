@@ -14,7 +14,7 @@ on:
         description: Model requests per minute
         default: "10"
       set:
-        description: main, fresh, fresh-2, fresh-3, unseen (the three fresh sets) or all
+        description: main, fresh, fresh-2, fresh-3, unseen (the three fresh sets), all, chats or chats-2
         default: main
       only:
         description: Only cases whose id contains this

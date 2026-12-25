@@ -10,6 +10,7 @@ asked, and checks the result against the raw dataset. Failures are written down 
 import argparse
 import json
 import statistics
+import sys
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -284,6 +285,11 @@ def main() -> None:
     options.add_argument(
         "--workers", type=int, default=4, help="ignored with --rpm, which runs one at a time"
     )
+    options.add_argument(
+        "--at-least",
+        type=int,
+        help="fail if fewer cases pass, or if one hard rule is broken (for the checks)",
+    )
     args = options.parse_args()
 
     site = Twiggy(args.url, model=args.model)
@@ -325,6 +331,8 @@ def main() -> None:
         json.dumps({"summary": numbers, "cases": talks}, ensure_ascii=False, indent=1), encoding="utf-8"
     )
     print("\n" + report)
+    if args.at_least and (numbers["passed"] < args.at_least or numbers["rules_broken"]):
+        sys.exit(f"needed {args.at_least} right and no broken rule")
 
 
 if __name__ == "__main__":

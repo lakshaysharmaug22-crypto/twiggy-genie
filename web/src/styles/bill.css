@@ -12,6 +12,7 @@
 
 .side-scroll {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 1.4rem;
   height: 100%;
@@ -194,14 +195,11 @@
 
 .road {
   position: relative;
-  width: 320px;
-  max-width: 100%;
+  width: 256px; /* fits the narrowest bill */
   height: 80px;
   margin: 0.8rem 0 0.4rem;
 
   > svg {
-    width: 320px;
-    height: 80px;
     overflow: visible;
   }
 

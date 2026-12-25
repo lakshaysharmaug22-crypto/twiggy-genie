@@ -36,6 +36,8 @@ test("ask, change, say yes, and follow the delivery", async ({ page }) => {
 
   await page.getByRole("button", { name: "Yes, place it" }).click();
   await expect(bill(page).getByText("You said yes")).toBeVisible();
+  const spare = () => page.evaluate(() => innerWidth - document.querySelector(".tracker")!.getBoundingClientRect().right);
+  expect(await spare(), "the delivery card is cut off").toBeGreaterThan(8);
   for (const news of ["accepted your order", "is cooking your food", "Your food left", "Your food is at the door"]) {
     await bill(page).getByRole("button", { name: "Skip to next step" }).click();
     await expect(page.getByRole("status").filter({ hasText: news })).toBeVisible();

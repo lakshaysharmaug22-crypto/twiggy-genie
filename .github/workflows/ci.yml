@@ -42,11 +42,25 @@ jobs:
       # Without a model: every rule has to hold, whatever happens to Gemini.
       - name: Evals, rules only
         run: |
-          uv run python -m evals.run --set all --label ci
+          uv run python -m evals.run --set all --label ci --at-least 124
           cat evals/results/ci.md >> "$GITHUB_STEP_SUMMARY"
+          uv run python -m evals.run --set chats --label ci --at-least 11    # Tamil and Kannada need a model
+          uv run python -m evals.run --set chats-2 --label ci --at-least 12
 
       - name: Browser tests
         working-directory: web
         run: |
           npx playwright install --with-deps chromium
           npm run e2e
+
+  # The one-command setup in the README, and a login like the Claude app's.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up --build --wait --wait-timeout 300
+      - run: pipx install uv
+      - run: uv sync --frozen
+      - run: uv run python -m evals.login
+      - run: docker compose logs --tail 60
+        if: failure()

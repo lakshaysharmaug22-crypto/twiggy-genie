@@ -111,7 +111,7 @@ function Stages({ order }: { order: Order }) {
   );
 }
 
-const ROAD = "M14 62C60 62 62 18 112 18S176 64 226 58 280 26 306 24";
+const ROAD = "M12 62C49 62 50 18 90 18S141 64 181 58 224 26 244 24";
 
 /** The scooter waits at the restaurant while the food cooks, then moves with the delivery's own clock. */
 function Road({ stages, status }: Pick<Order, "stages" | "status">) {
@@ -127,11 +127,11 @@ function Road({ stages, status }: Pick<Order, "stages" | "status">) {
   const way = status === "DELIVERED" ? 1 : status === "OUT_FOR_DELIVERY" ? Math.min(Math.max(driven, 0), 1) : 0;
   return (
     <div className="road" aria-hidden="true">
-      <svg viewBox="0 0 320 80">
+      <svg viewBox="0 0 256 80">
         <path d={ROAD} className="road-way" />
         <motion.path d={ROAD} className="road-done" initial={false} animate={{ pathLength: way }} />
-        <circle cx="14" cy="62" r="5" />
-        <circle cx="306" cy="24" r="5" />
+        <circle cx="12" cy="62" r="5" />
+        <circle cx="244" cy="24" r="5" />
       </svg>
       <span className="scooter" style={{ offsetPath: `path("${ROAD}")`, offsetDistance: `${way * 100}%` }}>
         <Moped size={28} weight="fill" />

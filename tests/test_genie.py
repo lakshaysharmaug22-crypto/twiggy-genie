@@ -819,6 +819,17 @@ def test_a_choice_offered_instead_of_a_dish_replaces_it(site, make_user, run):
     assert [(line.dish_id, line.quantity) for line in run(carts.view, user).lines] == [("D0005", 2)]
 
 
+def test_the_log_says_which_quota_was_reached():
+    message = (
+        "You exceeded your current quota, please check your plan. \n* Quota exceeded for metric: "
+        "generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemini-3.1-flash-lite"
+    )
+    details = [{"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]
+    full = APIError(429, {"error": {"message": message, "details": details}})
+    assert llm._why(full) == "429, more than 500 for generate_content_free_tier_requests a day"
+    assert llm._why(TimeoutError()) == "TimeoutError"
+
+
 @pytest.mark.parametrize(
     ("error", "seconds"),
     [

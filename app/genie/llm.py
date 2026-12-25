@@ -26,6 +26,17 @@ _RETRY_IN = re.compile(r"retry in (\d+)")  # Gemini says so when the limit per m
 _resting_until: dict[str, float] = {}
 
 
+_QUOTA = re.compile(r"Quota exceeded for metric: [\w.-]+/(\w+), limit: (\d+)")
+
+
+def _why(error: BaseException) -> str:
+    """Google answers with a page of text. The part that matters is which quota it was."""
+    text = str(error)
+    if quota := _QUOTA.search(text):
+        return f"429, more than {quota[2]} for {quota[1]}{' a day' if 'PerDay' in text else ''}"
+    return text[:200] or type(error).__name__
+
+
 def _rest(model: str, error: Exception) -> None:
     text, seconds = str(error), SHORT_REST
     if getattr(error, "code", None) == 429:
@@ -172,7 +183,7 @@ class GeminiTurn:
     def _gave_up(self, model: str, error: BaseException) -> None:
         if not isinstance(error, (APIError, TimeoutError, OSError)):
             raise error
-        why = f"{model}: {str(error)[:200] or type(error).__name__}"
+        why = f"{model}: {_why(error)}"
         log.warning("No answer, trying the next model. %s", why)
         self.usage.failed.append(why)
         _rest(model, error)
