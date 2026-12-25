@@ -494,6 +494,17 @@ def test_a_reply_does_not_end_a_half_finished_order(site, make_user, run):
     assert reply.startswith("Idlis and a vada it is.")
 
 
+def test_two_people_with_different_diets_get_a_dish_each(site, make_user, run):
+    """ "She is vegetarian" once made the chicken biryani impossible as well."""
+    user = make_user()
+    his = call("add_to_cart", dish_id="D0002", reply="Chettinad Chicken for you.")
+    hers = call("add_to_cart", dish_id="D0005", reply="And idlis for her.")
+    message = "dinner for two. she is vegetarian, I want chettinad chicken"
+    reply, _, _ = turn(site, user, message, his, hers)
+    assert {line.dish_id for line in run(carts.view, user).lines} == {"D0002", "D0005"}
+    assert reply.startswith("And idlis for her.")
+
+
 def test_a_reply_about_a_refused_change_is_dropped(site, make_user):
     peanuts = call("add_to_cart", dish_id="D0010", reply="Lemon rice is in your cart!")
     reply, _, _ = turn(

@@ -18,6 +18,7 @@ from app.genie.words import (
     asks_about_it,
     asks_for_help,
     clauses,
+    eat_differently,
     is_cancel,
     is_number,
     listen,
@@ -115,7 +116,8 @@ def changes_asked_for(message: str, lines: list) -> int:
     """At least how many changes of the cart a message needs: 'a dosa and 2 naans' -> 2, 'clear it' -> every line."""
     if _EVERYTHING.search(message.lower()):
         return len(lines)
-    return max(1, len(dishes_named(message)), len(clauses(message)) if lines else 1)
+    dishes = max(len(dishes_named(message)), 2 if eat_differently(message) else 1)
+    return max(dishes, len(clauses(message)) if lines else 1)
 
 
 def _is_food(word: str) -> bool:

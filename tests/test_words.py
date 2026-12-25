@@ -40,6 +40,11 @@ INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_t
         ("get me a light jain lunch", Heard(diet="jain")),
         ("a vegetarian dinner without dairy under 350", Heard(max_total=350, diet="veg", avoid=["dairy"])),
         ("jain food, gluten free", Heard(diet="jain", avoid=["gluten"])),
+        # A diet for one person at the table, next to meat for another
+        ("dinner for two. she is vegetarian, I want chicken biryani", Heard()),
+        ("my mom is vegetarian, get us dinner", Heard(diet="veg")),
+        ("my friend is vegetarian, so no chicken", Heard(diet="veg", avoid=["chicken"])),
+        ("my kid is allergic to peanuts, I want butter chicken", Heard(avoid=["peanut"])),
         ("chinese food, I am allergic to soy", Heard(avoid=["soy"])),
         ("a dessert under 150", Heard(max_total=150)),
         ("chicken biryani for two", Heard()),

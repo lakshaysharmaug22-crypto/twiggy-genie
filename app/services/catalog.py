@@ -286,7 +286,8 @@ def search(
 
 def _dishes_in(text: str, rows: list[dict]) -> list[str]:
     """'dal makhani and jeera rice', with or without the "and" -> the two dishes."""
-    parts = [part.strip() for part in _AND.split(text) if set(split_words(part)) - FILLER - SPICY_WORDS]
+    not_a_dish = FILLER | SPICY_WORDS | {"veg", "vegetarian", "vegan", "jain"}
+    parts = [part.strip() for part in _AND.split(text) if set(split_words(part)) - not_a_dish]
     if len(parts) > 1:
         return parts
     said = split_words(text)

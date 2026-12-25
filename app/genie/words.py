@@ -167,6 +167,22 @@ _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
 ]
 
 
+# "She is vegetarian, I want chicken biryani": that diet is for her dish only, and the model picks one for each.
+_FOR_SOMEONE_ELSE = re.compile(
+    r"\b(?:she|he|they|wife|husband|mom|mum|mother|dad|father|friends?|kids?|son|daughter|brother|sister|girlfriend|"
+    r"boyfriend|roommate|colleague|(?:one|two|some) of (?:us|them))(?:'s| is| are| eats?)? (?:a |an |pure |only )*"
+    r"(?:veg|vegetarian|vegan|jain|eggetarian)\b"
+)
+_MEAT = re.compile(r"\b(?:chicken|mutton|fish|prawns?|crab|egg|rogan josh|non ?-?veg)\b")
+
+
+def eat_differently(message: str) -> bool:
+    text = _AVOID_BEFORE.sub(
+        " ", message.lower().replace("’", "'")
+    )  # "so no chicken" is not a wish for chicken
+    return bool(_FOR_SOMEONE_ELSE.search(text) and _MEAT.search(_FOR_SOMEONE_ELSE.sub(" ", text)))
+
+
 def listen(message: str, now: datetime | None = None) -> Heard:
     """Pull every limit and safety rule out of one message.
 
@@ -197,8 +213,9 @@ def listen(message: str, now: datetime | None = None) -> Heard:
     elif not _LESS_SPICY.search(text) and SPICY_WORDS & set(split_words(text)):
         heard.min_spice = SPICY
 
+    several = eat_differently(text)
     for pattern, diet, also_avoid in _DIETS:
-        if pattern.search(text):
+        if pattern.search(text) and not several:
             heard.diet = stricter(diet, heard.diet)
             heard.avoid.extend(also_avoid)
 
