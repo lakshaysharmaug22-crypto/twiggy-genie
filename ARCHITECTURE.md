@@ -216,10 +216,10 @@ Neon sleeps when nobody uses it, so the first request after a quiet spell takes 
 
 | Choice | What I get | What it costs |
 |---|---|---|
-| Genie calls its own MCP server instead of the services | One set of rules, tested by every chat. What works for Genie works for Claude | About 10 ms per tool call for the protocol |
+| Genie calls its own MCP server instead of the services | One set of rules, tested by every chat. What works for Genie works for Claude | About 3 ms per tool call, measured locally: 4.1 ms through MCP, 0.7 ms direct |
 | Limits and allergies are read by patterns, not by the model | Same answer every time, 0 tokens, tests | New ways of saying something need a new pattern. The model can still add an allergy that code missed, never remove one |
 | Rules can only get stricter in chat | "Ignore my diet" does nothing | Someone cooking for a guest has to change the profile |
-| A small, fast model | About a second per reply, inside a free quota | It sometimes needs a second try. `check` catches it |
+| A small, fast model | Two to three seconds per reply, inside a free quota | It sometimes needs a second try. `check` catches it |
 | LangGraph for seven small steps | The flow can be read, drawn and tested step by step | A dependency that a chain of ifs would not need |
 | Status from a clock | No worker, no queue, no missed updates | A real shop would need events from the kitchen |
 | Stateless MCP | Works on serverless, no sessions to lose | The server cannot push to a client. `track_order` has to be called |
