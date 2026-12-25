@@ -28,6 +28,7 @@ Then try to break it:
   restaurant is closed.
 - "10 masala dosas". Above ₹2,000 it asks twice.
 - "is it very spicy?", or "yes, but send it to my office". The bill stays open, and nothing is ordered.
+- "yes" when nothing is waiting for a yes.
 
 Or talk to it the way people do:
 
@@ -35,7 +36,6 @@ Or talk to it the way people do:
 - "dinner for 4, one of us is jain", then "which one is the jain one?"
 - "msala dosa plz", "mke it 2", "acually chnge it to idly"
 - "kal subah 8 baje idli bhej dena", or in Tamil "எனக்கு தோசை வேண்டும்"
-- "yes" when nothing is waiting for a yes.
 
 **New chat** shows ideas for the hour and the weather in Bengaluru, and "your usual". **Order with friends** gives a link
 to open in another browser: a friend picks dishes there, and they appear on your bill.
