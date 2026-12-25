@@ -9,6 +9,7 @@ import json
 from app.genie import phrases
 from app.genie.desk import Desk
 from app.genie.llm import NoModel, ToolCall
+from app.genie.planner import dishes_named
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
 from app.genie.words import Heard
 from app.rules.food import read_allergens
@@ -51,10 +52,22 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
         step = await desk.model.next(lambda text: desk.emit("token", {"text": text}))
         if not step.calls:
             return step.text
+        results = [(call, await _run(desk, call)) for call in step.calls]
+        desk.model.give_results(results)
+        if step.text and _is_done(desk, message, results):
+            return step.text
         if step.text:  # a remark on the way to a tool call; the trace already shows what is happening
             desk.emit("replace", {"text": ""})
-        desk.model.give_results([(call, await _run(desk, call)) for call in step.calls])
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+
+
+def _is_done(desk: Desk, message: str, results: list[tuple[ToolCall, dict]]) -> bool:
+    """The model wrote its reply next to the last change of the cart, and the change worked.
+
+    Asking it once more only to say so would cost the user another second or two.
+    """
+    changed = all(call.name == "add_to_cart" and "error" not in result for call, result in results)
+    return changed and len(desk.hands.cart["lines"]) >= len(dishes_named(message))
 
 
 async def _run(desk: Desk, call: ToolCall) -> dict:
