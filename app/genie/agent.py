@@ -35,6 +35,7 @@ from app.genie.claims import (
     dishes_claimed,
     is_supported,
     names_a_dish,
+    says_why_not,
     without_budget_claims,
     without_health_claims,
     without_questions,
@@ -100,7 +101,7 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
         (bill_waits and no, "drop"),
         (picks, "accept"),
         # a yes with no preview waiting, so show one; and "ok add it", about a dish that is on the bill already
-        (cart_lines and (yes or thanks or quick.takes_it(message)), "again"),
+        (cart_lines and (yes or thanks or quick.takes_what_is_there(message, cart_lines)), "again"),
         (thanks, "welcome"),
         (quick.question(message, cart_lines, memory.on_screen, memory.place), "tell"),
         (before and past.dishes(before[0]), "repeat"),
@@ -353,7 +354,10 @@ async def work(state: Turn, runtime: Node) -> dict:
         await _take_back(desk)
         desk.model = None
         say = await plan(desk, message, state.get("lost", []))
-    desk.memory.asked = False
+    nothing_shown = not desk.hands.cart["lines"] and not desk.memory.offered
+    desk.memory.asked = (
+        say.endswith("?") and nothing_shown
+    )  # then the next message is the answer, so act on it
     return {"say": say, "fix": None}
 
 
@@ -501,8 +505,11 @@ def _checked(desk: Desk, say: str, message: str) -> str:
     )
     if made_up:
         return phrases.cart_now(hands.cart, hinglish)
-    if not say and desk.memory.on_screen:
-        return phrases.choices(len(desk.memory.on_screen), hinglish)
+    if desk.memory.on_screen:
+        if desk.why_not and not says_why_not(say):
+            # "These are great too!", it once wrote, without a word about the peanut chikki
+            return phrases.offer(phrases.reason(desk.why_not), hinglish)
+        return say or phrases.choices(len(desk.memory.on_screen), hinglish)
     return say
 
 

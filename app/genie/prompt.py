@@ -41,6 +41,7 @@ Orders go to the address in their profile: {address}.
 Heard in this chat, and already enforced on every tool call: {heard}.
 Cart now: {cart}
 Dishes last shown as options: {offered}
+In front of them now: {screen}
 Their usual order: {usual}
 Their last order: {last_order}
 
@@ -95,6 +96,12 @@ def _on_screen(dishes: list[dict]) -> str:
     )
 
 
+def _in_front(desk: "Desk") -> str:
+    if desk.bill_was_waiting:
+        return "the bill for this cart, with the question whether to place the order"
+    return "those dishes, to choose one" if desk.memory.offered else "nothing yet"
+
+
 def _facts(dish: dict) -> str:
     """What a question can be about. Without the allergens, "does the vada have nuts?" could not be answered."""
     contains = ", ".join(label(a) for a in dish["allergens"]) or "no labelled allergens"
@@ -127,6 +134,7 @@ def system_prompt(desk: "Desk") -> str:
         language="Hinglish, in Latin letters" if memory.hinglish else "English",
         cart=_in_cart(desk.hands.cart),
         offered=_on_screen(memory.offered) or "none",
+        screen=_in_front(desk),
         usual=_usual(past.usual),
         last_order="; ".join(f"{d.quantity} x {d.name} ({d.dish_id})" for d in past.last_order) or "none",
     )

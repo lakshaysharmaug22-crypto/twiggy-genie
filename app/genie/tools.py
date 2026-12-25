@@ -117,7 +117,7 @@ class Hands:
         if not self._tools:
             listed = await self._client.list_tools()
             self._tools = [
-                {"name": t.name, "description": t.description, "parameters": _simple(t.input_schema)}
+                {"name": t.name, "description": t.description, "parameters": _for_genie(t.input_schema)}
                 for t in listed.tools
                 if t.name != KEPT_FROM_MODEL
             ]
@@ -265,6 +265,13 @@ def _refusal(text: str) -> dict:
         "error": "TOOL_ERROR",
         "message": "Something went wrong at Twiggy. Nothing was changed, please try again.",
     }
+
+
+def _for_genie(schema: dict) -> dict:
+    """Without the city: it is the one of the user's address. Asked about an area, the model once searched there."""
+    schema = _simple(schema)
+    schema.get("properties", {}).pop("city", None)
+    return schema
 
 
 def _simple(schema: dict) -> dict:

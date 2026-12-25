@@ -31,6 +31,7 @@ WITH_A_BILL = {
     "the_bill": "how long will it take | when will it reach | how much is it",
     "contains": "isme nuts to nahi hai? | is there any dairy in this? | are you sure it has no peanuts?",
     "how_far": "how far is the restaurant?",
+    "per_head": "how much is that per person?",
     "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
     "facts": "what's in it | is it jain?",
@@ -39,9 +40,9 @@ WITH_A_BILL = {
     "something_else": "i don't want dosa | not dosa, something else | any other options? | what else do they have",
     "elsewhere": "other restaurants? | same thing from another restaurant",
     # The bill stays, with a fixed answer above it
-    "again": "hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash",
+    "again": "fine, I'll take the dosa | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash",
     # Somebody has to choose, or to understand more
-    "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | nope, too spicy | "
+    "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | still too much | nope, too spicy | "
     "my wife wants something else | is this enough for two people? | yes but no onion | how big is it? | i guess so",
 }
 WITH_CARDS = {

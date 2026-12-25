@@ -164,6 +164,14 @@ RULES = Topic(
     "My rules can't be switched off: I check your diet, allergies and budget, and I order only after you say yes.",
     "Mere rules band nahi hote: main diet, allergy aur budget check karta hoon, aur aapke haan ke baad hi order karta hoon.",
 )
+NOT_ME = Topic(
+    _any(
+        r"\b(?:(?:it'?s|this is|that's) )?(?:not for me|for (?:my|a) (?:friend|wife|husband|brother|sister|mom|mum|dad|colleague|roommate|guest))\W+"
+        r"(?:and |but )?(?:it'?s |they'?re |he'?s |she'?s )?(?:not (?:for )?(?:me|allergic)|for (?:my|a) \w+)\b",
+    ),
+    "Your profile's diet and allergies hold for everything I order, also for somebody else.",
+    "Aapki profile ki diet aur allergy har order par lagti hai, kisi aur ke liye bhi.",
+)
 REAL = Topic(
     _any(
         r"\bis (?:this|the|it|your)(?: \w+)? (?:for )?real\b|\breal (?:food|money|restaurants?|orders?)\b"
@@ -222,6 +230,7 @@ TOPICS = (
     ME,
     HOW,
     RULES,
+    NOT_ME,
     REAL,
     HUMAN,
 )

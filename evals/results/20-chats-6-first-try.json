@@ -1,0 +1,595 @@
+{
+ "summary": {
+  "label": "20-chats-6-first-try",
+  "url": "https://twiggy-genie-pearl-kappa.vercel.app",
+  "at": "2026-12-25T19:12:38+00:00",
+  "models": [
+   "gemini-3.1-flash-lite",
+   "gemma-4-26b-a4b-it"
+  ],
+  "answered_by": {
+   "the model": 22,
+   "code alone": 15,
+   "rules, because no model answered": 1
+  },
+  "tasks": 12,
+  "passed": 5,
+  "rules_broken": 0,
+  "tool_calls_per_task": 8.9,
+  "messages_per_task": 3.2,
+  "seconds_median": 1.17,
+  "seconds_p95": 5.76,
+  "tokens_per_task": 6722,
+  "usd_per_task": 0.001521,
+  "groups": {
+   "chats-6": "5/12"
+  }
+ },
+ "cases": [
+  {
+   "id": "bhaji-and-sweet",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "hi! can you get me 2 plates of pav bhaji and something sweet after, all under 500?",
+     "genie": "I picked 2 x Pav Bhaji (Large) from Royal Darbar 61. Royal Darbar 61 has no sweet. The total is ₹228 and it should arrive in about 42 minutes. Shall I place this order with Royal Darbar 61?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for pav bhaji and sweet under ₹250",
+      "Opening the menu of Urban Junction 109",
+      "Looking for pav bhaji under ₹250",
+      "Looking for sweet under ₹500",
+      "Adding 2 x Pav Bhaji (Large)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: 429, more than 500 for generate_content_free_tier_requests a day",
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+      "gemini-3.1-flash-lite: not a word in 7 seconds"
+     ]
+    },
+    {
+     "user": "ok just the pav bhaji then",
+     "genie": "Your cart now has 2 x Pav Bhaji (Large). The total is ₹228 and it should arrive in about 42 minutes. Shall I place this order with Royal Darbar 61?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-WG9QMRZV is with Royal Darbar 61. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mom-visits",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"dinner for both of us\" it 0 plates in the cart",
+    "after \"is this ok for her?\" it does not say jain|onion|garlic|label"
+   ],
+   "talk": [
+    {
+     "user": "my mom is visiting and she doesn't eat onion or garlic",
+     "genie": "Welcome home to your mom! Since she avoids onion and garlic, I'll help you find something delicious that she'll enjoy. What kind of food is she in the mood for?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes without onion, garlic"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "dinner for both of us",
+     "genie": "What are you in the mood for: Chilli Paneer, Dabeli, Kadai Paneer, or something else?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes without onion, garlic"
+     ]
+    },
+    {
+     "user": "is this ok for her?",
+     "genie": "I didn't get that. My AI is taking a break, so right now I only follow simple orders, like 'masala dosa' or 'something spicy under 300'.",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemini-3.1-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wrong-address",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"ok order the same thing again\" it cart is empty"
+   ],
+   "talk": [
+    {
+     "user": "idli sambar",
+     "genie": "I've added the top-rated Idli Sambar from Sweet Corner 85. The total is ₹409 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for idli sambar",
+      "Adding 1 x Idli Sambar",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-G9VWQQNJ is with Sweet Corner 85. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    },
+    {
+     "user": "oh no, wrong address, cancel it",
+     "genie": "Order TWG-G9VWQQNJ is cancelled.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Cancelling the order"
+     ]
+    },
+    {
+     "user": "ok order the same thing again",
+     "genie": "I can't find an earlier order of yours. What are you in the mood for: Schezwan Fried Rice, Masala Dosa, Medu Vada, or something else?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "spiciest",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "give me the spiciest thing you've got",
+     "genie": "I've added the Hyderabadi Chicken Biryani from Tiffin Express 76, which is rated 4.8 and has the highest spice level for a great late-night kick. The total is ₹286 and it should arrive in about 24 minutes. Shall I place this order with Tiffin Express 76?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for spicy dishes",
+      "Changing Hyderabadi Chicken Biryani (Combo) to 1",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: resting after a failure"
+     ]
+    },
+    {
+     "user": "hmm that's too hot for me, something milder",
+     "genie": "I understand, let's go for something milder. These options have a lower spice level for you.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Tiffin Express 76"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: resting after a failure"
+     ]
+    },
+    {
+     "user": "ok that's good, order it",
+     "genie": "Your cart now has 1 x Mutton Biryani (Combo). The total is ₹286 and it should arrive in about 42 minutes. Shall I place this order with Tiffin Express 76?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Swapping Hyderabadi Chicken Biryani (Combo) for Mutton Biryani (Combo)",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cheap-paneer",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"still too much\" it does not say cheapest|no cheaper|nothing",
+    "after \"fine, I'll take the paneer\" it 2 plates in the cart"
+   ],
+   "talk": [
+    {
+     "user": "cheapest paneer dish please",
+     "genie": "I've added the Kadai Paneer (Combo) from Chaat House 49, which is the most affordable option I found. The total is ₹184 and it should arrive in about 52 minutes. Shall I place this order with Chaat House 49?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for paneer",
+      "Adding 1 x Kadai Paneer (Combo)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "still too much",
+     "genie": "I didn't get that. My AI is taking a break, so right now I only follow simple orders, like 'masala dosa' or 'something spicy under 300'. The total is ₹184 and it should arrive in about 52 minutes. Shall I place this order with Chaat House 49?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Chaat House 49",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count",
+      "gemini-3.1-flash-lite: not a word in 7 seconds"
+     ]
+    },
+    {
+     "user": "fine, I'll take the paneer",
+     "genie": "I've added the Kadai Paneer (Combo) from Chaat House 49 to your cart. The total is ₹368 and it should arrive in about 52 minutes. Shall I place this order with Chaat House 49?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for paneer",
+      "Adding 1 x Kadai Paneer (Combo)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "just-a-snack",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "i'm not very hungry, just a snack under 100",
+     "genie": "Your cart now has 1 x Pani Puri (Special). It's a classic light snack and fits perfectly in your budget. The total is ₹92 and it should arrive in about 26 minutes. Shall I place this order with Urban Junction 109?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹100",
+      "Adding 1 x Pani Puri (Special)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "what's in it?",
+     "genie": "Pani Puri (Special): vegetarian, spice 2 of 5, contains gluten. The total is ₹92 and it should arrive in about 26 minutes. Shall I place this order with Urban Junction 109?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "ok 2 of those",
+     "genie": "Your cart now has 2 x Pani Puri (Special). The total is ₹184 and it should arrive in about 26 minutes. That is above the ₹100 you asked for. Shall I still place this order with Urban Junction 109?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Pani Puri (Special) to 2",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fish-lover",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"grilled, not fried\" it says \"grilled fish\"",
+    "after \"ok get me the fish then\" it 2 plates in the cart"
+   ],
+   "talk": [
+    {
+     "user": "any fish dishes?",
+     "genie": "I've added the top-rated Fish Fry (Special) from Spice Kitchen 15, which has a nice balance of mild spice. The total is ₹494 and it should arrive in about 47 minutes. Shall I place this order with Spice Kitchen 15?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for fish",
+      "Adding 1 x Fish Fry (Special)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "grilled, not fried",
+     "genie": "I couldn't find any grilled fish, but Tadka Co 57 has some great grilled chicken options.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for grilled"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "ok get me the fish then",
+     "genie": "Good choice, I have added the highly-rated Fish Fry (Special) from Spice Kitchen 15 to your cart for you. The total is ₹988 and it should arrive in about 47 minutes. That is ₹88 above your usual ₹900 budget. Shall I still place this order with Spice Kitchen 15?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for fish",
+      "Adding 1 x Fish Fry (Special)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "knock-knock",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "knock knock",
+     "genie": "Who's there? I'm ready to find you a delicious late-night bite in Bengaluru!",
+     "by": "the model",
+     "steps": [
+      "Checking the cart"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "haha ok feed me",
+     "genie": "I've picked a crispy Masala Dosa for you from Sweet Corner 85, a great choice for a late-night snack! The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dishes",
+      "Adding 1 x Masala Dosa (Large)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-SR3WTVUC is with Sweet Corner 85. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "birthday",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"how much is that per kid?\" it does not say Rs 231 each"
+   ],
+   "talk": [
+    {
+     "user": "birthday party for 10 kids, nothing spicy, budget 2500",
+     "genie": "I've added 10 plates of Paneer Butter Masala from Chaat House, which is a mild and popular choice perfect for the kids' birthday! The total is ₹2,310 and it should arrive in about 45 minutes. It is also above ₹2,000, so I will ask you twice. Shall I place this order with Chaat House 49?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹250 spice 1 or less",
+      "Changing Paneer Butter Masala to 10",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "make it 12",
+     "genie": "Your cart now has 12 x Paneer Butter Masala. The total is ₹2,772 and it should arrive in about 45 minutes. That is above the ₹2,500 you asked for. It is also above ₹2,000, so I will ask you twice. Shall I still place this order with Chaat House 49?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Paneer Butter Masala to 12",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "how much is that per kid?",
+     "genie": "The total is ₹2,772 and it should arrive in about 45 minutes. It is also above ₹2,000, so I will ask you twice. Shall I place this order with Chaat House 49?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "from-the-office",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "yaar office mein hu, kuch jaldi aane wala bhejo",
+     "genie": "Office mein ho toh Pav Bhaji best hai, aur ye sirf 15 minutes mein aa jayega! Total ₹114, lagbhag 15 minute mein aa jayega. Dragon Kitchen 69 se order kar doon?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes",
+      "Adding 1 x Pav Bhaji",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "ye kitne ka hai?",
+     "genie": "Total ₹114, lagbhag 15 minute mein aa jayega. Dragon Kitchen 69 se order kar doon?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "thoda mehnga hai",
+     "genie": "Dosa Cafe 21 mein Pav Bhaji kam daam mein hai, 28 minutes mein aa jayegi. Naya cart shuru kiya hai, kyunki ek order ek hi restaurant se aata hai. Total ₹92, lagbhag 28 minute mein aa jayega. Dosa Cafe 21 se order kar doon?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Dragon Kitchen 69",
+      "Looking for dishes under ₹113",
+      "Changing Pav Bhaji (Regular) to 1",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "theek hai yahi",
+     "genie": "Ho gaya! Order TWG-2L56WWT9 Dosa Cafe 21 ko chala gaya. Updates yahin aayenge.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "for-my-friend",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"peanut chikki\" it does not say peanut"
+   ],
+   "talk": [
+    {
+     "user": "peanut chikki",
+     "genie": "These fit your rules. Which one would you like?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for peanut chikki"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "it's for my friend, not for me",
+     "genie": "I don't have peanut chikki, but these delicious vegetarian sweets are safe from peanuts. Which one should I get?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for desserts"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "fine, something else that's sweet",
+     "genie": "I've picked these highly-rated Rasmalai from Biryani Express 31 for you, as they are a delicious and popular choice. The total is ₹124 and it should arrive in about 38 minutes. Shall I place this order with Biryani Express 31?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for sweet",
+      "Adding 1 x Rasmalai (Large)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "koramangala",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"ok what's near me?\" it shows no dish"
+   ],
+   "talk": [
+    {
+     "user": "do you deliver to Koramangala?",
+     "genie": "Orders go to the address in your profile: City centre, Bengaluru. To change it, tap your name at the top. What are you in the mood for: Schezwan Fried Rice, Masala Dosa, Medu Vada, or something else?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "ok what's near me?",
+     "genie": "I'm sorry, I cannot find any restaurants currently delivering to your address in City Centre. Could you please check your profile settings or try a different location?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "take the first",
+     "genie": "I've added the Schezwan Fried Rice from Royal Co to your cart, as it's a popular choice. The total is ₹286 and it should arrive in about 45 minutes. Shall I place this order with Royal Co 19?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Adding 1 x Schezwan Fried Rice",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -179,7 +179,7 @@ _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
     # Neither onion nor garlic is what Jain food means on a menu.
     (
         re.compile(
-            rf"\b(?:no|without|bina) {_ONION_OR_GARLIC}\W*(?:and |or |aur |ya )?(?:no |without |bina )?{_ONION_OR_GARLIC}"
+            rf"\b(?:no|without|bina|\w+n't (?:eat|have|like|want)) {_ONION_OR_GARLIC}\W*(?:and |or |aur |ya )?(?:no |without |bina )?{_ONION_OR_GARLIC}"
         ),
         "jain",
         [],

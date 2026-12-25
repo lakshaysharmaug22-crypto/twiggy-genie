@@ -61,12 +61,12 @@ def _usual(conn: Connection, user: User) -> Usual | None:
 
 
 def _last_order(conn: Connection, user: User) -> list[PastDish]:
-    """The user's own dishes from their latest order. Dishes friends added are not theirs to repeat."""
+    """The user's own dishes from their latest order, also from one they cancelled because of a wrong address.
+    Dishes friends added are not theirs to repeat."""
     rows = conn.execute(
         """select i.dish_id, i.name, i.quantity from order_items i
            where i.added_by = '' and i.order_id = (
-               select id from orders where user_id = %s and cancelled_at is null
-               order by placed_at desc limit 1)
+               select id from orders where user_id = %s order by placed_at desc limit 1)
            order by i.name""",
         (user.id,),
     ).fetchall()

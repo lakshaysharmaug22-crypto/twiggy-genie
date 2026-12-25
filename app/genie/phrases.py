@@ -300,6 +300,11 @@ def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str
     return f"{' '.join(said)} If the allergy is serious, please ask the restaurant too."
 
 
+def per_head(cart: dict, people: int, hinglish: bool) -> str:
+    each = rupees(round(cart["total"] / people))
+    return f"{people} logon mein {each} ek ka." if hinglish else f"That is {each} each, for {people} people."
+
+
 def how_far(place: dict, hinglish: bool) -> str:
     km, minutes = place["distance_km"], place["travel_minutes"]
     if hinglish:
@@ -458,6 +463,11 @@ def for_people(message: str) -> str:
         message = message.replace(said, better)
     drop = r" (?:It cannot be added|Tell them|These are safe dishes that come close|Use an id from [^.]*|Call [^.]*|Change the cart or ask the user)\."
     return re.sub(drop, "", message)
+
+
+def reason(message: str) -> str:
+    """Why nothing was found, without the list of cuisines a model would use to search again."""
+    return for_people(message).split(" Cuisines open")[0]
 
 
 def offer(why: str, hinglish: bool) -> str:

@@ -50,7 +50,7 @@ _EITHER = re.compile(r"\bor\b|\bya\b")
 # Something to eat is wanted, and no dish is named: then the best dish that fits is an answer.
 _ANYTHING = re.compile(
     r"\b(?:something|anything|some|kuch|food|khana|eat|hungry|bhook\w*|meal|lunch|dinner|breakfast|snack|surprise|"
-    r"choose|decide|pick|recommend|suggest|order|craving|delicious|tasty)\b"
+    r"choose|decide|pick|recommend|suggest|order|craving|delicious|tasty|feed|near(?:by| me)|closest)\b"
 )
 # "Something milder": what the new dish must be, next to the one it replaces.
 _CHEAPER = "cheaper"
@@ -68,14 +68,14 @@ _WISHES: list[tuple[str, re.Pattern, Callable[[dict, dict], bool]]] = [
     (
         _CHEAPER,
         re.compile(
-            r"\b(?:cheaper|cheapest|less expensive|sast[aei]|too (?:expensive|costly|much money)|meh[ae]?nga)\b"
+            r"\b(?:cheaper|cheapest|less expensive|sast[aei]|too (?:expensive|costly|much money)|too much\W*$|meh[ae]?nga)\b"
         ),
         lambda new, old: new["price"] < old["unit_price"],
     ),
 ]
 _ORDER_BY = {
     "price": re.compile(r"\b(?:cheap|cheapest|lowest price|sast[aei])\b"),
-    "eta": re.compile(r"\b(?:fastest|quickest|asap|jaldi|hurry|rush)\b"),
+    "eta": re.compile(r"\b(?:fastest|quickest|asap|jaldi|hurry|rush|near(?:est|by| me)|closest)\b"),
     "rating": re.compile(r"\b(?:top|best|highest) rated\b"),
 }
 
@@ -252,10 +252,12 @@ def _closest_to(line: dict, choices: list[dict], cheapest: bool) -> dict:
 async def _offer_elsewhere(desk: Desk, want: dict, line: dict, sorry: str) -> str:
     """No paneer at the dosa place: show who has some. Another restaurant means a new cart, so the user picks."""
     found = (await desk.hands.use("search_restaurants", want, desk.heard)).data
-    options = different_dishes(found["restaurants"]) if found["exact_match"] else []
+    options = different_dishes(found["restaurants"], 4) if found["exact_match"] else []
+    if "max_price" not in want:  # "another one with paneer" is not the same dish from somewhere else
+        options = [dish for dish in options if base_name(dish["name"]) != base_name(line["name"])]
     if not options:
         return sorry
-    desk.offer(options, line["dish_id"])
+    desk.offer(options[:3], line["dish_id"])
     return phrases.elsewhere(sorry, desk.memory.hinglish)
 
 
@@ -265,7 +267,7 @@ async def _offer_elsewhere(desk: Desk, want: dict, line: dict, sorry: str) -> st
 async def _show_choices(desk: Desk, foods: str) -> str:
     found = (await desk.hands.use("search_restaurants", {"query": foods or None}, desk.heard)).data
     if not found["exact_match"]:
-        return await _offer(desk, found, _reason(found), 1)
+        return await _offer(desk, found, phrases.reason(found["message"]), 1)
     options = different_dishes(found["restaurants"])
     desk.offer(options)
     return phrases.choices(len(options), desk.memory.hinglish)
@@ -309,7 +311,7 @@ async def _show_each(desk: Desk, foods: list[str]) -> str:
     best.sort(key=lambda dish: -dish["rating"])
     desk.offer(best)
     if len(best) < 2:
-        return phrases.choices(len(best), desk.memory.hinglish) if best else _reason(found)
+        return phrases.choices(len(best), desk.memory.hinglish) if best else phrases.reason(found["message"])
     return phrases.the_best(best[0], "rating", True, desk.memory.hinglish)
 
 
@@ -322,10 +324,10 @@ async def _refine(desk: Desk, text: str) -> str:
     have = {base_name(line["name"]) for line in lines}
     others = [d for d in different_dishes(found["restaurants"], 6) if base_name(d["name"]) not in have]
     if not others:
-        return _reason(found)
+        return phrases.reason(found["message"])
     desk.offer(others[:3], lines[-1]["dish_id"])
     if not found["exact_match"]:
-        return phrases.offer(_reason(found), hinglish)
+        return phrases.offer(phrases.reason(found["message"]), hinglish)
     return phrases.choices(len(others[:3]), hinglish)
 
 
@@ -353,7 +355,7 @@ async def _anything_but(desk: Desk, unwanted: str, many: int) -> str:
 
     places = [r | {"dishes": [d for d in r["dishes"] if fine(d, r["cuisine"])]} for r in found["restaurants"]]
     if not (dishes := different_dishes(places)):
-        return _reason(found)
+        return phrases.reason(found["message"])
     if lines := desk.hands.cart[
         "lines"
     ]:  # what they do not want may be on the bill: they choose what replaces it
@@ -367,7 +369,11 @@ async def _find_and_add(desk: Desk, want: dict, many: int, keep_cart: bool) -> s
     found = (await desk.hands.use("search_restaurants", want, desk.heard, many)).data
     if not found.get("exact_match") or not found["restaurants"]:
         # when it joins others, the rest of the order is in the cart already, so no new choice to make
-        return _reason(found) if joins else await _offer(desk, found, _reason(found), many)
+        return (
+            phrases.reason(found["message"])
+            if joins
+            else await _offer(desk, found, phrases.reason(found["message"]), many)
+        )
     here = [r for r in found["restaurants"] if r["restaurant_id"] == desk.hands.cart_restaurant]
     place = (here or found["restaurants"])[0]
     dish = place["dishes"][0] | {"restaurant_id": place["restaurant_id"], "restaurant_name": place["name"]}
@@ -385,7 +391,7 @@ async def _order_together(desk: Desk, named: list[tuple[str, int | None]]) -> st
         query = {"query": food, "limit": 20}
         found = (await desk.hands.use("search_restaurants", query, desk.heard, amount or 1)).data
         if not found.get("exact_match"):
-            notes.append(_reason(found))
+            notes.append(phrases.reason(found["message"]))
             close = close or (found if found.get("restaurants") else {})
             continue
         for r in found["restaurants"]:
@@ -421,7 +427,7 @@ async def _serve(desk: Desk, everybody: Party, foods: list[str]) -> str:
         want = {"query": " and ".join(foods) or None, "diet": diet, "limit": 20}
         found = (await desk.hands.use("search_restaurants", want, desk.heard, everybody.people)).data
         if not found.get("exact_match") or not found["restaurants"]:
-            return await _offer(desk, found, _reason(found), 1)
+            return await _offer(desk, found, phrases.reason(found["message"]), 1)
         for r in found["restaurants"]:
             dishes = [dish | {"cuisine": r["cuisine"]} for dish in r["dishes"]]
             menus.setdefault(r["restaurant_id"], {})[diet] = dishes
@@ -496,11 +502,6 @@ async def _offer(desk: Desk, found: dict, why: str, many: int) -> str:
         found = (await desk.hands.use("search_restaurants", {}, desk.heard, many)).data
         options = different_dishes(found.get("restaurants", []))
         if not options:
-            return " ".join(dict.fromkeys(filter(None, [why, _reason(found)])))
+            return " ".join(dict.fromkeys(filter(None, [why, phrases.reason(found["message"])])))
     desk.offer(options)
     return phrases.offer(why, desk.memory.hinglish)
-
-
-def _reason(found: dict) -> str:
-    """Why nothing was found, without the list of cuisines a model would use to search again."""
-    return phrases.for_people(found["message"]).split(" Cuisines open")[0]

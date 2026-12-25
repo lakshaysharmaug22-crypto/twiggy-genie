@@ -601,7 +601,7 @@ def test_the_model_cannot_place_an_order(site, make_user, run):
     _, script, _ = turn(
         site,
         user,
-        "a dosa please",
+        "surprise me with a side dish",
         call("place_order", confirmation_id=preview.confirmation_id),
         Step("Placed!", []),
     )
@@ -914,6 +914,26 @@ def test_a_new_dish_takes_the_old_ones_place_unless_both_are_wanted(site, make_u
     menu = call("get_menu", restaurant_id="R001")
     turn(site, user, message, menu, call("add_to_cart", dish_id="D0003", reply="Here you go."))
     assert [line.dish_id for line in run(carts.view, user).lines] == dishes
+
+
+def test_a_dish_on_the_bill_is_not_added_a_second_time(site, make_user, run):
+    """ "Fine, I'll take the paneer", with that paneer on the bill: the model put a second one next to it."""
+    user = make_user()
+    run(carts.add, user, "D0001")
+    twice = call("add_to_cart", dish_id="D0001", reply="Added!")
+    praise = Step("Then it is a good choice.", [])
+    _, script, _ = turn(site, user, "my friend says that dosa is great", twice, praise)
+    assert script.results[0]["error"] == "ALREADY_DONE"
+    assert [line.quantity for line in run(carts.view, user).lines] == [1]
+
+
+def test_the_reply_says_why_a_dish_is_not_there(site, make_user):
+    """Asked for peanut chikki, the model showed other sweets and did not say a word about the peanuts."""
+    sweets = call("show_options", dish_ids=["D0151", "D0153"], reply="These sweets are lovely!")
+    menu = call("get_menu", restaurant_id="R007")
+    reply, _, memory = turn(site, make_user(allergens=["peanut"]), "peanut chikki", menu, sweets)
+    assert "peanut" in reply and "left out" in reply
+    assert memory.offered
 
 
 def test_the_log_says_which_quota_was_reached():

@@ -91,6 +91,7 @@ class Desk:
     )  # how often the model tried to change each dish this turn
     edits: int = 0  # how many of its changes worked
     searched: set[str] = field(default_factory=set)  # the searches it has tried this turn
+    why_not: str = ""  # why the dish that the user named is not there, or not for them
     said: str = ""  # the reply without the parts that code writes, for the model to read next time
 
     @property

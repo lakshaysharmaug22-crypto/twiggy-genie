@@ -3,6 +3,7 @@
 import re
 from collections.abc import Iterable
 
+from app.rules.food import KNOWN_ALLERGENS, read_allergens
 from app.services.catalog import base_name, split_words
 
 _AMOUNT = re.compile(r"(?:₹|\brs\.?\s*)\s*(\d[\d,]*)", re.IGNORECASE)
@@ -19,6 +20,14 @@ _ABOUT_HEALTH = re.compile(
     re.IGNORECASE,
 )
 _SAYS_NO = re.compile(r"\b(?:can't|cannot|can not|don't|do not|doesn't|no)\b", re.IGNORECASE)
+
+
+def says_why_not(text: str) -> bool:
+    """Whether a reply says that something is not there, or what is in it that this user must not have."""
+    no = re.search(r"\b(?:no|not|none|nothing|nahi|sorry|unfortunately|\w+n't|cannot)\b", text, re.IGNORECASE)
+    return bool(no or set(read_allergens([text])) & set(KNOWN_ALLERGENS))
+
+
 _WHEN = re.compile(  # ", and it'll be with you in about 20 minutes"
     r",?\s*(?:\b(?:and|which|that)\s+)?(?:\b(?:it|they)\b\s*)?(?:(?:is|are|will|should|'s|'ll|'re)\s+)*(?:\barriv\w+|"
     r"\bbe (?:there|here|with you|ready|deliver\w+|at your)|\bready|\bdeliver\w+|\bget(?:s|ting)? (?:here|to you))\b"

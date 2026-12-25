@@ -19,6 +19,7 @@ from app.genie.words import (
     SMALL_TALK,
     YES,
     Heard,
+    adds,
     asks_about_it,
     asks_for_help,
     is_cancel,
@@ -163,6 +164,14 @@ _ASKS_FOR = re.compile(r"^(?:can|could|may) (?:i|we|you) (?:please )?(?:get|have
 
 def takes_it(message: str) -> bool:
     return bool(_TAKE_IT.search(message.lower()))
+
+
+def takes_what_is_there(message: str, lines: list[dict]) -> bool:
+    """'fine, I'll take the paneer', with that paneer on the bill already. The model once added a second one."""
+    text = message.lower()
+    asks_for_more = adds(text) or quantity(text) or more(text) or _ASKS.search(text)
+    names_it = food_words(text) and all(line_meant(food, lines) for food in food_words(text))
+    return takes_it(text) or bool(names_it and not asks_for_more and not _says_more(text, lines))
 
 
 def _best_by(text: str, offered: list[dict]) -> tuple[int, str, object] | None:
@@ -429,6 +438,9 @@ _BILL = re.compile(  # the total and the time are on it
     r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how much\W*$|\bhow long\b|"
     r"\bwhen (?:will|does) (?:it|this|they|(?:the |my )?food) (?:reach|come|arrive|get here|be here)\b"
 )
+_PER_HEAD = re.compile(
+    r"\bper (?:head|person|kid|child|plate|guest|friend)\b|\bsplit\b|\b(?:pay|owe|cost|much)\b.*\beach\b|\bek (?:ka|bande ka) kitna\b"
+)
 _WHOSE = re.compile(r"\bwhich\b.*\b(jain|veg|vegetarian|non[ -]?veg)\b")  # "which one is the jain one?"
 _WHY = re.compile(
     r"\bwhy (?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
@@ -441,11 +453,20 @@ _IN_IT = re.compile(
     r"\b(?:it|this|that|these|they|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|(?:ok|okay|fine) for|"
     r"can (?:i|he|she|they|my \w+) (?:eat|have))\b"
 )
-_FACT = re.compile(r"\b(?:spic\w+|teekha|tikha|veg|vegetarian|vegan|jain|meat|in it|inside|ingredients?)\b")
+_FACT = re.compile(
+    r"\b(?:(?:ok|okay|fine|good|alright|safe) for|spic\w+|teekha|tikha|veg|vegetarian|vegan|jain|meat|in it|inside|ingredients?)\b"
+)
 _ELSEWHERE = re.compile(
     r"\b(?:different|another|other) (?:restaurants?|places?|kitchens?)\b"
     r"|\b(?:kisi aur|dusre|doosre|dusri|doosri) (?:restaurant|jagah)\b"
 )
+
+
+@_when(lambda s: s.lines and _PER_HEAD.search(s.text))
+async def per_head(desk: Desk, scene: Scene) -> str:
+    plates = sum(line["quantity"] for line in scene.lines)
+    people = desk.memory.table["people"] if desk.memory.table else plates
+    return phrases.per_head(desk.hands.cart, people, desk.memory.hinglish)
 
 
 @_when(lambda s: s.about_cart and _BILL.search(s.text) and listen(s.text).max_total is None)

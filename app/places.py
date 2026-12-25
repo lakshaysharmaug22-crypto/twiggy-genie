@@ -71,11 +71,11 @@ _ALIASES = {
 
 
 def city_name(text: str | None) -> str | None:
-    """'bangalore ' -> 'Bengaluru'. None when Twiggy does not deliver there."""
+    """'bangalore ' and 'Koramangala' -> 'Bengaluru'. None when Twiggy does not deliver there."""
     key = (text or "").strip().lower()
     if key in _ALIASES:
         return _ALIASES[key]
-    return next((c for c in CITY_CENTRES if c.lower() == key), None)
+    return next((c for c, areas in AREAS.items() if key in (c.lower(), *map(str.lower, areas))), None)
 
 
 def locate(city: str, area: str | None) -> tuple[float, float]:

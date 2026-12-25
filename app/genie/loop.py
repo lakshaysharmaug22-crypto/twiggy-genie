@@ -7,7 +7,7 @@ calls that small models get wrong.
 import json
 
 from app.genie import phrases
-from app.genie.amounts import without_people
+from app.genie.amounts import more, quantity, without_people
 from app.genie.desk import Desk
 from app.genie.foods import food_words
 from app.genie.llm import SIMPLE_FIRST_WORD, NoModel, ToolCall
@@ -59,7 +59,10 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
         if understood(message):
             desk.model.first_word = SIMPLE_FIRST_WORD
         for call in _first_calls(desk, message):
-            desk.model.already([(call, await _run(desk, call, message))])
+            found = await _run(desk, call, message)
+            desk.model.already([(call, found)])
+            if call.id == "first_search" and food_words(message) and not found.get("exact_match", True):
+                desk.why_not = found["message"]
         if desk.hands.found_nothing:  # no pizza in town: have something else ready to offer
             call = ToolCall("search_restaurants", {}, "first_others")
             desk.model.already([(call, await _run(desk, call, message))])
@@ -279,9 +282,13 @@ def _cart_would_go(desk: Desk, change: dict, message: str) -> dict | None:
 
 def _done_already(desk: Desk, change: dict, message: str) -> dict | None:
     """Small models repeat themselves: two calls that each add one dosa would make two."""
-    dish_id = change.get("dish_id")
-    if desk.changes[dish_id] and change.get("mode", "add") == "add":
+    dish_id, adding = change.get("dish_id"), change.get("mode", "add") == "add"
+    if desk.changes[dish_id] and adding:
         return _no("ALREADY_DONE", "It is in the cart already. Use mode 'set' to change it.")
+    on_the_bill = any(line["dish_id"] == dish_id for line in desk.hands.before["lines"])
+    if on_the_bill and adding and not (adds(message) or more(message) or quantity(message)):
+        why = "It is on the bill already, and the user did not ask for one more. Change nothing, and say it is there."
+        return _no("ALREADY_DONE", why)
     desk.changes[dish_id] += 1
     if desk.changes[dish_id] > 2:  # it can go back and forth between "make it two" and "under 300"
         return _no("ALREADY_DONE", "The cart is settled. Reply to the user now.")
