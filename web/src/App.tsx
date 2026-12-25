@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import AllowPage from "./allow/AllowPage";
 import { api, type Me } from "./api";
 import GroupPage from "./group/GroupPage";
 import Landing from "./landing/Landing";
 import { Leaf, Wordmark } from "./parts/marks";
 import Room from "./room/Room";
+
+// Loaded only when somebody opens it, because it carries the results of every eval run.
+const Proof = lazy(() => import("./proof/Proof"));
 
 // The server may have been asleep, and then its first answer takes a few seconds. This note on the device tells which
 // page to show until it comes. It holds no secret: the session itself is a cookie that scripts cannot read.
@@ -29,6 +32,12 @@ function noteSignedIn(yes: boolean) {
 
 export default function App() {
   const [, page, id] = location.pathname.match(/^\/(g|allow)\/([\w-]+)$/) ?? [];
+  if (location.pathname === "/proof")
+    return (
+      <Suspense>
+        <Proof />
+      </Suspense>
+    );
   if (page === "g") return <GroupPage code={id} />;
   if (page === "allow") return <AllowPage login={id} />;
   return <Home />;

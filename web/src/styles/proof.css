@@ -1,0 +1,210 @@
+.proof {
+  padding: 1.2rem clamp(1.1rem, 5vw, 5rem) 4rem;
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    a:first-child {
+      text-decoration: none;
+    }
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+    gap: 2rem clamp(2rem, 5vw, 5rem);
+    align-items: start;
+    margin-top: clamp(1.5rem, 5vh, 3.5rem);
+  }
+
+  section > p:not(.band-lead) {
+    max-width: 40rem;
+    margin-top: 0.8rem;
+  }
+
+  h1 {
+    max-width: 12ch;
+    font-size: clamp(2.8rem, 6.4vw, 5.2rem);
+    font-stretch: 75%;
+    font-weight: 760;
+    line-height: 0.9;
+  }
+
+  aside {
+    position: sticky;
+    top: 1.2rem;
+    scroll-margin-top: 1rem;
+    filter: drop-shadow(0 1rem 1.3rem rgb(3 24 16 / 0.22));
+  }
+
+  .bill {
+    position: relative;
+    max-height: calc(100svh - 2.4rem);
+    overflow-y: auto;
+  }
+
+  .stamp {
+    top: 1.1rem;
+    right: 1.2rem;
+    font-size: 1.35rem;
+  }
+}
+
+/* Every round is a rail, and its tickets hang from it. */
+.rounds {
+  display: grid;
+  gap: 0.35rem;
+  margin-block: 2.2rem 1.8rem;
+
+  li {
+    display: grid;
+    grid-template-columns: 6.4rem minmax(0, 1fr) 4.2rem;
+    align-items: center;
+    gap: 0.4rem 1rem;
+  }
+
+  h2 {
+    font-size: 1.1rem;
+    font-stretch: 90%;
+    line-height: 1.15;
+  }
+
+  small {
+    display: block;
+    color: var(--ink-soft);
+    font-size: 0.92rem;
+    font-weight: 440;
+  }
+
+  li > p {
+    font-variant-numeric: tabular-nums;
+  }
+
+  li > p strong {
+    font-size: 1.7rem;
+    font-stretch: 80%;
+  }
+}
+
+.hung {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(0.15rem, 0.5vw, 0.4rem);
+  padding-inline: 0.3rem;
+  border-top: 0.45rem solid var(--steel-deep);
+  border-radius: 0.2rem;
+
+  button {
+    display: grid;
+    place-items: center;
+    height: 2.5rem;
+    background: var(--paper);
+    border-radius: 0 0 0.3rem 0.3rem;
+    transition: translate 0.15s;
+  }
+
+  button:hover {
+    translate: 0 0.25rem;
+  }
+
+  .right {
+    color: var(--leaf-bright);
+  }
+
+  .spoiled {
+    color: var(--chilli);
+    background: var(--chilli-soft);
+  }
+
+  [aria-pressed="true"] {
+    color: var(--ink);
+    background: var(--turmeric);
+    translate: 0 0.35rem;
+  }
+}
+
+.talked {
+  > li + li {
+    margin-top: 1.3rem;
+    padding-top: 1.2rem;
+    border-top: 2px dashed var(--steel-line);
+  }
+
+  .they-said {
+    padding-right: 5rem;
+    font-weight: 640;
+  }
+
+  .by-ai,
+  .by-code {
+    margin-top: 0.45rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  /* one thread runs from who did it through every step */
+  ul {
+    margin: 0.1rem 0 0.5rem 0.3rem;
+    padding: 0.1rem 0 0.1rem 0.85rem;
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+    border-left: 2px solid var(--steel-line);
+  }
+
+  .by-ai::before,
+  .by-code::before {
+    content: "";
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-right: 0.45rem;
+    border-radius: 50%;
+    background: var(--leaf-bright);
+  }
+
+  .by-ai::before {
+    background: var(--turmeric);
+  }
+}
+
+.what-was-wrong {
+  margin: 1.2rem -1.35rem 0;
+  padding: 0.9rem 1.35rem;
+  background: var(--chilli-soft);
+}
+
+@media (max-width: 1000px) {
+  .proof {
+    main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    aside {
+      position: static;
+    }
+
+    .bill {
+      max-height: none;
+    }
+  }
+
+  .rounds li {
+    grid-template-columns: 1fr auto;
+
+    h2 {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+
+    .hung {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+  }
+
+  .rounds {
+    gap: 1rem;
+  }
+}

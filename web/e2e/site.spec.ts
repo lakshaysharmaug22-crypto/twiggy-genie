@@ -200,6 +200,18 @@ test("let an assistant in with a normal login, and send it away again", async ({
   expect((await listTools()).status()).toBe(401);
 });
 
+test("every test conversation can be read, the spoiled ones too", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "How it was tested" }).click();
+  const ticket = page.getByRole("complementary", { name: "The open ticket" });
+  await expect(ticket.getByText("The AI chose, code checked").first()).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Spoiled: / })
+    .last()
+    .click();
+  await expect(ticket.getByRole("heading", { name: "What was wrong" })).toBeVisible();
+});
+
 test("nothing gets in the way of a screen reader or a keyboard", async ({ page }) => {
   const problems = async () => (await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.help}`);
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -211,6 +223,9 @@ test("nothing gets in the way of a screen reader or a keyboard", async ({ page }
   await expect.poll(problems).toEqual([]);
   await page.getByRole("button", { name: "Connect" }).click();
   await expect(page.getByRole("heading", { name: "Order from another assistant" })).toBeVisible();
+  await expect.poll(problems).toEqual([]);
+  await page.goto("/proof");
+  await expect(page.getByRole("heading", { name: "Judge Genie by its first tries" })).toBeVisible();
   await expect.poll(problems).toEqual([]);
 });
 

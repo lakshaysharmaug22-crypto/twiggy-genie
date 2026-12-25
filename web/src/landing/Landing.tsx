@@ -95,6 +95,7 @@ export default function Landing({ onEnter }: { onEnter: (me: Me, message?: strin
       <footer className="foot">
         <p>Built by Lakshay Sharma for India AI Open 2026.</p>
         <nav aria-label="About this project">
+          <a href="/proof">How it was tested</a>
           <a href="https://github.com/lakshaysharmaug22-crypto/twiggy-genie">Code</a>
           <a href="https://github.com/lakshaysharmaug22-crypto/twiggy-genie/blob/main/ARCHITECTURE.md">
             How it is built

@@ -39,14 +39,15 @@ jobs:
       - name: The MCP contract, many users at once
         run: uv run python -m evals.contract
 
-      # Without a model: every rule has to hold, whatever happens to Gemini.
+      # Without a model: every rule has to hold, whatever happens to Gemini. Some chats need a model, such as the one in
+      # Tamil and Kannada, so there the number is lower.
       - name: Evals, rules only
         run: |
-          uv run python -m evals.run --set all --label ci --at-least 124
-          cat evals/results/ci.md >> "$GITHUB_STEP_SUMMARY"
-          uv run python -m evals.run --set chats --label ci --at-least 11    # Tamil and Kannada need a model
-          uv run python -m evals.run --set chats-2 --label ci --at-least 12
-          uv run python -m evals.run --set chats-3 --label ci --at-least 12
+          for row in "all 124" "chats 11" "chats-2 12" "chats-3 12" "chats-4 6" "chats-5 12" "chats-6 12" "chats-7 8" "chats-8 7"; do
+            set -- $row
+            uv run python -m evals.run --set $1 --label ci-$1 --at-least $2
+            cat evals/results/ci-$1.md >> "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Browser tests
         working-directory: web
