@@ -271,6 +271,7 @@ def test_adding_more(message, amount):
         ("my usual, but make it two", ("usual", "but make it two")),
         ("cancel my last order", None),
         ("where is my last order", None),
+        ("I'm bored of my usual, something new", None),
         ("masala dosa", None),
     ],
 )

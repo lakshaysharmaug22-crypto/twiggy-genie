@@ -47,6 +47,11 @@ def dishes_claimed(text: str, dishes: Iterable[str]) -> set[str]:
     return found
 
 
+def names_a_dish(text: str, dishes: Iterable[str]) -> bool:
+    """Whether a reply says which dish it is about. One word of the name is enough: "two hot dosas"."""
+    return any(set(split_words(base_name(dish))) & set(split_words(text)) for dish in dishes)
+
+
 def amounts_in(texts: list[str]) -> set[int]:
     """Numbers the user wrote, which the model may repeat: "under 300" -> 300."""
     return {int(n.replace(",", "")) for text in texts for n in re.findall(r"\d[\d,]*", text) if n.strip(",")}

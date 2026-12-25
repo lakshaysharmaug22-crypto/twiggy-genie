@@ -478,6 +478,13 @@ def test_the_reply_comes_with_the_last_change(site, make_user):
     assert len(script.steps) == 1, "the last step was not needed"
 
 
+def test_two_dishes_in_one_step_get_a_sentence_each(site, make_user):
+    idli = call("add_to_cart", dish_id="D0005", reply="Soft idlis for you.").calls
+    vada = call("add_to_cart", dish_id="D0006", reply="And a crisp medu vada.").calls
+    reply, _, _ = turn(site, make_user(), "idli sambar and a medu vada", Step("", idli + vada))
+    assert reply.startswith("Soft idlis for you. And a crisp medu vada. The total is")
+
+
 def test_a_reply_does_not_end_a_half_finished_order(site, make_user, run):
     user = make_user()
     idli = call("add_to_cart", dish_id="D0005", reply="Here are your idlis.")
@@ -612,7 +619,7 @@ def test_something_cheaper_has_to_be_cheaper(site, make_user, run):
     reply, script, _ = turn(site, user, "got anything cheaper?", menu, same_price, cheaper)
     assert script.results[1]["error"] == "NOT_WHAT_WAS_ASKED"
     assert [line.dish_id for line in run(carts.view, user).lines] == ["D0020"]
-    assert reply.startswith("This one costs less.")
+    assert reply.startswith("Your cart now has 1 x Masala Dosa (Combo). This one costs less.")
 
 
 def test_a_model_that_ignores_the_limit_twice_is_overruled(site, make_user, run):

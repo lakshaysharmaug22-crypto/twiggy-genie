@@ -34,7 +34,9 @@ def ask_to_place(
             f"Total {rupees(total)}, lagbhag {eta} minute mein aa jayega.",
             f"Yeh {' aur '.join(above)} hai." if above else "",
             f"{rupees(SECOND_YES_ABOVE)} se upar hai, isliye do baar confirm karna hoga." if twice else "",
-            f"Restaurant {foods} ka label nahi lagate, unse pooch lijiye." if foods else "",
+            f"Restaurant {foods} ka label nahi lagate, main sirf dish ke naam dekh sakta hoon. Unse pooch lijiye."
+            if foods
+            else "",
             f"{place} se order kar doon?",
         ]
     else:
@@ -46,7 +48,9 @@ def ask_to_place(
             f"The total is {rupees(total)} and it should arrive in about {eta} minutes.",
             f"That is {' and '.join(above)}." if above else "",
             f"It is also above {rupees(SECOND_YES_ABOVE)}, so I will ask you twice." if twice else "",
-            f"Restaurants do not label {foods}, so please check that with them." if foods else "",
+            f"Restaurants do not label {foods}. I can only go by dish names, so please check with them."
+            if foods
+            else "",
             f"Shall I {'still ' if above else ''}place this order with {place}?",
         ]
     return " ".join(fact for fact in facts if fact)

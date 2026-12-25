@@ -26,7 +26,7 @@ from langgraph.runtime import Runtime
 
 from app.genie import phrases
 from app.genie.cannot import cannot_do
-from app.genie.claims import amounts_in, dishes_claimed, is_supported, without_questions
+from app.genie.claims import amounts_in, dishes_claimed, is_supported, names_a_dish, without_questions
 from app.genie.desk import Desk, Memory
 from app.genie.hindi import to_latin
 from app.genie.loop import ask_model
@@ -408,6 +408,10 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
             say = phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
     if desk.memory.waiting_for in ("yes", "second_yes"):
         say = without_questions(say)
+        if desk.edits and not names_a_dish(say, [line["name"] for line in desk.hands.cart["lines"]]):
+            say = (
+                f"{phrases.cart_now(desk.hands.cart, desk.memory.hinglish)} {say}".strip()
+            )  # "Good choice!" of what?
     desk.said = say
     reply = " ".join(
         part for part in (result.get("note"), say, result.get("question")) if part

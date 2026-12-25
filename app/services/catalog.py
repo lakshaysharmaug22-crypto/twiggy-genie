@@ -289,11 +289,12 @@ def _dishes_in(text: str, rows: list[dict]) -> list[str]:
     parts = [part.strip() for part in _AND.split(text) if set(split_words(part)) - FILLER - SPICY_WORDS]
     if len(parts) > 1:
         return parts
-    said = set(split_words(text))
+    said = split_words(text)
     names = {name: set(split_words(name)) for name in {base_name(r["name"]) for r in rows}}
-    inside = {name: words for name, words in names.items() if words <= said}
+    inside = {name: words for name, words in names.items() if words <= set(said)}
     # "Masala Dosa" is inside "mysore masala dosa" too, but that is one dish
-    return [name for name, words in inside.items() if not any(words < other for other in inside.values())]
+    found = [name for name, words in inside.items() if not any(words < other for other in inside.values())]
+    return sorted(found, key=lambda name: min(said.index(word) for word in inside[name]))  # as they were said
 
 
 def _search_together(

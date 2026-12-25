@@ -69,7 +69,9 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
         refused = any("error" in result for _, result in results)
         answered = desk.edits >= needed or results[-1][1].get("shown")
         if replies[-1] and answered and not refused:
-            return replies[-1]
+            return " ".join(
+                dict.fromkeys(filter(None, replies))
+            )  # two dishes in one step: a sentence for each
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 
 

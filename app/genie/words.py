@@ -511,7 +511,10 @@ _LAST_ORDER = re.compile(
     r"\b(?:repeat|re-?order)\b(?: (?:it|that|my|the)\b)?(?: last\b)?(?: order\b)?|\border (?:it|that|this) again\b|"
     r"\b(?:kal|pichl[ai]) (?:baar )?(?:wala|wali|jaisa)\b|\bpichl[ai] (?:baar|order)\b|\b(?:phir se )?wahi (?:wala|wali|phir)\b"
 )
-_ABOUT_AN_ORDER = re.compile(r"\b(?:cancel|track|where|status|kahan|kaha)\b")  # "cancel my last order"
+# "Cancel my last order", "bored of my usual": they name a past order and do not want it again.
+_NOT_AGAIN = re.compile(
+    r"\b(?:cancel|track|where|status|kahan|kaha)\b|\b(?:bored|tired|sick) of\b|\b(?:not|other than|except) (?:my |the )?usual\b"
+)
 
 
 def past_order(message: str) -> tuple[Literal["usual", "last"], str] | None:
@@ -520,7 +523,7 @@ def past_order(message: str) -> tuple[Literal["usual", "last"], str] | None:
     'same as last time but make it two' -> ('last', 'but make it two')
     """
     text = message.lower().replace("’", "'")
-    if _ABOUT_AN_ORDER.search(text):
+    if _NOT_AGAIN.search(text):
         return None
     for kind, pattern in (("usual", _USUAL), ("last", _LAST_ORDER)):
         if match := pattern.search(text):
