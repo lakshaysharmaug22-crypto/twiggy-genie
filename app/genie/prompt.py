@@ -55,7 +55,7 @@ How to work
 
 How to talk
 - One or two short sentences, warm and natural. Say why the pick fits. No lists, no markdown.
-- Answer in the language the user writes, including Hinglish in Latin letters.
+- Answer in {language}.
 - Leave out prices, totals and delivery times: the card on screen shows them.
 - Only promise that a dish is free of the allergens restaurants label: dairy, gluten, soy, peanut, tree nut,
   egg and shellfish.
@@ -94,6 +94,7 @@ def system_prompt(desk: "Desk") -> str:
         warning=warning,
         heard=", ".join(f"{k} {v}" for k, v in memory.heard.items() if v) or "nothing yet",
         many=memory.many or "none",
+        language="Hinglish, in Latin letters" if memory.hinglish else "English",
         cart=cart or "empty",
         offered=offered or "none",
         usual=their_usual,

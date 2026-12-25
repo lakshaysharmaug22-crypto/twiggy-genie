@@ -14,6 +14,7 @@ from app.genie import agent
 from app.genie.agent import Desk, Memory, answer
 from app.genie.llm import NoModel, Step, ToolCall, Usage
 from app.genie.planner import Planner
+from app.genie.prompt import system_prompt as real
 from app.genie.tools import Hands
 from app.services import accounts, carts, catalog, orders
 from app.services.memory import Past
@@ -303,6 +304,21 @@ def test_a_close_dish_is_offered_and_never_slipped_into_the_cart(site, make_user
     assert script.results[1]["error"] == "ONLY_CLOSE"
     assert run(carts.view, user).lines == []
     assert [dish["dish_id"] for dish in memory.offered] == [close]
+
+
+@pytest.mark.parametrize(
+    ("message", "language"),
+    [
+        ("my kid wants noodles, nothing spicy", "English"),
+        ("mujhe noodles chahiye", "Hinglish, in Latin letters"),
+    ],
+)
+def test_the_model_is_told_which_language_to_answer_in(site, make_user, monkeypatch, message, language):
+    """Left to choose, it once answered an English message in Hinglish."""
+    prompts = []
+    monkeypatch.setattr(agent, "system_prompt", lambda desk: prompts.append(real(desk)) or prompts[-1])
+    turn(site, make_user(), message)
+    assert f"Answer in {language}." in prompts[0]
 
 
 def test_a_made_up_price_or_order_never_reaches_the_user(site, make_user):

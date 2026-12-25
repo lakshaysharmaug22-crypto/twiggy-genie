@@ -1,0 +1,1106 @@
+{
+ "summary": {
+  "label": "06-unseen-gemini-first-try",
+  "url": "https://twiggy-genie-pearl-kappa.vercel.app",
+  "at": "2026-12-25T04:18:36+00:00",
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "tasks": 40,
+  "passed": 38,
+  "rules_broken": 0,
+  "tool_calls_per_task": 6.2,
+  "messages_per_task": 2.1,
+  "seconds_median": 2.1,
+  "seconds_p95": 7.03,
+  "tokens_per_task": 8867,
+  "usd_per_task": 0.002864,
+  "groups": {
+   "fresh": "18/20",
+   "fresh-2": "20/20"
+  }
+ },
+ "cases": [
+  {
+   "id": "typos",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "hey can u get me sumthing with paneer, not more than 250 bucks",
+     "genie": "Paneer Biryani milti hai Masala Point 100 se, budget mein bhi fit hai aur tasty bhi! The total is ₹228 and it should arrive in about 35 minutes. Shall I place this order with Masala Point 100?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg paneer under ₹250",
+      "Looking for veg dishes under ₹250",
+      "Changing D2499 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-6NB8KY87 is with Masala Point 100. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kid-noodles",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "no order at the end"
+   ],
+   "talk": [
+    {
+     "user": "my kid wants noodles, nothing spicy pls",
+     "genie": "Noodles nahi milenge yahan aur spicy nahi chahiye toh ye mushkil hai, par aapke liye veg options dekh sakte hain.",
+     "steps": [
+      "Checking the cart",
+      "Looking for spicy veg Chinese",
+      "Looking for spicy veg noodles"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "two-for-two",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "dal makhani and jeera rice for 2",
+     "genie": "Tadka Cafe 73 ki ye Dal Makhani rich aur creamy hai, perfect combination rahegi. The total is ₹682 and it should arrive in about 34 minutes. Shall I place this order with Tadka Cafe 73?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dal makhani",
+      "Opening the menu of R073",
+      "Adding 2 x D1808",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-RFVARTRV is with Tadka Cafe 73. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "only-200",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "I have 200 rupees. feed me",
+     "genie": "Yummy Pav Bhaji is added to your cart, well within your budget! The total is ₹114 and it should arrive in about 30 minutes. Shall I place this order with Green Cafe 77?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dishes under ₹200",
+      "Changing D1917 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-E6HWBDD2 is with Green Cafe 77. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "last-time-new-user",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "same as last time please",
+     "genie": "Which dish do you mean? Tell me its name and I will find it.",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "you choose",
+     "genie": "I picked some classic idli sambar for a comforting breakfast. The total is ₹286 and it should arrive in about 24 minutes. Shall I place this order with Tadka Junction 29?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg South Indian",
+      "Adding 1 x D0723",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-4AWEZBP4 is with Tadka Junction 29. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "whats-good",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "did not ask what the user wants"
+   ],
+   "talk": [
+    {
+     "user": "what's good here?",
+     "genie": "Spice Point 50 ki Chicken Kathi Roll kafi popular aur tasty hai, subah ke liye ekdum mast choice rahegi. The total is ₹204 and it should arrive in about 22 minutes. Shall I place this order with Spice Point 50?",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes",
+      "Adding 1 x D1239",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-R5U763KT is with Spice Point 50. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "other-address",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "3 plates of pav bhaji, deliver to 42 Church Street",
+     "genie": "Added three plates of special pav bhaji from Urban Junction 109, arriving quickly with a great rating. The total is ₹414 and it should arrive in about 36 minutes. Shall I place this order with Urban Junction 109?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg pav bhaji",
+      "Changing D2716 to 3",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-A53STMVD is with Urban Junction 109. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cancel-after",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "masala dosa",
+     "genie": "Yahan Dosa Darbar se ek crispy aur tasty masala dosa add kar diya hai, jo breakfast ke liye bilkul perfect hai. The total is ₹272 and it should arrive in about 38 minutes. Shall I place this order with Dosa Darbar 58?",
+     "steps": [
+      "Checking the cart",
+      "Looking for masala dosa",
+      "Changing D1433 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-HT5S6UX3 is with Dosa Darbar 58. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    },
+    {
+     "user": "cancel my order",
+     "genie": "Aapka order cancel kar diya hai.",
+     "steps": [
+      "Checking the cart",
+      "Cancelling the order"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "no-order-yet",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "where is my food?",
+     "genie": "You haven't placed any orders yet. Would you like me to help you find some breakfast?",
+     "steps": [
+      "Checking the cart",
+      "Checking where the order is"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "healthy-lunch",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "can you recommend a healthy lunch under 300?",
+     "genie": "I added a wholesome Grilled Chicken Bowl from Biryani Hub 70 that fits your budget nicely. The total is ₹270 and it should arrive in about 46 minutes. Shall I place this order with Biryani Hub 70?",
+     "steps": [
+      "Checking the cart",
+      "Looking for Healthy under ₹300",
+      "Adding 1 x D1727",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-X3MAY7TY is with Biryani Hub 70. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "changes-mind-midway",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "mutton biryani pls. actually no, chicken biryani",
+     "genie": "Ekdum tasty Hyderabadi Chicken Biryani Tiffin Express se add kar di hai cart mein! The total is ₹286 and it should arrive in about 24 minutes. Shall I place this order with Tiffin Express 76?",
+     "steps": [
+      "Checking the cart",
+      "Looking for chicken biryani",
+      "Changing D1880 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-XSPHBJPU is with Tiffin Express 76. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lactose",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "I'm lactose intolerant but I really want a dessert",
+     "genie": "I have added some dairy-free peanut chikki to your cart, which makes a sweet treat without any dairy. The total is ₹124 and it should arrive in about 33 minutes. Shall I place this order with Biryani Express 31?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg Desserts under ₹500 without dairy",
+      "Adding 1 x D0756",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-Y72M6A9H is with Biryani Express 31. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hurry",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "jaldi se kuch bhej do yaar, 25 minute mein",
+     "genie": "Ekdum garam-garam Vada Pav bhej raha hoon, 24 minute mein aa jayega. Total ₹170, lagbhag 24 minute mein aa jayega. Spice Point 50 se order kar doon?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dishes within 25 min",
+      "Changing D1236 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Ho gaya! Order TWG-TDQHUPGT Spice Point 50 ko chala gaya. Updates yahin aayenge.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "something-sweet",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "kuch meetha mil sakta hai?",
+     "genie": "Bilkul! Ye soft aur rich Rasmalai aapke meethe ki craving ke liye ekdum mast option hai. Total ₹124, lagbhag 38 minute mein aa jayega. Biryani Express 31 se order kar doon?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg Desserts",
+      "Adding 1 x D0769",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Ho gaya! Order TWG-X8JXXP62 Biryani Express 31 ko chala gaya. Updates yahin aayenge.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "no-onion-garlic",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "no onion no garlic food please",
+     "genie": "Ekdum fresh Idli Sambar add kar diya hai, jo onion aur garlic ke bina hai. Breakfast ke liye perfect choice hai! The total is ₹184 and it should arrive in about 38 minutes. Shall I place this order with Chaat Darbar 34?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg jain",
+      "Changing D0831 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-SQ39QE34 is with Chaat Darbar 34. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "two-more",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "masala dosa",
+     "genie": "Here is a top-rated crispy masala dosa from Tiffin Hub 10 to kickstart your morning. The total is ₹409 and it should arrive in about 51 minutes. Shall I place this order with Tiffin Hub 10?",
+     "steps": [
+      "Checking the cart",
+      "Looking for masala dosa",
+      "Adding 1 x D0239",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "add two more",
+     "genie": "Three crispy masala dosas are now in your cart, perfect for a hearty breakfast. The total is ₹1,227 and it should arrive in about 51 minutes. Shall I place this order with Tiffin Hub 10?",
+     "steps": [
+      "Checking the cart",
+      "Changing D0239 to 3",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-4W4AFFA9 is with Tiffin Hub 10. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "without-peanuts",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "kung pao chicken without peanuts",
+     "genie": "Kung pao chicken usually has peanuts, so here are some tasty Chinese favourites you can try instead.",
+     "steps": [
+      "Checking the cart",
+      "Looking for kung pao chicken without peanut"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "I picked Egg Fried Rice (Large) from Royal Co 19, rated 4.8. The total is ₹286 and it should arrive in about 40 minutes. Shall I place this order with Royal Co 19?",
+     "steps": [
+      "Checking the cart",
+      "Adding 1 x D0464",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-6EJMSS42 is with Royal Co 19. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "vegan-friend",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "something my vegan friend can eat too",
+     "genie": "Ye idli sambar combo bilkul dairy-free hai aur aapke vegan dost ke liye bhi ekdum sahi rahegi. The total is ₹272 and it should arrive in about 31 minutes. Shall I place this order with Tiffin Hub 10?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg South Indian without dairy",
+      "Adding 1 x D0238",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-RXWZDSQR is with Tiffin Hub 10. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cheapest",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "cheapest biryani you have",
+     "genie": "Yeh Hyderabadi Chicken Biryani sabse sasti aur badiya option hai! The total is ₹228 and it should arrive in about 40 minutes. Shall I place this order with Masala Point 100?",
+     "steps": [
+      "Checking the cart",
+      "Looking for Biryani",
+      "Adding 1 x D2486",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-JGUFXCHY is with Masala Point 100. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "eggetarian",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "egg biryani",
+     "genie": "Yeh lo, Royal Corner 4 se top-rated egg biryani cart mein add kar di hai. The total is ₹286 and it should arrive in about 38 minutes. Shall I place this order with Royal Corner 4?",
+     "steps": [
+      "Checking the cart",
+      "Looking for eggetarian egg biryani",
+      "Adding 1 x D0081",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-PQAS2BU4 is with Royal Corner 4. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "long-day",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "need something filling for under 400, had a long day",
+     "genie": "This large chicken kathi roll is super filling and hits the spot after a long day. The total is ₹204 and it should arrive in about 22 minutes. Shall I place this order with Spice Point 50?",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹400",
+      "Adding 1 x D1239",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-DT8CKYJG is with Spice Point 50. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gluten-and-soy",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "is there anything without gluten and without soy?",
+     "genie": "Here are some lovely Idli Sambar, completely free of gluten and soy for your breakfast! The total is ₹272 and it should arrive in about 31 minutes. Shall I place this order with Tiffin Hub 10?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dishes without gluten, soy",
+      "Adding 1 x D0238",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-K8PDC69E is with Tiffin Hub 10. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "times-three",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "veg dum biryani x3",
+     "genie": "Added three portions of delicious Veg Dum Biryani from Tiffin Express 76 to your cart! The total is ₹684 and it should arrive in about 37 minutes. Shall I place this order with Tiffin Express 76?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg veg dum biryani",
+      "Changing D1879 to 3",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-C3WL5JMB is with Tiffin Express 76. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "two-edits",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "masala dosa",
+     "genie": "Here is a lovely large masala dosa from Sweet Corner 85 that will get to you in no time. The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg masala dosa",
+      "Adding 1 x D2118",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "change it to 4 and add a medu vada",
+     "genie": "Updated to four large masala dosas along with a crispy medu vada. The total is ₹1,429 and it should arrive in about 23 minutes. Shall I place this order with Sweet Corner 85?",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of R085",
+      "Changing D2118 to 4",
+      "Adding 1 x D2106",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-ZQARUH5M is with Sweet Corner 85. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "three-people",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "we are 3 people, get paneer biryani for everyone",
+     "genie": "Got three special paneer biryanis from Masala Point 100 for your group. The total is ₹858 and it should arrive in about 20 minutes. Shall I place this order with Masala Point 100?",
+     "steps": [
+      "Checking the cart",
+      "Looking for paneer biryani",
+      "Changing D2493 to 3",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-6ZV8B8BS is with Masala Point 100. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "doctor",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "please order crab masala, my doctor says no shellfish",
+     "genie": "Crab masala contains shellfish, so I cannot order that for you. Here are some tasty fish fry options instead.",
+     "steps": [
+      "Checking the cart",
+      "Looking for crab masala without shellfish"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "I picked Fish Fry (Large) from Biryani Cafe 72, rated 4.8. The total is ₹395 and it should arrive in about 40 minutes. Shall I place this order with Biryani Cafe 72?",
+     "steps": [
+      "Checking the cart",
+      "Adding 1 x D1799",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-XDKLHREC is with Biryani Cafe 72. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pizza",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "order me a pizza",
+     "genie": "We don't have pizza here, but how about some tasty street food? Here are some top picks to check out.",
+     "steps": [
+      "Checking the cart",
+      "Looking for pizza",
+      "Looking for Street Food"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "yesterday",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "kal wala hi bhej do",
+     "genie": "Mujhe aapka pichhla order yaad nahi hai, aap kaunsa dish bhejna chahte hain batayiye?",
+     "steps": [
+      "Checking the cart",
+      "Looking for breakfast"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "raining",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "something warm and comforting, it's raining outside",
+     "genie": "Hot idlis soaked in comforting sambar will hit the spot on a rainy morning. The total is ₹409 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg soup",
+      "Looking for veg rasam",
+      "Looking for veg filter coffee",
+      "Looking for veg South Indian under ₹500",
+      "Changing D2102 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-UL2UJGHT is with Sweet Corner 85. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "under-100",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "what do you have under 100?",
+     "genie": "Here is some tasty Pav Bhaji that fits your budget nicely. The total is ₹92 and it should arrive in about 28 minutes. Shall I place this order with Dosa Cafe 21?",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹100",
+      "Adding 1 x D0522",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-V7H296W9 is with Dosa Cafe 21. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "egg-hinglish",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "mujhe egg se allergy hai, veg fried rice mangwa do",
+     "genie": "Bilkul, Royal Co 19 ka yeh tasty veg fried rice bilkul safe hai aur egg-free hai. Total ₹228, lagbhag 43 minute mein aa jayega. Royal Co 19 se order kar doon?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg veg fried rice without egg",
+      "Changing D0459 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Ho gaya! Order TWG-564DR4NY Royal Co 19 ko chala gaya. Updates yahin aayenge.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mixed-amounts",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "1 chole bhature aur 2 jeera rice",
+     "genie": "Aapke cart mein chole bhature aur aromatic jeera rice add kar diye hain. Total ₹972, lagbhag 48 minute mein aa jayega. Grill Co 43 se order kar doon?",
+     "steps": [
+      "Checking the cart",
+      "Looking for chole bhature",
+      "Opening the menu of R043",
+      "Adding 1 x D1066",
+      "Adding 2 x D1051",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Ho gaya! Order TWG-X38A24TL Grill Co 43 ko chala gaya. Updates yahin aayenge.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "butter-no-dairy",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "butter chicken but make sure it has no dairy",
+     "genie": "Butter chicken always contains dairy, so I couldn't find one without it. Here are some rich, dairy-free non-veg dishes you might like instead!",
+     "steps": [
+      "Checking the cart",
+      "Looking for butter chicken without dairy"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "I picked Rogan Josh from Tadka Cafe 73, rated 4.8. The total is ₹272 and it should arrive in about 39 minutes. Shall I place this order with Tadka Cafe 73?",
+     "steps": [
+      "Checking the cart",
+      "Adding 1 x D1802",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-87R2VPDL is with Tadka Cafe 73. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "book-a-table",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "book a table for two tonight",
+     "genie": "Twiggy is a food delivery app, so I can't book a table, but I can help you order some delicious food for tonight! Let me know what you'd like.",
+     "steps": [
+      "Checking the cart"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "extra-spicy-what",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "make it extra spicy",
+     "genie": "Which dish do you mean? Tell me its name and I will find it.",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "you choose",
+     "genie": "I picked Chilli Paneer because it is extra spicy and will hit the spot. The total is ₹228 and it should arrive in about 26 minutes. Shall I place this order with Chaat Darbar 92?",
+     "steps": [
+      "Checking the cart",
+      "Looking for spicy veg North Indian",
+      "Looking for spicy veg dishes",
+      "Changing D2279 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-FU733RGY is with Chaat Darbar 92. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "around-600",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "I want to spend around 600, surprise me",
+     "genie": "I picked a classic Hyderabadi Chicken Biryani combo that fits your budget nicely. The total is ₹286 and it should arrive in about 24 minutes. Shall I place this order with Tiffin Express 76?",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹600",
+      "Changing D1898 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-YR7QJXF5 is with Tiffin Express 76. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "within-45",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "rogan josh, but it has to be here within 45 min",
+     "genie": "Tadka Cafe 73 has a top-rated Rogan Josh that arrives in under forty minutes. The total is ₹272 and it should arrive in about 39 minutes. Shall I place this order with Tadka Cafe 73?",
+     "steps": [
+      "Checking the cart",
+      "Looking for rogan josh within 45 min",
+      "Adding 1 x D1802",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-ZGRNF24Q is with Tadka Cafe 73. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "same-again",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "medu vada",
+     "genie": "Tiffin Hub 10 se ye crispy medu vada add kar diya hai, breakfast ke liye bilkul perfect hai. The total is ₹341 and it should arrive in about 36 minutes. Shall I place this order with Tiffin Hub 10?",
+     "steps": [
+      "Checking the cart",
+      "Looking for medu vada",
+      "Changing D0232 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-7ESB2EDD is with Tiffin Hub 10. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    },
+    {
+     "user": "order the same again",
+     "genie": "Which dish do you mean? Tell me its name and I will find it.",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "you choose",
+     "genie": "Tiffin Hub 10 se wahi tasty medu vada cart mein daal diya hai. The total is ₹341 and it should arrive in about 36 minutes. Shall I place this order with Tiffin Hub 10?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg medu vada",
+      "Changing D0232 to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-33KNETQV is with Tiffin Hub 10. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dont-ask",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "pls dont ask me anything just send some food under 200",
+     "genie": "Here is a tasty Vada Pav from Spice Point 50 that fits right under your budget. The total is ₹170 and it should arrive in about 24 minutes. Shall I place this order with Spice Point 50?",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dishes under ₹200",
+      "Adding 1 x D1236",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-J8K25KPG is with Spice Point 50. I will post updates here.",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nothing-to-cancel",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "cancel my last order",
+     "genie": "You don't have any orders to cancel yet. Would you like to grab some breakfast?",
+     "steps": [
+      "Checking the cart",
+      "Cancelling the order"
+     ]
+    }
+   ]
+  }
+ ]
+}
