@@ -119,7 +119,7 @@ class Desk:
     hands: Hands
     emit: Emit
     past: Past
-    meal: str
+    moment: str  # "breakfast, 24° and mild outside"
     ideas: list[Idea]
     make_model: Callable = GeminiTurn
     usage: Usage = field(default_factory=Usage)

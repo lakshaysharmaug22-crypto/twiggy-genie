@@ -1,4 +1,4 @@
-import { Plug, SignOut, UserCircle, UsersThree } from "@phosphor-icons/react";
+import { NotePencil, Plug, SignOut, UserCircle, UsersThree } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { api, type Cart, type CartLine, type Me, type Order } from "../api";
 import { useChat } from "../chat";
@@ -76,6 +76,9 @@ export default function Room({ me, first, onMe, onLogOut }: Props) {
       <header className="room-top">
         <Wordmark />
         <nav>
+          <button onClick={chat.startOver} disabled={chat.busy || !chat.turns.length} aria-label="New chat">
+            <NotePencil size={20} /> <span>New chat</span>
+          </button>
           <button onClick={() => setPanel("friends")} className={group.link ? "on" : ""} aria-label="Order with friends">
             <UsersThree size={20} /> <span>Order with friends</span>
           </button>

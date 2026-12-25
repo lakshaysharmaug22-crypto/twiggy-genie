@@ -414,7 +414,12 @@ details:not([open]) .ticket-result {
   }
 
   .room-top nav button {
-    padding-inline: 0.6rem;
+    padding-inline: clamp(0.4rem, 1.6vw, 0.6rem);
+  }
+
+  .room-top,
+  .room-top nav {
+    gap: 0;
   }
 
   .ticket {

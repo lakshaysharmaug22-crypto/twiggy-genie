@@ -41,6 +41,17 @@ test("ask, change, say yes, and follow the delivery", async ({ page }) => {
   }
 });
 
+test("a new chat starts with ideas for this hour, and the usual", async ({ page }) => {
+  await openDemo(page, "hello");
+  await expect(page.getByText(/^Hi Asha!/)).toBeVisible();
+  await page.getByRole("button", { name: "New chat" }).click();
+  await expect(page.getByText(/^Time for (breakfast|lunch|evening snack|dinner|late-night bite)/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose" })).toHaveCount(3);
+  await page.getByRole("button", { name: /^Your usual, Masala Dosa/ }).click();
+  await expect(bill(page).getByText(/^Masala Dosa/)).toBeVisible();
+  await expect(bill(page).getByRole("button", { name: /^Place order for ₹/ })).toBeVisible();
+});
+
 test("a dish with the user's allergen is refused, with something else to choose", async ({ page }) => {
   await openDemo(page, "kung pao chicken");
   const choices = page.getByRole("button", { name: "Choose" });

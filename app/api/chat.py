@@ -92,7 +92,7 @@ async def _reply(
                     hands=hands,
                     emit=emit,
                     past=past,
-                    meal=suggestions.moment().meal,
+                    moment=suggestions.moment().meal + (str(weather) if weather else ""),
                     ideas=ideas,
                 )
                 reply = await answer(desk, message, pick)

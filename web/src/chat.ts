@@ -88,6 +88,7 @@ export interface Chat {
   waitingFor: WaitingFor;
   send: (text: string, pick?: string) => Promise<string>;
   tell: (update: string) => void;
+  startOver: () => void;
 }
 
 /** `onCart` and `onOrder` let the bill beside the chat follow what Genie does. */
@@ -164,6 +165,12 @@ export function useChat(onCart: (cart: Cart) => void, onOrder: (order: Order) =>
     [],
   );
 
+  const startOver = useCallback(() => {
+    if (sending.current) return;
+    conversation.current = null; // the server opens a new one with the next message
+    setTurns([]);
+  }, []);
+
   const last = turns.findLast((turn) => !turn.update);
   return {
     turns,
@@ -172,5 +179,6 @@ export function useChat(onCart: (cart: Cart) => void, onOrder: (order: Order) =>
     waitingFor: last?.usage?.waiting_for ?? "nothing",
     send,
     tell,
+    startOver,
   };
 }

@@ -88,7 +88,7 @@ def system_prompt(desk: "Desk") -> str:
     return SYSTEM.format(
         name=user.name,
         city=user.city,
-        now=datetime.now(INDIA).strftime("%A, %-I:%M %p") + f", time for {desk.meal}",
+        now=datetime.now(INDIA).strftime("%A, %-I:%M %p") + f", time for {desk.moment}",
         diet=user.diet,
         allergies=", ".join(label(a) for a in user.allergens) or "none",
         budget=f"Rs {user.default_budget}" if user.default_budget else "none",

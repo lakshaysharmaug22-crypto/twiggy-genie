@@ -29,6 +29,9 @@ class Weather(NamedTuple):
     kind: str  # rainy, hot, cold or mild
     degrees: int
 
+    def __str__(self) -> str:
+        return f", {self.degrees}° and {self.kind} outside"
+
 
 def moment(now: datetime | None = None) -> Moment:
     hour = (now or datetime.now(INDIA)).hour
