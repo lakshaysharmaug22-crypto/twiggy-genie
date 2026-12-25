@@ -12,3 +12,5 @@ web/dist/
 .vercel/
 *.log
 .DS_Store
+evals/results/ci.*
+evals/results/local.*
