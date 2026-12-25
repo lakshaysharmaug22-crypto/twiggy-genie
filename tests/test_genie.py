@@ -848,6 +848,21 @@ def test_a_model_that_just_failed_gets_a_rest(monkeypatch, error, seconds):
     assert llm.GeminiTurn("", [], [])._models == ["small"]
 
 
+def test_one_turn_never_asks_the_same_question_twice(site, make_user):
+    """When the model gives up, the rules start again. They showed the same search a second time."""
+    with db.tx() as conn:
+        token = accounts.issue_token(conn, make_user("veg").id, "web")
+
+    async def look():
+        async with Hands(token, lambda *_: None) as hands:
+            dosa = await hands.use("search_restaurants", {"query": "dosa"})
+            await hands.use("search_restaurants", {"query": "idli"})
+            again = await hands.use("search_restaurants", {"query": "dosa"})
+            return hands.calls, again is dosa, hands.last_search == dosa.data["restaurants"]
+
+    assert asyncio.run(look()) == (2, True, True)
+
+
 def test_when_the_model_is_down_the_planner_takes_over(site, make_user):
     reply, _, memory = turn(site, make_user("veg"), "masala dosa", NoModel("quota"))
     assert "Masala Dosa" in reply

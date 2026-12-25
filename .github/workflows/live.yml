@@ -9,6 +9,20 @@ on:
         default: https://twiggy-genie-pearl-kappa.vercel.app
 
 jobs:
+  # How long a visitor waits for the first page, and for the first answer from the database.
+  speed:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for n in 1 2 3; do
+            curl -s -o page.html -D head.txt -H 'Accept: text/html' \
+              -w "page: %{http_code}, first byte after %{time_starttransfer} s\n" "$URL/"
+          done
+          grep -iE "^(cache-control|x-vercel-cache|x-vercel-id|age|content-type):" head.txt
+          curl -s -o /dev/null -w "database: first byte after %{time_starttransfer} s\n" "$URL/api/health"
+        env:
+          URL: ${{ inputs.url }}
+
   # The official MCP client places, tracks and cancels one order.
   inspector:
     runs-on: ubuntu-latest

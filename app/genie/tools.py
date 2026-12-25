@@ -69,6 +69,7 @@ class Hands:
         self._stack = AsyncExitStack()
         self._tools: list[dict] = []
         self.calls = 0
+        self._looked_up: dict[str, Outcome] = {}
         self.seen: dict[str, dict] = {}  # every dish a tool returned this turn, by id
         self.names: dict[str, str] = {}  # dish and restaurant names by id, so the trace is readable
         self.last_search: list[dict] | None = None  # the restaurants it returned
@@ -114,6 +115,10 @@ class Hands:
         self, tool: str, arguments: dict | None = None, heard: Heard | None = None, quantity: int = 1
     ) -> Outcome:
         args = tighten(tool, arguments or {}, heard or Heard(), quantity)
+        question = f"{tool} {json.dumps(args, sort_keys=True)}"
+        if question in self._looked_up:  # the rules repeat what the model has looked up before it gave up
+            self._remember(self._looked_up[question])
+            return self._looked_up[question]
         self.calls += 1
         step = {
             "id": self.calls,
@@ -128,6 +133,11 @@ class Hands:
         data = _refusal(result.content[0].text) if result.is_error else result.structured_content
         outcome = Outcome(tool, args, not result.is_error, data)
         self._remember(outcome)
+        if tool in (
+            "search_restaurants",
+            "get_menu",
+        ):  # the same question has the same answer all through a turn
+            self._looked_up[question] = outcome
         self._emit(
             "step",
             step
