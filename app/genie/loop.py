@@ -59,6 +59,9 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
         desk.usage = desk.model.usage
         for call in _first_calls(desk, message):
             desk.model.already([(call, await _run(desk, call, message))])
+        if desk.hands.found_nothing:  # no pizza in town: have something else ready to offer
+            call = ToolCall("search_restaurants", {}, "first_others")
+            desk.model.already([(call, await _run(desk, call, message))])
     if fix:
         desk.changes.clear()
         desk.model.tell(
@@ -116,14 +119,15 @@ def _show_what_was_found(desk: Desk, text: str) -> None:
     idle = not desk.hands.cart["lines"] and not desk.hands.order_seen and desk.memory.waiting_for != "choice"
     if not idle:
         return
-    talks_about = [r for r in desk.hands.last_search if r["name"] in text]
+    places = desk.hands.last_search or []
+    talks_about = [r for r in places if r["name"] in text]
     if talks_about:  # "the two best biryanis" have the same name, so here every restaurant counts
         found = [
             r["dishes"][0] | {"restaurant_id": r["restaurant_id"], "restaurant_name": r["name"]}
             for r in talks_about
         ]
     else:
-        found = different_dishes(desk.hands.last_search)
+        found = different_dishes(places)
     if fits := [dish for dish in found if dish["can_order"]][:3]:
         desk.offer(fits)
 

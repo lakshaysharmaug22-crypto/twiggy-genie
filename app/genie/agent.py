@@ -34,6 +34,7 @@ from app.genie.claims import (
     dishes_claimed,
     is_supported,
     names_a_dish,
+    without_budget_claims,
     without_health_claims,
     without_questions,
     without_times,
@@ -316,6 +317,8 @@ async def work(state: Turn, runtime: Node) -> dict:
         say = await ask_model(desk, state["message"], state.get("aside"), state.get("fix"))
     if say is None:
         await _take_back(desk)
+        if not party(state["message"]):  # the app then says that the AI did not answer
+            desk.usage.failed = desk.usage.failed or ["no model is set up"]
         say = await _with_rules(desk, state)
     desk.memory.asked = False
     return {"say": say, "fix": None}
@@ -458,6 +461,8 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
             say = phrases.choices(len(desk.memory.on_screen), desk.memory.hinglish)
     if desk.memory.waiting_for in ("yes", "second_yes"):
         say = without_times(without_questions(say))
+        if desk.memory.over_budget:
+            say = without_budget_claims(say)
         if desk.edits and not names_a_dish(say, [line["name"] for line in desk.hands.cart["lines"]]):
             say = (
                 f"{phrases.cart_now(desk.hands.cart, desk.memory.hinglish)} {say}".strip()

@@ -26,6 +26,13 @@ _WHEN = re.compile(
 )
 
 
+_IN_BUDGET = re.compile(
+    r"(?:,|,? and|,? which (?:is|are)|,? that(?:'s| is| are))? (?:also |still |well |comfortably )?"
+    r"(?:within|under|inside|in|fits?(?: into| in| within)?) (?:your|the) (?:\w+ )?(?:budget|limit)\b",
+    re.IGNORECASE,
+)
+
+
 def without_questions(text: str) -> str:
     """When code asks "shall I place this order?", nothing else may ask: a plain yes must have one meaning."""
     return " ".join(s for s in _SENTENCE.split(text) if not s.endswith("?"))
@@ -34,6 +41,11 @@ def without_questions(text: str) -> str:
 def without_times(text: str) -> str:
     """The bill under it says when the food arrives, so ", arriving in 28 minutes" would be there twice."""
     return _WHEN.sub("", text)
+
+
+def without_budget_claims(text: str) -> str:
+    """The model wrote "within your budget" above a bill that was over it."""
+    return _IN_BUDGET.sub("", text)
 
 
 def without_health_claims(text: str) -> str:

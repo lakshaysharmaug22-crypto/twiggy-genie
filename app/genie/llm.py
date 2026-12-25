@@ -98,16 +98,13 @@ class GeminiTurn:
         settings = get_settings()
         if not settings.gemini_api_key:
             raise NoModel("no GEMINI_API_KEY")
-        self.usage = Usage()
-        now = time.monotonic()
-        self._models = []
         self._relay = only == "relay"
         self._signed_by: str | None = None  # whose signatures are in the conversation
-        for model in (m for m in settings.model_chain if only in (None, "relay", m)):
-            if _resting_until.get(model, 0) < now:
-                self._models.append(model)
-            else:
-                self.usage.failed.append(f"{model}: resting after a failure")
+        chain = [m for m in settings.model_chain if only in (None, "relay", m)]
+        rest = {m: _resting_until.get(m, 0) - time.monotonic() for m in chain}
+        # When all of them rest, one that was only busy gets another try. One without quota is no use.
+        self._models = [m for m in chain if rest[m] <= 0] or [m for m in chain if rest[m] <= 60]
+        self.usage = Usage(failed=[f"{m}: resting after a failure" for m in chain if m not in self._models])
         self._client = genai.Client(
             api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=CALL_SECONDS * 1000)
         )

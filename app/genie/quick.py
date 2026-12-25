@@ -152,7 +152,8 @@ def choice(message: str, offered: list[dict]) -> int | None:
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
 _TRACK = re.compile(r"\b(?:track|where is|where's|status|kahan|kaha)\b.*\b(?:order|food|khana)\b|\btrack\b")
 _WHERE = re.compile(  # about the order, when there is nothing else on screen
-    r"\bwhere(?:'s| is) (?:it|my|the)\b|\b(?:late|delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|\bkab (?:tak )?\w+ga\b"
+    r"\bwhere(?:'s| is) (?:it|my|the)\b|\b(?:late|delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
+    r"\bhow (?:long|soon|much longer)\b|\bwhen (?:will|does|is) (?:it|my)\b|\bkab (?:tak )?\w+ga\b|\bkitn[ae] (?:time|der)\b"
 )
 _ORDER_ID = re.compile(r"\bTWG-[A-Z0-9]{8}\b", re.IGNORECASE)
 _MY_PROFILE = re.compile(
@@ -188,8 +189,7 @@ def question(message: str, lines: list[dict], offered: list[dict]) -> str | None
     nothing_here = not lines and not offered  # so "how long will it take?" is about an order
     if _CANCEL.search(text) or (is_cancel(text) and not lines):
         return "cancel"
-    about_order = _WHERE.search(text) or asks_about_it(text)
-    if _TRACK.search(text) or (nothing_here and about_order and not food_words(text)):
+    if _TRACK.search(text) or (nothing_here and _WHERE.search(text) and not food_words(text)):
         return "track"
     if asks_for_help(text):
         return "help"

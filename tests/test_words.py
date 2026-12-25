@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.genie.claims import without_health_claims, without_times
+from app.genie.claims import without_budget_claims, without_health_claims, without_times
 from app.genie.faq import (
     ADDRESS,
     COUPON,
@@ -602,3 +602,8 @@ def test_the_time_is_said_once():
     said = "Added a fiery Schezwan Fried Rice from Royal Co 19, arriving in 28 minutes. Enjoy!"
     assert without_times(said) == "Added a fiery Schezwan Fried Rice from Royal Co 19. Enjoy!"
     assert without_times("A dosa that will arrive in just 20 minutes.") == "A dosa."
+
+
+def test_over_budget_is_not_called_within_budget():
+    said = "I have swapped those for two Masala Dosa, which are milder and within your budget."
+    assert without_budget_claims(said) == "I have swapped those for two Masala Dosa, which are milder."

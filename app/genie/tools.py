@@ -71,7 +71,7 @@ class Hands:
         self.calls = 0
         self.seen: dict[str, dict] = {}  # every dish a tool returned this turn, by id
         self.names: dict[str, str] = {}  # dish and restaurant names by id, so the trace is readable
-        self.last_search: list[dict] = []  # the restaurants it returned
+        self.last_search: list[dict] | None = None  # the restaurants it returned
         self.only_close: set[str] = set()  # dishes and restaurants that came up without matching a search
         self._matched: set[str] = set()  # and those that did match one
         self.cart: dict = {"lines": [], "restaurant_id": None, "total": 0}
@@ -142,6 +142,11 @@ class Hands:
     @property
     def dishes_seen(self) -> set[str]:
         return {dish["name"] for dish in self.seen.values()}
+
+    @property
+    def found_nothing(self) -> bool:
+        """The last search had no result at all, not even something close."""
+        return self.last_search == []
 
     @property
     def cart_restaurant(self) -> str | None:
