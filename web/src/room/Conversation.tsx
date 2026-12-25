@@ -39,6 +39,11 @@ export default function Conversation({ me, chat }: { me: Me; chat: Chat }) {
     <main className="talk">
       <div className="talk-scroll">
         <div className="talk-column">
+          {!chat.ready && turns.length === 0 && (
+            <p className="thinking" role="status">
+              Opening your chat
+            </p>
+          )}
           {chat.ready && turns.length === 0 && <Ideas me={me} onChoose={(name, id) => say(name, id)} />}
           {turns.map((turn, i) =>
             turn.update ? (

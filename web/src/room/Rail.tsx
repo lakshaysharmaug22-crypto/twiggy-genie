@@ -15,7 +15,7 @@ export default function Rail({ steps, usage, open }: { steps: Step[]; usage?: Us
         <CaretDown size={14} weight="bold" className={shown ? "" : "turned"} />
         {steps.length} tool {steps.length === 1 ? "call" : "calls"}
         {usage && ` in ${(usage.ms / 1000).toFixed(1)} s`}
-        {usage && (usage.models.length ? `, ${usage.models.join(" and ")}` : ", rules only")}
+        {usage && `, ${whoAnswered(usage)}`}
         {refused > 0 && <em>{refused} refused by the rules</em>}
       </button>
       {shown && (
@@ -43,4 +43,10 @@ export default function Rail({ steps, usage, open }: { steps: Step[]; usage?: Us
       )}
     </section>
   );
+}
+
+/** Many answers need no AI at all. That is different from an AI that was asked and did not answer. */
+function whoAnswered({ models, failed }: Usage): string {
+  if (models.length) return models.join(" and ");
+  return failed?.length ? "by plain rules, because the AI was busy" : "no AI needed";
 }

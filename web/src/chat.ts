@@ -28,7 +28,8 @@ export type WaitingFor = "nothing" | "answer" | "choice" | "yes" | "second_yes";
 export interface Usage {
   tool_calls: number;
   ms: number;
-  models: string[];
+  models: string[]; // the ones that answered
+  failed?: string[]; // the ones that did not
   waiting_for: WaitingFor;
 }
 

@@ -12,6 +12,7 @@
   gap: 1rem;
   padding: 0.7rem clamp(0.9rem, 2vw, 1.6rem);
   border-bottom: 1px solid var(--steel-line);
+  container-type: inline-size;
 
   .sprig {
     fill: var(--leaf);
@@ -30,6 +31,14 @@
     padding: 0.15rem 0.75rem 0.05rem;
     border-radius: 0.6rem;
     font-weight: 560;
+    white-space: nowrap;
+  }
+
+  /* The bill takes its share of the window, so the room for words depends on this bar and not on the screen. */
+  @container (max-width: 45rem) {
+    nav span {
+      display: none;
+    }
   }
 
   nav button:hover {
@@ -107,6 +116,11 @@
     text-align: left;
     animation: dots 1.2s steps(4) infinite;
   }
+}
+
+.opening {
+  align-self: center;
+  justify-self: center;
 }
 
 @keyframes dots {
@@ -407,10 +421,6 @@ details:not([open]) .ticket-result {
 @media (max-width: 900px) {
   .room {
     grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
-  }
-
-  .room-top nav span {
-    display: none;
   }
 
   .room-top nav button {
