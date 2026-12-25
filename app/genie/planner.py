@@ -18,6 +18,8 @@ _SWAP = re.compile(
 _LESS_SPICY = re.compile(r"\b(?:less spicy|milder|kam teekha|kam tikha|not (?:so |too )?spicy)\b")
 _TRACK = re.compile(r"\b(?:track|where is|where's|status|kahan|kaha)\b.*\b(?:order|food|khana)\b|\btrack\b")
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
+_ONE_MORE = re.compile(r"\b(?:one more|another one|ek aur)\b")
+_AMOUNT_OF = re.compile(r"\bmake the\b")  # "make the biryani two"
 _USUAL = re.compile(r"\b(?:usual|same as last time|last order|pichli baar|hamesha wala|wahi wala)\b")
 _ORDER_ID = re.compile(r"\bTWG-[A-Z0-9]{8}\b", re.IGNORECASE)
 
@@ -94,10 +96,14 @@ async def work(
             return await _swap(hands, swap[1], swap[2], text, heard, lines, hinglish)
         if _LESS_SPICY.search(text) and not foods:
             return await _swap(hands, "", text, text, heard, lines, hinglish)
+        if _ONE_MORE.search(text) and (line := _which_line(text, lines)):
+            return await _set_amount(hands, line, line["quantity"] + 1, heard, hinglish)
         new_amount = 0 if _REMOVE.search(text) else many
         only_a_number = not foods and listen(message) == Heard()  # "do plate kar do"
-        if new_amount == 0 or (many and (points_back(text) or only_a_number)):
-            return await _set_amount(hands, text, new_amount, heard, lines, hinglish)
+        if new_amount == 0 or (many and (points_back(text) or _AMOUNT_OF.search(text) or only_a_number)):
+            if line := _which_line(text, lines):
+                return await _set_amount(hands, line, new_amount, heard, hinglish)
+            return phrases.not_in_cart(foods[0], hands.cart, hinglish)
     elif offered and many and points_back(text):
         return await _add(hands, offered[0], many, heard, hinglish)
 
@@ -107,8 +113,11 @@ async def work(
         )
         return _after_adding(outcome, hinglish)
 
-    if lost and not foods:
-        found = await hands.use("search_restaurants", {"query": base_name(lost[0])}, heard)
+    if lost:  # "I'm allergic to peanuts, get me a dosa": the dosa if there is one, else something like before
+        for food in [*foods, base_name(lost[0])]:
+            found = await hands.use("search_restaurants", {"query": food}, heard)
+            if found.ok and found.data["exact_match"]:
+                break
         return await _offer(hands, found.data, "", many or 1, heard, hinglish, show)
 
     named = dishes_named(message)[:4] or [("", None)]
@@ -183,8 +192,8 @@ async def _offer(hands: Hands, data: dict, why: str, many: int, heard: Heard, hi
     if not options:  # look again with the same rules but without the dish name
         found = await hands.use("search_restaurants", {}, heard, many)
         options = _different_dishes(found.data.get("restaurants", []))
-    if not options:
-        return why
+        if not options:
+            return f"{why} {_reason(found.data)}".strip()
     show(options)
     return phrases.offer(why, hinglish)
 
@@ -234,12 +243,7 @@ def _which_line(text: str, lines: list[dict]) -> dict | None:
     return None if food_words(text) else lines[-1]
 
 
-async def _set_amount(
-    hands: Hands, text: str, amount: int, heard: Heard, lines: list[dict], hinglish: bool
-) -> str:
-    line = _which_line(text, lines)
-    if line is None:
-        return phrases.not_in_cart(food_words(text)[0], hands.cart, hinglish)
+async def _set_amount(hands: Hands, line: dict, amount: int, heard: Heard, hinglish: bool) -> str:
     outcome = await hands.use(
         "add_to_cart", {"dish_id": line["dish_id"], "quantity": amount, "mode": "set"}, heard
     )

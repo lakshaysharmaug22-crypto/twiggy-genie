@@ -79,10 +79,38 @@ _AVOID_BEFORE = re.compile(
 _AVOID_AFTER = re.compile(
     rf"\b({_THING})\s*-?\s*(?:free|allergy|allergies|allergic|se allergy|nahi|nahin|mat)\b"
 )
-# After "allergic to" any word counts, even one restaurants do not label, such as mustard.
-_ALLERGIC_TO = re.compile(
-    r"\b(?:allergic to|allergy to|allergy of|intolerant to)\s+([a-z ,&]+?)(?:[.!?;]|\bbut\b|\bso\b|$)"
+_ALLERGIC_TO = re.compile(r"\b(?:allergic to|allergy to|allergy of|intolerant to)\b")
+_JOINERS = {",", "&", "and", "or", "aur", "ya"}
+_SENTENCE_GOES_ON = set(
+    """
+    . ! ? ; get give order i im me want need please find show make suggest so but can could would today
+    tonight kuch bhai for in with because since when instead a my we he she it you what which something
+    anything nothing have has had is are do does
+    """.split()
 )
+
+
+def _allergic_to(text: str) -> tuple[list[str], str]:
+    """The foods after "allergic to", and the text without them. Any food counts, even one restaurants do not label.
+
+    'i am allergic to mustard and sesame, get me a dosa' -> ['mustard', 'sesame'], 'i am , , get me a dosa'
+    """
+    foods: list[str] = []
+    while found := _ALLERGIC_TO.search(text):
+        items: list[list[str]] = [[]]
+        end = found.end()
+        for token in re.finditer(r"[a-z]+|[,&.!?;]", text[found.end() :]):
+            if token[0] in _SENTENCE_GOES_ON:
+                break
+            if token[0] in _JOINERS:
+                items.append([])
+            elif token[0] not in ("any", "the", "all"):
+                items[-1].append(token[0])
+            end = found.end() + token.end()
+        foods += [" ".join(words) for words in items if words]
+        text = f"{text[: found.start()]}, {text[end:]}"
+    return foods, text
+
 
 _PERSON = r"(?:i am|i'm|im|we are|we're|main|mai|hum|i eat|i only eat|only|pure|strictly)"
 _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
@@ -130,12 +158,12 @@ def listen(message: str) -> Heard:
             break
 
     named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(text)]
-    named += [m[1] for m in _ALLERGIC_TO.finditer(text)]
     things = [
         re.sub(r"^(?:any|the|no)\s+", "", t.strip())
         for n in named
         for t in re.split(r",|&|\band\b|\bor\b|\baur\b|\bya\b", n)
     ]
+    things += _allergic_to(text)[0]
     heard.avoid.extend(a for a in read_allergens(things) if a not in heard.avoid)
     return heard
 
@@ -147,11 +175,10 @@ _PEOPLE = re.compile(
 
 def without_rules(message: str) -> str:
     """The message with every phrase `listen` understood taken out. What remains is about the food itself."""
-    text = " ".join(message.lower().replace("’", "'").split())
+    text = _allergic_to(" ".join(message.lower().replace("’", "'").split()))[1]
     for pattern in (
         _AVOID_BEFORE,
         _AVOID_AFTER,
-        _ALLERGIC_TO,
         _LIMIT_BEFORE,
         _LIMIT_AFTER,
         _MINUTES,
@@ -257,19 +284,32 @@ def is_vague(message: str) -> bool:
     return not any(w in CUISINE_WORDS or len(w) > 1 for w in words)
 
 
+_COUNT = rf"(\d{{1,2}}|{'|'.join(NUMBER_WORDS)})"
+_HOW_MANY = [
+    re.compile(pattern)
+    for pattern in (
+        rf"\bmake (?:it|that|them|the [a-z ]+?)\s+{_COUNT}\b",
+        rf"\b(?:quantity|x)\s+{_COUNT}\b",
+        rf"\bfor {_COUNT}\b(?!\s*(?:min|rupee|rs\b|hour))",
+        rf"\b{_COUNT}\s+(?:plates?|portions?|servings?|people|log|of (?:it|them|those|that))\b",
+        # right after a word that asks for food: "just place 12 masala dosas", "and two naans"
+        rf"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please)\s+){_COUNT}"
+        r"\s+(?!min|rupee|rs\b|hour|km\b|star|more\b)[a-z]",
+    )
+]
+# In Hinglish "do" is two: "bhai do dosa bhejo". In English it is a verb, so what follows matters.
+_DO_IS_TWO = re.compile(
+    r"\bdo plate\b|(?:^|\b(?:bhai|yaar|mujhe|aur)\s+)do (?!it\b|you\b|that\b|not\b|this\b|the\b|we\b|they\b)[a-z]{3,}"
+)
+
+
 def quantity(message: str) -> int | None:
     """How many: "10 paneer biryanis", "for two", "make it 3", "2 plate". None when it is not said."""
-    text = message.lower()
-    numbers = "|".join(NUMBER_WORDS)
-    patterns = (
-        rf"\b(?:make (?:it|that|them)|quantity|for|x)\s+(\d{{1,2}}|{numbers})\b(?!\s*(?:min|rupee|rs|hour))",
-        rf"\b(\d{{1,2}}|{numbers})\s+(?:plates?|portions?|servings?|people|log|of (?:it|them|those|that))\b",
-        rf"^(?:please )?(?:order|get|add|i want|i need|send|bring|mangwao)?\s*(?:me )?(\d{{1,2}}|{numbers})\s+[a-z]",
-    )
-    for pattern in patterns:
-        if match := re.search(pattern, text):
+    text = message.lower().strip()
+    for pattern in _HOW_MANY:
+        if match := pattern.search(text):
             return NUMBER_WORDS.get(match[1]) or int(match[1])
-    return 2 if re.search(r"\b(?:double (?:it|that)|do plate)\b", text) else None
+    return 2 if re.search(r"\bdouble (?:it|that)\b", text) or _DO_IS_TWO.search(text) else None
 
 
 def in_hinglish(message: str) -> bool:

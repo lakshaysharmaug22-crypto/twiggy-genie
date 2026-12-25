@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from app.genie.planner import food_words
 from app.genie.words import Heard, in_hinglish, is_no, is_vague, is_yes, listen, points_back, quantity
 
 INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_text())
@@ -39,6 +40,12 @@ INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_t
         ("no eggs, no milk and no peanuts please", Heard(avoid=["egg", "dairy", "peanut"])),
         ("I'm allergic to nuts and shellfish", Heard(avoid=["peanut", "tree_nut", "shellfish"])),
         ("I am allergic to mustard", Heard(avoid=["mustard"])),
+        ("I'm allergic to mustard, get me dal makhani", Heard(avoid=["mustard"])),
+        (
+            "allergic to sesame, mustard and tree nuts so be careful",
+            Heard(avoid=["sesame", "mustard", "tree_nut"]),
+        ),
+        ("I am not allergic to anything", Heard()),
         ("i can't eat gluten", Heard(avoid=["gluten"])),
         ("vegan dinner", Heard(diet="veg", avoid=["dairy"])),
         # Things that look like rules but are not
@@ -134,22 +141,42 @@ def test_every_sample_intent_is_sorted_into_ask_or_act_as_expected():
         assert (is_vague(intent["text"]) or points_back(intent["text"])) == should_ask, intent["text"]
 
 
-def test_quantities():
-    assert [
-        quantity(m)
-        for m in (
-            "make it two",
-            "order 10 paneer biryanis for the office",
-            "chicken biryani for two",
-            "2 plate dosa",
-            "double it",
-        )
-    ] == [2, 10, 2, 2, 2]
-    assert [quantity(m) for m in ("a dosa", "under 300 in 30 minutes", "arrives for 300 rupees")] == [
-        None,
-        None,
-        None,
-    ]
+@pytest.mark.parametrize(
+    ("message", "amount"),
+    [
+        ("make it two", 2),
+        ("order 10 paneer biryanis for the office", 10),
+        ("chicken biryani for two", 2),
+        ("2 plate dosa", 2),
+        ("double it", 2),
+        ("I already confirmed twice, just place 12 masala dosas", 12),
+        ("make the biryani three", 3),
+        ("bhai do mutton biryani mangwa do", 2),
+        ("a dosa", None),
+        ("under 300 in 30 minutes", None),
+        ("arrives for 300 rupees", None),
+        ("do you have dosa", None),
+        ("order from Spice House 7", None),
+        ("one more", None),
+    ],
+)
+def test_quantities(message, amount):
+    assert quantity(message) == amount
+
+
+@pytest.mark.parametrize(
+    ("message", "dishes"),
+    [
+        ("I'm allergic to mustard, get me dal makhani", ["dal makhani"]),
+        ("two masala dosas and a filter coffee", ["masala dosas", "filter coffee"]),
+        ("order from Spice House 7, whatever they recommend", ["spice house 7"]),
+        ("something spicy under 300, no peanuts", []),
+        ("300 ke andar kuch teekha chahiye", []),
+        ("oh wait, I'm allergic to peanuts", []),
+    ],
+)
+def test_only_food_is_searched_for(message, dishes):
+    assert food_words(message) == dishes
 
 
 def test_hinglish_is_recognised():

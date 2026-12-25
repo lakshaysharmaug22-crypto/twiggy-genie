@@ -92,6 +92,25 @@ def test_an_allergy_mentioned_late_clears_the_cart(talk):
     assert "peanut" not in yes.preview["cart"]["lines"][0]["allergens"]
 
 
+def test_a_diet_mentioned_late_offers_something_like_the_first_dish(talk):
+    anyone = {"diet": "nonveg", "allergens": [], "city": "Mumbai"}
+    first, sorry = talk(anyone, "chicken biryani", "sorry, make it vegetarian, my mom is eating too")
+    assert first.preview["cart"]["lines"][0]["veg_type"] == "nonveg"
+    assert "I took Hyderabadi Chicken Biryani" in sorry.text
+    assert all("Biryani" in dish["name"] and dish["veg_type"] == "veg" for dish in sorry.options)
+
+
+def test_an_allergen_nobody_labels_comes_with_a_warning(talk):
+    [ask] = talk(VEG, "I'm allergic to mustard, get me dal makhani")
+    assert ask.preview["cart"]["lines"][0]["name"].startswith("Dal Makhani")
+    assert "Restaurants do not label mustard" in ask.text
+
+
+def test_one_more_adds_one(talk):
+    *_, more = talk(VEG, "two masala dosas", "one more")
+    assert more.preview["cart"]["lines"][0]["quantity"] == 3
+
+
 def test_hinglish_in_hinglish_out(talk):
     ask, two, done = talk(
         VEG | {"city": "Mumbai"}, "300 ke andar kuch teekha chahiye", "do plate kar do", "haan"

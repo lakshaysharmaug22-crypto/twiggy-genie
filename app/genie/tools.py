@@ -190,11 +190,17 @@ def _rupees(value: Any) -> Iterator[int]:
 
 
 def _refusal(text: str) -> dict:
+    """The refusal a tool sent, or a plain sentence when the tool itself broke."""
     try:
         body = json.loads(text)
-        return body if isinstance(body, dict) else {"error": "TOOL_ERROR", "message": text}
     except ValueError:
-        return {"error": "TOOL_ERROR", "message": text}
+        body = None
+    if isinstance(body, dict) and "error" in body:
+        return body
+    return {
+        "error": "TOOL_ERROR",
+        "message": "Something went wrong at Twiggy. Nothing was changed, please try again.",
+    }
 
 
 def _simple(schema: dict) -> dict:

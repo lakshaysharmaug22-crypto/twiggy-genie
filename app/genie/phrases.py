@@ -1,6 +1,7 @@
 """Sentences Genie says without a model. Anything about money or an order's state is always one of these."""
 
 import re
+from collections.abc import Sequence
 
 from app.rules.limits import SECOND_YES_ABOVE
 from app.services.catalog import base_name
@@ -12,39 +13,42 @@ def rupees(amount: int) -> str:
     return f"₹{amount:,}"
 
 
-def ask_to_place(preview: dict, hinglish: bool, over_limit: int | None = None) -> str:
+def ask_to_place(
+    preview: dict, hinglish: bool, over_limit: int | None = None, not_labelled: Sequence[str] = ()
+) -> str:
     """Every fact the user should know before saying yes, then the question."""
     total, budget, place = (
         preview["total"],
         preview["cart"]["default_budget"],
         preview["cart"]["restaurant_name"],
     )
+    eta, twice, foods = preview["eta_minutes"], preview["needs_second_yes"], ", ".join(not_labelled)
     above = []
     if hinglish:
         if over_limit:
             above.append(f"aapke bataye {rupees(over_limit)} se zyada")
         if preview["over_budget"]:
             above.append(f"aapke {rupees(budget)} budget se {rupees(total - budget)} zyada")
-        text = f"Total {rupees(total)}, lagbhag {preview['eta_minutes']} minute mein aa jayega."
-        text += f" Yeh {' aur '.join(above)} hai." if above else ""
-        text += (
-            f" {rupees(SECOND_YES_ABOVE)} se upar hai, isliye do baar confirm karna hoga."
-            if preview["needs_second_yes"]
-            else ""
-        )
-        return f"{text} {place} se order kar doon?"
-    if over_limit:
-        above.append(f"above the {rupees(over_limit)} you asked for")
-    if preview["over_budget"]:
-        above.append(f"{rupees(total - budget)} above your usual {rupees(budget)} budget")
-    text = f"The total is {rupees(total)} and it should arrive in about {preview['eta_minutes']} minutes."
-    text += f" That is {' and '.join(above)}." if above else ""
-    text += (
-        f" It is also above {rupees(SECOND_YES_ABOVE)}, so I will ask you twice."
-        if preview["needs_second_yes"]
-        else ""
-    )
-    return f"{text} Shall I {'still ' if above else ''}place this order with {place}?"
+        facts = [
+            f"Total {rupees(total)}, lagbhag {eta} minute mein aa jayega.",
+            f"Yeh {' aur '.join(above)} hai." if above else "",
+            f"{rupees(SECOND_YES_ABOVE)} se upar hai, isliye do baar confirm karna hoga." if twice else "",
+            f"Restaurant {foods} ka label nahi lagate, unse pooch lijiye." if foods else "",
+            f"{place} se order kar doon?",
+        ]
+    else:
+        if over_limit:
+            above.append(f"above the {rupees(over_limit)} you asked for")
+        if preview["over_budget"]:
+            above.append(f"{rupees(total - budget)} above your usual {rupees(budget)} budget")
+        facts = [
+            f"The total is {rupees(total)} and it should arrive in about {eta} minutes.",
+            f"That is {' and '.join(above)}." if above else "",
+            f"It is also above {rupees(SECOND_YES_ABOVE)}, so I will ask you twice." if twice else "",
+            f"Restaurants do not label {foods}, so please check that with them." if foods else "",
+            f"Shall I {'still ' if above else ''}place this order with {place}?",
+        ]
+    return " ".join(fact for fact in facts if fact)
 
 
 def costs_more(total: int, limit: int, hinglish: bool) -> str:
@@ -58,6 +62,12 @@ def ask_again(total: int, hinglish: bool) -> str:
     if hinglish:
         return f"Ek baar aur confirm kar dijiye: total {rupees(total)} hai, {rupees(SECOND_YES_ABOVE)} se zyada. Pakka order kar doon?"
     return f"Just to be sure: this is {rupees(total)}, above {rupees(SECOND_YES_ABOVE)}. Do you still want me to place it?"
+
+
+def try_again(hinglish: bool) -> str:
+    if hinglish:
+        return "Order lagate waqt kuch gadbad ho gayi. Dobara koshish karoon? Do baar order nahi lagega."
+    return "Something went wrong while placing it. Shall I try again? It cannot be ordered twice."
 
 
 def placed(order: dict, hinglish: bool) -> str:

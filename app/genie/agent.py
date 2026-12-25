@@ -39,7 +39,7 @@ from app.genie.words import (
     points_back,
     quantity,
 )
-from app.rules.food import problems, stricter
+from app.rules.food import problems, stricter, unrecorded
 from app.rules.limits import SECOND_YES_ABOVE
 from app.services.accounts import User
 from app.services.memory import Usual
@@ -171,6 +171,8 @@ async def _take_out_unsafe(desk: Desk) -> dict:
 
 
 def route(state: Turn, runtime: Node) -> str:
+    if state.get("lost"):  # a dish just had to leave the cart: that is what this message is about
+        return "work"
     return decide(state["message"], runtime.context.memory, runtime.context.hands.cart["lines"])
 
 
@@ -197,6 +199,8 @@ async def place(state: Turn, runtime: Node) -> dict:
     if outcome.data["error"] == "CONFIRM_AGAIN":
         memory.waiting_for = "second_yes"
         return {"question": phrases.ask_again(outcome.data["total"], memory.hinglish)}
+    if outcome.data["error"] == "TOOL_ERROR":  # trying the same id again is safe: it can only place one order
+        return {"question": phrases.try_again(memory.hinglish)}
     memory.waiting_for, memory.confirmation_id = "nothing", None
     if outcome.data["error"] in ("CONFIRMATION_EXPIRED", "CART_CHANGED", "BAD_CONFIRMATION"):
         desk.hands.cart_changed = True  # makes `check` preview the cart again
@@ -354,7 +358,8 @@ async def check(state: Turn, runtime: Node) -> dict:
     memory.waiting_for, memory.confirmation_id = "yes", seen["confirmation_id"]
     memory.over_budget, memory.offered = seen["over_budget"], []
     desk.emit("preview", seen)
-    return {"question": phrases.ask_to_place(seen, memory.hinglish, over_limit), "fix": None}
+    not_labelled = unrecorded([*desk.user.allergens, *desk.heard.avoid])
+    return {"question": phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled), "fix": None}
 
 
 def after_check(state: Turn) -> str:

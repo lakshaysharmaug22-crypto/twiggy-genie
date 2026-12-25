@@ -10,6 +10,7 @@ from starlette.routing import Route
 
 from app import db, mcp_server
 from app.api import auth, chat, commerce, groups
+from app.config import get_settings
 from app.errors import Refused
 
 # Genie talks to /mcp through an in-process client, which would log a line per tool call.
@@ -49,7 +50,12 @@ def health() -> dict:
         counts = conn.execute(
             "select (select count(*) from restaurants) as restaurants, (select count(*) from dishes) as dishes"
         ).fetchone()
-    return {"ok": True, **counts}
+    settings = get_settings()
+    return {
+        "ok": True,
+        **counts,
+        "genie": settings.model_chain[0] if settings.gemini_api_key else "rules only",
+    }
 
 
 # A plain route, not a mount: a mount would redirect /mcp to /mcp/, and MCP clients do not follow that well.
