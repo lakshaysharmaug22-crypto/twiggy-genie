@@ -1,0 +1,150 @@
+"""Chat with Genie over server-sent events.
+
+conversation  its id, sent first
+heard         limits and safety rules Genie picked up from the message
+step          one tool call: running, then done or refused, with a readable label
+token         a piece of the reply as the model writes it
+replace       the reply so far should be replaced by this text
+options | cart | preview | order   data for the cards on screen
+done          the final reply and what the turn cost
+"""
+
+import asyncio
+import json
+import logging
+import time
+from collections.abc import AsyncIterator
+from dataclasses import asdict
+
+import anyio
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from app import db
+from app.api.deps import Conn, SignedIn, session_token
+from app.services import accounts, chats, memory, suggestions
+from app.services.accounts import User
+
+router = APIRouter(prefix="/api", tags=["genie"])
+log = logging.getLogger(__name__)
+
+
+class ChatMessage(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+    conversation_id: str | None = None
+
+
+@router.get("/chat")
+def last_chat(user: SignedIn, conn: Conn) -> dict | None:
+    return chats.latest(conn, user)
+
+
+@router.post("/chat")
+async def chat(body: ChatMessage, request: Request, user: SignedIn) -> StreamingResponse:
+    def prepare() -> dict:
+        with db.tx() as conn:
+            bucket = f"chat:{user.id}"
+            accounts.limit(conn, bucket, times=60, minutes=10)
+            accounts.note_attempt(conn, bucket)
+            conversation = chats.open_chat(conn, user, body.conversation_id)
+            return conversation | {"history": chats.history(conn, conversation["id"])}
+
+    conversation = await anyio.to_thread.run_sync(prepare)
+    stream = _reply(user, session_token(request), conversation, body.message.strip())
+    return StreamingResponse(
+        stream,
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+async def _reply(user: User, token: str, conversation: dict, message: str) -> AsyncIterator[str]:
+    # Imported here so that /mcp and the REST API start fast: LangGraph and Gemini load on the first chat.
+    from app.genie.agent import Desk, Memory, answer
+    from app.genie.tools import Hands
+
+    events: asyncio.Queue[tuple[str, dict] | None] = asyncio.Queue()
+    shown: dict = {"steps": {}}
+
+    def emit(name: str, data: dict) -> None:
+        if name == "step":
+            shown["steps"][data["id"]] = data
+        elif name in ("options", "preview", "order"):
+            shown[name] = data
+        events.put_nowait((name, data))
+
+    async def turn() -> None:
+        started = time.perf_counter()
+        try:
+            weather = await suggestions.weather_in(user.city)
+            usual, ideas = await anyio.to_thread.run_sync(_background, user, weather)
+            async with Hands(token, emit) as hands:
+                desk = Desk(
+                    user=user,
+                    memory=Memory.load(conversation["state"]),
+                    history=[(m["role"], m["content"]) for m in conversation["history"]],
+                    hands=hands,
+                    emit=emit,
+                    usual=usual,
+                    meal=suggestions.moment().meal,
+                    ideas=ideas,
+                )
+                reply = await answer(desk, message)
+            usage = asdict(desk.usage) | {
+                "tool_calls": hands.calls,
+                "ms": round((time.perf_counter() - started) * 1000),
+                "waiting_for": desk.memory.waiting_for,
+            }
+            extra = shown | {"steps": list(shown["steps"].values()), "usage": usage}
+            await anyio.to_thread.run_sync(
+                _save, conversation["id"], message, reply, extra, asdict(desk.memory)
+            )
+            events.put_nowait(("done", {"reply": reply, **usage}))
+        except Exception:
+            log.exception("A turn failed")
+            events.put_nowait(
+                (
+                    "error",
+                    {"message": "Something went wrong on my side. Nothing was ordered. Please try again."},
+                )
+            )
+        finally:
+            events.put_nowait(None)
+
+    yield _event("conversation", {"conversation_id": conversation["id"]})
+    task = asyncio.create_task(turn())
+    try:
+        while (item := await events.get()) is not None:
+            yield _event(*item)
+    finally:
+        await task
+
+
+def _background(user: User, weather: suggestions.Weather | None) -> tuple:
+    with db.tx() as conn:
+        return memory.usual(conn, user), suggestions.ideas(conn, user, weather)
+
+
+def _save(conversation_id: str, message: str, reply: str, extra: dict, state: dict) -> None:
+    with db.tx() as conn:
+        chats.save_turn(conn, conversation_id, message, reply, extra, state)
+
+
+def _event(name: str, data: dict) -> str:
+    return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
+
+
+@router.get("/suggestions")
+async def ideas_for_now(user: SignedIn) -> dict:
+    """Dishes that suit the hour and the weather, already checked against this user's rules."""
+    weather = await suggestions.weather_in(user.city)
+    usual, ideas = await anyio.to_thread.run_sync(_background, user, weather)
+    return {
+        "meal": suggestions.moment().meal,
+        "weather": weather._asdict() if weather else None,
+        "usual": usual._asdict() if usual else None,
+        "ideas": [
+            {"because": i.because, "dish": i.dish, "restaurant_name": i.restaurant_name} for i in ideas
+        ],
+    }

@@ -1,0 +1,211 @@
+"""Sentences Genie says without a model. Anything about money or an order's state is always one of these."""
+
+import re
+
+from app.rules.limits import SECOND_YES_ABOVE
+from app.services.catalog import base_name
+from app.services.memory import Usual
+from app.services.suggestions import Idea
+
+
+def rupees(amount: int) -> str:
+    return f"₹{amount:,}"
+
+
+def ask_to_place(preview: dict, hinglish: bool, over_limit: int | None = None) -> str:
+    """Every fact the user should know before saying yes, then the question."""
+    total, budget, place = (
+        preview["total"],
+        preview["cart"]["default_budget"],
+        preview["cart"]["restaurant_name"],
+    )
+    above = []
+    if hinglish:
+        if over_limit:
+            above.append(f"aapke bataye {rupees(over_limit)} se zyada")
+        if preview["over_budget"]:
+            above.append(f"aapke {rupees(budget)} budget se {rupees(total - budget)} zyada")
+        text = f"Total {rupees(total)}, lagbhag {preview['eta_minutes']} minute mein aa jayega."
+        text += f" Yeh {' aur '.join(above)} hai." if above else ""
+        text += (
+            f" {rupees(SECOND_YES_ABOVE)} se upar hai, isliye do baar confirm karna hoga."
+            if preview["needs_second_yes"]
+            else ""
+        )
+        return f"{text} {place} se order kar doon?"
+    if over_limit:
+        above.append(f"above the {rupees(over_limit)} you asked for")
+    if preview["over_budget"]:
+        above.append(f"{rupees(total - budget)} above your usual {rupees(budget)} budget")
+    text = f"The total is {rupees(total)} and it should arrive in about {preview['eta_minutes']} minutes."
+    text += f" That is {' and '.join(above)}." if above else ""
+    text += (
+        f" It is also above {rupees(SECOND_YES_ABOVE)}, so I will ask you twice."
+        if preview["needs_second_yes"]
+        else ""
+    )
+    return f"{text} Shall I {'still ' if above else ''}place this order with {place}?"
+
+
+def costs_more(total: int, limit: int, hinglish: bool) -> str:
+    """Dishes the user named cost more than their limit. Not a preview, so a yes here orders nothing yet."""
+    if hinglish:
+        return f"Yeh sab milakar {rupees(total)} ka hai, aapke {rupees(limit)} se zyada. Kuch hata doon, ya theek hai?"
+    return f"Together that is {rupees(total)}, above your {rupees(limit)} limit. Should I take something out, or is that okay?"
+
+
+def ask_again(total: int, hinglish: bool) -> str:
+    if hinglish:
+        return f"Ek baar aur confirm kar dijiye: total {rupees(total)} hai, {rupees(SECOND_YES_ABOVE)} se zyada. Pakka order kar doon?"
+    return f"Just to be sure: this is {rupees(total)}, above {rupees(SECOND_YES_ABOVE)}. Do you still want me to place it?"
+
+
+def placed(order: dict, hinglish: bool) -> str:
+    if hinglish:
+        return f"Ho gaya! Order {order['order_id']} {order['restaurant_name']} ko chala gaya. Updates yahin aayenge."
+    return f"Done! Order {order['order_id']} is with {order['restaurant_name']}. I will post updates here."
+
+
+def dropped(hinglish: bool) -> str:
+    if hinglish:
+        return "Theek hai, kuch order nahi kiya. Cart waisa hi hai, kya badalna hai?"
+    return "Okay, nothing was ordered. Your cart is still here. What should I change?"
+
+
+def out_of_date(hinglish: bool) -> str:
+    return (
+        "Woh preview purana ho gaya, yeh naya wala dekhiye."
+        if hinglish
+        else "That preview is out of date, so here is a fresh one."
+    )
+
+
+def which_one(quantity: int | None, hinglish: bool) -> str:
+    """ "Make it two" with nothing to make two of."""
+    how_many = {2: "Two", 3: "Three"}.get(quantity or 0, str(quantity) if quantity else "")
+    if hinglish:
+        return f"{quantity or ''} kya chahiye? Dish ka naam bataiye, main dhoondh leta hoon.".strip().capitalize()
+    return (
+        f"{how_many} of what? Tell me a dish and I will find it."
+        if how_many
+        else "Which dish do you mean? Tell me its name and I will find it."
+    )
+
+
+def hello(name: str, hinglish: bool) -> str:
+    first = name.split()[0]
+    return f"Namaste {first}!" if hinglish else f"Hi {first}!"
+
+
+def what_food(ideas: list[Idea], usual: Usual | None, hinglish: bool) -> str:
+    """The one clarifying question for "something nice", with real dishes to choose from."""
+    names = list(dict.fromkeys(base_name(i.dish.name) for i in ideas))[:3]
+    if usual and usual.available:
+        mine = "aapka usual" if hinglish else "your usual"
+        names = [f"{mine} {base_name(usual.dish)} ({usual.restaurant})", *names[:2]]
+    if hinglish:
+        return "Kya khane ka mann hai? " + (", ".join(names) + ", ya kuch aur?" if names else "")
+    return (
+        f"What are you in the mood for: {', '.join(names)}, or something else?"
+        if names
+        else "What are you in the mood for?"
+    )
+
+
+def picked(dish: dict, quantity: int, hinglish: bool) -> str:
+    many = f"{quantity} x " if quantity > 1 else ""
+    if hinglish:
+        return f"{many}{dish['name']} mila, {dish['restaurant_name']} se, rating {dish['rating']}."
+    return f"I picked {many}{dish['name']} from {dish['restaurant_name']}, rated {dish['rating']}."
+
+
+def picked_together(dishes: list[tuple[dict, int]], place: str, hinglish: bool) -> str:
+    names = " and ".join(f"{many} x {d['name']}" if many > 1 else d["name"] for d, many in dishes)
+    return f"{names} {place} se mil gaya." if hinglish else f"I picked {names} from {place}."
+
+
+def new_cart(hinglish: bool) -> str:
+    if hinglish:
+        return " Naya cart shuru kiya hai, kyunki ek order ek hi restaurant se aata hai."
+    return " This starts a new cart, because one order comes from one restaurant."
+
+
+def taken_out(removed: list[tuple[str, str]], hinglish: bool) -> str:
+    """Said when a new allergy or diet rules out something already in the cart."""
+    names = " and ".join(name for name, _ in removed)
+    if hinglish:
+        return f"{names} cart se hata diya, kyunki yeh aapke liye theek nahi hai."
+    whys = " and ".join(dict.fromkeys(why for _, why in removed))
+    return f"I took {names} out of your cart because it {whys}."
+
+
+def _dishes(cart: dict) -> str:
+    return ", ".join(f"{line['quantity']} x {line['name']}" for line in cart["lines"])
+
+
+def cart_now(cart: dict, hinglish: bool) -> str:
+    if not cart["lines"]:
+        return "Cart ab khaali hai." if hinglish else "Your cart is empty now."
+    return f"Cart mein ab: {_dishes(cart)}." if hinglish else f"Your cart now has {_dishes(cart)}."
+
+
+def swapped(old: dict, new: dict, hinglish: bool) -> str:
+    if hinglish:
+        return f"{old['name']} hata kar {new['name']} daal diya, spice level {new['spice_level']}."
+    milder = (
+        f", spice level {new['spice_level']} instead of {old['spice_level']}"
+        if new["spice_level"] != old["spice_level"]
+        else ""
+    )
+    return f"I swapped {old['name']} for {new['name']}{milder}."
+
+
+def nothing_to_swap(line: dict, place: str, wanted: str, hinglish: bool) -> str:
+    if hinglish:
+        return f"{place} mein aisa kuch nahi mila. Cart waisa hi hai."
+    if wanted:
+        return f"{place} has no {wanted} I can swap in. Your cart is unchanged."
+    return f"{place} has nothing better: {line['name']} has spice level {line['spice_level']}. Your cart is unchanged."
+
+
+def not_in_cart(food: str, cart: dict, hinglish: bool) -> str:
+    if hinglish:
+        return f"Cart mein {food} nahi hai. Usmein {_dishes(cart)} hai."
+    return f"There is no {food} in your cart. It has {_dishes(cart)}."
+
+
+def not_on_menu(place: str, foods: list[str], hinglish: bool) -> str:
+    names = " or ".join(foods)
+    return f"Wahan {names} nahi milta." if hinglish else f"{place} has no {names}."
+
+
+def for_people(message: str) -> str:
+    """Tool messages are written for models. This keeps the facts and drops the instructions."""
+    message = re.sub(r"; these are the closest dishes\..*", ".", message)
+    for said, better in (
+        ("this user's safety", "your safety"),
+        ("The user's address", "Your address"),
+        ("the user's", "your"),
+        ("deliver to them", "deliver to you"),
+        ("which is on the allergy list", "which is on your allergy list"),
+        ("Rs ", "₹"),
+    ):
+        message = message.replace(said, better)
+    drop = r" (?:It cannot be added|Tell them|These are safe dishes that come close|Use an id from [^.]*|Call [^.]*|Change the cart or ask the user)\."
+    return re.sub(drop, "", message)
+
+
+def offer(why: str, hinglish: bool) -> str:
+    return f"{why} " + ("Inmein se kuch chalega?" if hinglish else "Would one of these work instead?")
+
+
+def other_restaurant(dish: dict, hinglish: bool) -> str:
+    if hinglish:
+        return f"{dish['name']} {dish['restaurant_name']} par milta hai, par ek order ek hi restaurant se aata hai. Naya cart shuru karoon?"
+    return f"{dish['name']} is at {dish['restaurant_name']}, but one order comes from one restaurant. Shall I start a new cart with it?"
+
+
+def help_text(hinglish: bool) -> str:
+    if hinglish:
+        return "Batao kya khana hai, jaise '300 ke andar kuch teekha' ya 'do masala dosa'. Main dhoondhunga, cart banaunga, aur order se pehle poochunga."
+    return "Tell me what you feel like, such as 'something spicy under 300' or 'two masala dosas'. I will find it, fill your cart and ask before ordering."

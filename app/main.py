@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.routing import Route
 
 from app import db, mcp_server
-from app.api import auth, commerce
+from app.api import auth, chat, commerce
 from app.errors import Refused
 
 # Genie talks to /mcp through an in-process client, which would log a line per tool call.
@@ -34,6 +34,7 @@ app = FastAPI(
 )
 app.include_router(auth.router)
 app.include_router(commerce.router)
+app.include_router(chat.router)
 
 
 @app.exception_handler(Refused)

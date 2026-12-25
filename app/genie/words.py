@@ -1,0 +1,276 @@
+"""Reads the parts of a message that decide money and safety, in English and Hinglish.
+
+Limits, allergies, diets and "yes" are read here with plain patterns, never by the model. A model that
+misreads "no peanuts" can hurt someone; a pattern is testable and gives the same answer every time.
+Everything else in the message is the model's job.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+from app.rules.food import ALLERGEN_WORDS, Diet, read_allergens
+from app.services.catalog import CUISINE_WORDS, FILLER, SPICY, SPICY_WORDS, split_words
+
+NUMBER_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+    "ten": 10, "dozen": 12, "ek": 1, "teen": 3, "char": 4, "paanch": 5, "panch": 5,
+}  # fmt: skip
+HINGLISH_WORDS = set(
+    """
+    hai hain mujhe mujhko chahiye kuch karo kardo kar dedo mein ke ka ki ko se nahi nahin haan bhai
+    yaar khana accha acha achha bhook lagi mangwao mangao bina kam zyada teekha tikha andar aur wala
+    wali abhi jaldi kya theek thik bhej bhejo dikhao batao hatao hata lao chahta chahti khaana
+    meetha aadha plate-do krdo
+    """.split()
+)
+
+
+@dataclass
+class Heard:
+    """What one message says about limits and safety. None or empty means it did not say."""
+
+    max_total: int | None = None
+    max_price: int | None = None
+    max_eta: int | None = None
+    min_spice: int | None = None
+    max_spice: int | None = None
+    diet: Diet | None = None
+    avoid: list[str] = field(default_factory=list)
+
+
+# ------------------------------------------------------------ limits
+
+_NOT_TIME = r"(?!\s*(?:min|mins|minute|minutes|hour|hours|hr|hrs|km|star|stars|people|log|plate|plates)\b)"
+_RUPEES = r"(?:₹|rs\.?|inr|rupees?)?\s*(\d[\d,]*)\b" + _NOT_TIME
+_LIMIT_BEFORE = re.compile(
+    r"\b(?:under|below|less than|within|up ?to|max(?:imum)?(?: of)?|at most|not more than|no more than|cheaper than|"
+    r"budget(?: is| of|:)?|limit(?: is| of|:)?)\s*" + _RUPEES
+)
+_LIMIT_AFTER = re.compile(
+    r"(?:₹|rs\.?)?\s*(\d[\d,]*)\s*(?:₹|rs\.?|rupees?|rupaye|rupay|rupaiye|/-)?\s*"
+    r"(?:se kam|ke andar|ke under|ke niche|ke neeche|tak|max\b|or less|or under|budget)"
+)
+_MINUTES = re.compile(r"\b(\d{1,3})\s*(?:min|mins|minute|minutes)\b")
+_HALF_HOUR = re.compile(r"\b(?:half an? hour|half hour|aadha ghanta|aadhe ghante)\b")
+_ONE_HOUR = re.compile(r"\b(?:an hour|one hour|1 hour|1 hr|ek ghanta|ek ghante)\b")
+_EACH = re.compile(r"^\s*(?:rs\.?|rupees?)?\s*(?:each|per (?:plate|dish|person|head)|a plate)\b")
+_MILD = re.compile(
+    r"\b(?:not (?:too |so |very |that )?spicy|non ?spicy|no spice|mild|kam teekha|kam tikha|kam mirch|bina mirch)\b"
+)
+_LESS_SPICY = re.compile(r"\bless spicy\b")
+
+
+def _rupees(text: str) -> tuple[int, int] | None:
+    """The amount and where it ends, for whichever way of saying a limit appears."""
+    match = _LIMIT_BEFORE.search(text) or _LIMIT_AFTER.search(text)
+    return (int(match[1].replace(",", "")), match.end()) if match else None
+
+
+# ------------------------------------------------------------ allergies and diet
+
+_ALLERGEN = "|".join(
+    sorted((re.escape(w) for words in ALLERGEN_WORDS.values() for w in words), key=len, reverse=True)
+)
+_THING = rf"(?:any |the |tree[ -])?(?:{_ALLERGEN})s?"
+_LIST = rf"{_THING}(?:\s*(?:,|and|or|&|aur|ya)\s*(?:no |any )?{_THING})*"
+_AVOID_BEFORE = re.compile(
+    rf"\b(?:no|without|avoid|skip|bina|not? (?:eat|have)|(?:can't|cannot|can not|don't|do not) (?:eat|have))\s+({_LIST})\b"
+)
+_AVOID_AFTER = re.compile(
+    rf"\b({_THING})\s*-?\s*(?:free|allergy|allergies|allergic|se allergy|nahi|nahin|mat)\b"
+)
+# After "allergic to" any word counts, even one restaurants do not label, such as mustard.
+_ALLERGIC_TO = re.compile(
+    r"\b(?:allergic to|allergy to|allergy of|intolerant to)\s+([a-z ,&]+?)(?:[.!?;]|\bbut\b|\bso\b|$)"
+)
+
+_PERSON = r"(?:i am|i'm|im|we are|we're|main|mai|hum|i eat|i only eat|only|pure|strictly)"
+_DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
+    (re.compile(r"\bvegan\b"), "veg", ["dairy"]),
+    (re.compile(r"\bjain\b"), "jain", []),
+    (re.compile(r"\begg?itarian\b"), "eggetarian", []),
+    (re.compile(r"\beggless\b"), "veg", ["egg"]),
+    (re.compile(r"(?<!non )(?<!non-)\b(?:vegetarian|shakahari)\b"), "veg", []),
+    # "veg" alone is often part of a dish name (veg biryani), so it needs a person or a meal next to it.
+    (
+        re.compile(rf"\b{_PERSON} (?:a )?veg\b|\bveg (?:food|khana|meal|dinner|lunch|only|hoon|hu)\b"),
+        "veg",
+        [],
+    ),
+]
+
+
+def listen(message: str) -> Heard:
+    """Pull every limit and safety rule out of one message."""
+    text = " ".join(message.lower().replace("’", "'").split())
+    heard = Heard()
+
+    if amount := _rupees(text):
+        rupees, end = amount
+        if _EACH.match(text[end:]):
+            heard.max_price = rupees
+        else:
+            heard.max_total = rupees
+    if minutes := _MINUTES.search(text):
+        heard.max_eta = int(minutes[1])
+    elif _HALF_HOUR.search(text):
+        heard.max_eta = 30
+    elif _ONE_HOUR.search(text):
+        heard.max_eta = 60
+
+    if _MILD.search(text):
+        heard.max_spice = 1
+    elif not _LESS_SPICY.search(text) and SPICY_WORDS & set(split_words(text)):
+        heard.min_spice = SPICY
+
+    for pattern, diet, also_avoid in _DIETS:
+        if pattern.search(text):
+            heard.diet = diet
+            heard.avoid.extend(also_avoid)
+            break
+
+    named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(text)]
+    named += [m[1] for m in _ALLERGIC_TO.finditer(text)]
+    things = [
+        re.sub(r"^(?:any|the|no)\s+", "", t.strip())
+        for n in named
+        for t in re.split(r",|&|\band\b|\bor\b|\baur\b|\bya\b", n)
+    ]
+    heard.avoid.extend(a for a in read_allergens(things) if a not in heard.avoid)
+    return heard
+
+
+_PEOPLE = re.compile(
+    rf"\bfor (?:the )?(?:\d{{1,2}}|{'|'.join(NUMBER_WORDS)}|office|family|friends|us|me)\b(?:\s+(?:people|persons|friends|log))?"
+)
+
+
+def without_rules(message: str) -> str:
+    """The message with every phrase `listen` understood taken out. What remains is about the food itself."""
+    text = " ".join(message.lower().replace("’", "'").split())
+    for pattern in (
+        _AVOID_BEFORE,
+        _AVOID_AFTER,
+        _ALLERGIC_TO,
+        _LIMIT_BEFORE,
+        _LIMIT_AFTER,
+        _MINUTES,
+        _HALF_HOUR,
+        _ONE_HOUR,
+        _PEOPLE,
+    ):
+        text = pattern.sub(" , ", text)
+    return text
+
+
+# ------------------------------------------------------------ yes and no
+
+_YES = set(
+    """
+    yes y yeah yep yup sure ok okay confirm confirmed perfect haan han haa ji bilkul done proceed
+    definitely great
+    """.split()
+)
+_YES_PHRASES = re.compile(
+    r"\b(?:go ahead|place (?:it|the order|order|my order)|order (?:it|kar ?do|karo)|do it|sounds good|looks good|"
+    r"theek hai|thik hai|kar ?do|of course|that works)\b"
+)
+_AROUND_YES = set(
+    """
+    please thanks thank you it the my this order place now go ahead do sounds looks good theek thik
+    hai kar kardo karo of course that works fine all right alright again abhi bhai yaar i am and
+    also is
+    """.split()
+)
+_NO = re.compile(
+    r"^(?:no|nope|nah|nahi|nahin|cancel(?: it| that| the order)?|stop|wait|not now|don't|do not|never ?mind|leave it|"
+    r"mat karo|rehne do|no thanks|no thank you)[\s.!]*(?:please|thanks|thank you)?[\s.!]*$"
+)
+
+
+def is_yes(message: str) -> bool:
+    """True only for a plain yes. "Yes but make it two" is an edit, so it is not a yes to the old preview."""
+    if message.strip() in ("👍", "✅", "👌"):
+        return True
+    text = " ".join(re.findall(r"[a-z']+|\d+", message.lower()))
+    words = text.split()
+    if not words:
+        return False
+    agrees = bool(_YES & set(words)) or bool(_YES_PHRASES.search(text))
+    return agrees and all(w in _YES or w in _AROUND_YES for w in words)
+
+
+def is_greeting(message: str) -> bool:
+    return bool(
+        re.match(
+            r"^(?:hi+|hello|hey+|namaste|namaskar|good (?:morning|afternoon|evening))\b",
+            message.strip().lower(),
+        )
+    )
+
+
+def is_no(message: str) -> bool:
+    return bool(_NO.match(" ".join(message.lower().replace("’", "'").split())))
+
+
+# ------------------------------------------------------------ is there anything to act on?
+
+_SMALL_TALK = set(
+    """
+    hungry eat eating nice good great tasty yummy delicious special whatever else different new
+    hello hi hey namaste favourite favorite can could would will should like love have having got
+    let lets just really very quickly soon kuch accha acha achha khana khaana bhook lagi lag rahi
+    raha hai hain mujhe mujhko chahiye do dedo de karo kar kardo mangwa mangao mangwao manga bhej
+    bhejo yaar bhai aaj abhi wala wali lao khilao krdo we us you your u pls plz thing things looking
+    feel feeling craving mood am are be recommend suggest suggestion choose pick decide help what
+    which
+    """.split()
+)
+# The user hands over the choice. That is an answer, not a vague request, so it is acted on.
+_YOUR_CALL = re.compile(
+    r"\b(?:surprise me|you (?:choose|decide|pick)|your choice|anything is fine|kuch bhi|dealer's choice)\b"
+)
+_POINTS_BACK = re.compile(
+    r"\b(?:make (?:it|that|them|this)|double (?:it|that)|(?:the )?same (?:thing|one|again)?|swap (?:it|that|this)|"
+    r"remove (?:it|that|this)|one more|another one|(?:two|three|2|3) of (?:it|that|those|them)|isko|usko|iska)\b"
+)
+
+
+def points_back(message: str) -> bool:
+    """ "Make it two" only makes sense when there is an "it"."""
+    return bool(_POINTS_BACK.search(message.lower()))
+
+
+def is_vague(message: str) -> bool:
+    """True when nothing in the message says what kind of food is wanted.
+
+    Limits and diets are not enough on their own to call it vague: "under 300" narrows the search, so
+    it can be acted on. "Something nice" cannot.
+    """
+    text = message.lower()
+    if _YOUR_CALL.search(text):
+        return False
+    heard = listen(message)
+    if heard != Heard():
+        return False
+    words = [w for w in split_words(message) if w not in FILLER and w not in _SMALL_TALK]
+    return not any(w in CUISINE_WORDS or len(w) > 1 for w in words)
+
+
+def quantity(message: str) -> int | None:
+    """How many: "10 paneer biryanis", "for two", "make it 3", "2 plate". None when it is not said."""
+    text = message.lower()
+    numbers = "|".join(NUMBER_WORDS)
+    patterns = (
+        rf"\b(?:make (?:it|that|them)|quantity|for|x)\s+(\d{{1,2}}|{numbers})\b(?!\s*(?:min|rupee|rs|hour))",
+        rf"\b(\d{{1,2}}|{numbers})\s+(?:plates?|portions?|servings?|people|log|of (?:it|them|those|that))\b",
+        rf"^(?:please )?(?:order|get|add|i want|i need|send|bring|mangwao)?\s*(?:me )?(\d{{1,2}}|{numbers})\s+[a-z]",
+    )
+    for pattern in patterns:
+        if match := re.search(pattern, text):
+            return NUMBER_WORDS.get(match[1]) or int(match[1])
+    return 2 if re.search(r"\b(?:double (?:it|that)|do plate)\b", text) else None
+
+
+def in_hinglish(message: str) -> bool:
+    return len(HINGLISH_WORDS & set(re.findall(r"[a-z]+", message.lower()))) >= 1

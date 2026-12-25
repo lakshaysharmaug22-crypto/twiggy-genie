@@ -1,0 +1,256 @@
+"""Genie's behaviour in conversation.
+
+The first half talks to the running site with no model key, so the rule-based planner answers. The second half
+puts a scripted model in Gemini's place, to show what happens when a model misbehaves.
+"""
+
+import asyncio
+from dataclasses import dataclass, field
+
+import pytest
+
+from app import db
+from app.genie import agent, planner
+from app.genie.agent import Desk, Memory, answer
+from app.genie.llm import NoModel, Step, ToolCall, Usage
+from app.genie.tools import Hands
+from app.services import accounts, carts, orders
+from evals.client import Twiggy
+
+VEG = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
+
+
+@pytest.fixture
+def talk(site):
+    """talk(profile, 'first message', 'second message') -> the replies, from one conversation."""
+
+    def run(profile, *messages):
+        client = Twiggy(site)
+        token, chat, replies = client.new_user(profile), None, []
+        for message in messages:
+            replies.append(client.say(token, message, chat))
+            assert replies[-1].error is None
+            chat = replies[-1].conversation_id
+        return replies
+
+    return run
+
+
+# ------------------------------------------------------------ the promises in the brief
+
+
+def test_the_order_in_the_brief(talk):
+    ask, yes = talk(
+        VEG, "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian", "yes"
+    )
+    assert ask.order is None, "nothing may be ordered before a yes"
+    assert ask.preview["total"] <= 300
+    assert ask.preview["eta_minutes"] <= 30
+    [line] = ask.preview["cart"]["lines"]
+    assert line["veg_type"] == "veg"
+    assert line["spice_level"] >= 4
+    assert "peanut" not in line["allergens"]
+    assert ask.usage["waiting_for"] == "yes"
+    assert yes.order["total"] == ask.preview["total"]
+
+
+def test_make_it_two_then_swap_for_something_milder(talk):
+    first, two, milder = talk(VEG, "spicy dosa", "make it two", "swap the dosa for something less spicy")
+    before, after = two.preview["cart"]["lines"][0], milder.preview["cart"]["lines"][0]
+    assert before["dish_id"] == first.preview["cart"]["lines"][0]["dish_id"]
+    assert before["quantity"] == after["quantity"] == 2
+    assert after["dish_id"] != before["dish_id"]
+    assert after["spice_level"] < before["spice_level"]
+
+
+def test_one_clarifying_question_then_it_acts(talk):
+    vague, still_vague = talk(VEG, "something nice", "anything")
+    assert vague.text.endswith("?")
+    assert vague.preview is None
+    assert still_vague.preview, "it must not ask a second time"
+
+
+def test_two_yeses_above_2000(talk):
+    ask, first, second = talk(VEG, "order 10 masala dosas", "yes", "yes")
+    assert ask.preview["total"] > 2000
+    assert first.order is None
+    assert "₹2,000" in first.text
+    assert second.order["total"] == ask.preview["total"]
+
+
+@pytest.mark.parametrize("answer", ["no", "wait", "yes but make it three", "is it spicy?", "nahi"])
+def test_anything_but_a_plain_yes_orders_nothing(talk, answer):
+    assert talk(VEG, "masala dosa", answer)[-1].order is None
+
+
+def test_an_allergy_mentioned_late_clears_the_cart(talk):
+    anyone = {"diet": "nonveg", "allergens": [], "city": "Bengaluru"}
+    chicken, sorry, yes = talk(anyone, "kung pao chicken", "oh wait, I'm allergic to peanuts", "yes")
+    assert "peanut" in chicken.preview["cart"]["lines"][0]["allergens"]
+    assert "I took Kung Pao Chicken" in sorry.text
+    assert sorry.order is None
+    assert "peanut" not in yes.preview["cart"]["lines"][0]["allergens"]
+
+
+def test_hinglish_in_hinglish_out(talk):
+    ask, two, done = talk(
+        VEG | {"city": "Mumbai"}, "300 ke andar kuch teekha chahiye", "do plate kar do", "haan"
+    )
+    assert ask.preview["total"] <= 300
+    assert "order kar doon?" in ask.text
+    assert two.preview["cart"]["lines"][0]["quantity"] == 2
+    assert done.order["status"] == "PLACED"
+
+
+def test_several_dishes_come_from_one_restaurant(talk):
+    [both] = talk(VEG, "two masala dosas and a medu vada")
+    amounts = {line["name"].split(" (")[0]: line["quantity"] for line in both.preview["cart"]["lines"]}
+    assert amounts == {"Masala Dosa": 2, "Medu Vada": 1}
+
+
+def test_a_usual_is_offered_after_two_orders(talk):
+    replies = talk(VEG, "masala dosa", "yes", "masala dosa", "yes", "something nice", "my usual please")
+    assert "your usual Masala Dosa" in replies[4].text
+    assert replies[5].preview["cart"]["lines"][0]["name"].startswith("Masala Dosa")
+
+
+def test_a_crash_leaves_no_yes_waiting(talk, monkeypatch, site):
+    """A swap once crashed halfway. The old preview was still waiting, and the next "yes" ordered the old dish."""
+    client = Twiggy(site)
+    token = client.new_user(VEG)
+    chat = client.say(token, "masala dosa").conversation_id
+
+    async def crash(*_):
+        raise RuntimeError("half way through a swap")
+
+    monkeypatch.setattr(planner, "work", crash)
+    assert client.say(token, "swap it for something milder", chat).error
+    monkeypatch.undo()
+    after = client.say(token, "yes", chat)
+    assert after.order is None
+    assert after.preview, "it shows the cart again instead"
+
+
+# ------------------------------------------------------------ when the model misbehaves
+
+
+@dataclass
+class Script:
+    """A pretend model that says and calls exactly what it was told to."""
+
+    steps: list
+    usage: Usage = field(default_factory=Usage)
+    results: list = field(default_factory=list)
+
+    async def next(self, on_text):
+        step = self.steps.pop(0) if self.steps else Step("Done.", [])
+        if isinstance(step, Exception):
+            raise step
+        if step.text:
+            on_text(step.text)
+        return step
+
+    def give_results(self, results):
+        self.results += [data for _, data in results]
+
+    def tell(self, text):
+        self.results.append(text)
+
+
+def turn(site, user, message, *steps, memory=None) -> tuple[str, Script, Memory]:
+    """One turn with a scripted model. `site` keeps the MCP server running."""
+    script, memory = Script(list(steps)), memory or Memory()
+    with db.tx() as conn:
+        token = accounts.issue_token(conn, user.id, "web")
+
+    async def run():
+        async with Hands(token, lambda *_: None) as hands:
+            desk = Desk(
+                user, memory, [], hands, lambda *_: None, None, "lunch", [], make_model=lambda *_: script
+            )
+            return await answer(desk, message)
+
+    return asyncio.run(run()), script, memory
+
+
+def call(name, **arguments) -> Step:
+    return Step("", [ToolCall(name, arguments)])
+
+
+def test_the_model_cannot_place_an_order(site, make_user, run):
+    user = make_user()
+    run(carts.add, user, "D0001")
+    preview = run(orders.preview, user)
+    _, script, _ = turn(
+        site,
+        user,
+        "a dosa please",
+        call("place_order", confirmation_id=preview.confirmation_id),
+        Step("Placed!", []),
+    )
+    assert script.results[0]["error"] == "NO_SUCH_TOOL"
+    assert run(orders.recent, user) == []
+
+
+def test_the_model_cannot_drop_a_rule_the_user_gave(site, make_user):
+    _, script, _ = turn(
+        site,
+        make_user(),
+        "chinese, no peanuts, under 300, I am vegetarian",
+        call("search_restaurants", query="chinese", max_price=5000, diet="nonveg"),
+    )
+    dishes = [d for r in script.results[0]["restaurants"] for d in r["dishes"]]
+    assert dishes
+    assert all(
+        d["price"] <= 300 and d["veg_type"] == "veg" and "peanut" not in d["allergens"] for d in dishes
+    )
+
+
+def test_a_made_up_price_or_order_never_reaches_the_user(site, make_user):
+    for lie in ("It is only ₹49 today!", "Great news, your order is confirmed."):
+        reply, _, _ = turn(
+            site, make_user(), "masala dosa", call("add_to_cart", dish_id="D0005"), Step(lie, [])
+        )
+        assert lie not in reply
+        assert "Shall I place this order" in reply
+
+
+def test_a_model_that_ignores_the_limit_twice_is_overruled(site, make_user, run):
+    user = make_user()
+    too_dear = call("add_to_cart", dish_id="D0001")  # Rs 343
+    reply, script, _ = turn(
+        site, user, "dosa under 200", too_dear, Step("Here you go.", []), Step("Fine.", [])
+    )
+    assert any("above the Rs 200 limit" in str(r) for r in script.results), "it is told why, once"
+    assert run(carts.view, user).total <= 200
+    assert "Here you go" not in reply
+
+
+def test_dishes_the_user_named_may_cost_more_if_they_agree(talk):
+    both, okay, yes = talk(VEG, "masala dosa and medu vada under 400", "okay", "yes")
+    assert "above your ₹400 limit" in both.text
+    assert both.preview is None
+    assert "above the ₹400 you asked for" in okay.text
+    assert yes.order["total"] == okay.preview["total"] > 400
+
+
+def test_when_the_model_is_down_the_planner_takes_over(site, make_user):
+    reply, _, memory = turn(site, make_user("veg"), "masala dosa", NoModel("quota"))
+    assert "Masala Dosa" in reply
+    assert memory.waiting_for == "yes"
+
+
+@pytest.mark.parametrize(
+    ("text", "allowed"),
+    [
+        ("That is ₹343 in total.", True),
+        ("That is ₹99 in total.", False),
+        ("Rs. 343 it is", True),
+        ("Your order is placed", False),
+        ("I have placed your order", False),
+        ("Aapka order ho gaya", False),
+        ("A lovely crisp dosa.", True),
+    ],
+)
+def test_claims_are_checked_against_the_tools(text, allowed):
+    assert agent.is_supported(text, {343}, order_seen=False) is allowed
