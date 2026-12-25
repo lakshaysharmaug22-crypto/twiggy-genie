@@ -18,6 +18,7 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app import mcp_server
+from app.genie.phrases import for_people
 from app.genie.words import Heard
 from app.rules.food import STRICTNESS, label
 
@@ -143,7 +144,9 @@ class Hands:
         places = data.get("restaurants", [])
         if "restaurant" in data and "dishes" in data:
             places = [data["restaurant"] | {"dishes": data["dishes"]}]
-        self.names |= {line["dish_id"]: line["name"] for line in data.get("lines", []) if "dish_id" in line}
+        self.names |= {line["dish_id"]: line["name"] for line in data.get("lines", [])}
+        if data.get("restaurant_id"):
+            self.names[data["restaurant_id"]] = data["restaurant_name"]
         for place in places:
             self._note_match(place, data.get("exact_match"))
             self.names[place["restaurant_id"]] = place["name"]
@@ -298,10 +301,10 @@ def _search_words(args: dict) -> str:
 def done(outcome: Outcome) -> str:
     data = outcome.data
     if not outcome.ok:
-        return data["message"]
+        return for_people(data["message"])
     match outcome.tool:
         case "search_restaurants" | "get_menu" | "track_order" | "cancel_order" | "place_order":
-            return data["message"]
+            return for_people(data["message"])
         case "preview_order":
             return f"₹{data['total']}, about {data['eta_minutes']} min, all rules passed"
         case _:

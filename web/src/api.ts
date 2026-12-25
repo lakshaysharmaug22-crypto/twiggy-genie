@@ -149,7 +149,7 @@ const friendRules = (diet: Diet, allergens: string[]) =>
   new URLSearchParams([["diet", diet], ...allergens.map((a) => ["allergens", a])]);
 
 export const api = {
-  me: () => ask<Me>("GET", "/api/me"),
+  session: () => ask<Me | null>("GET", "/api/auth/session"),
   demo: () => ask<Me>("POST", "/api/auth/demo"),
   logIn: (email: string, password: string) => ask<Me>("POST", "/api/auth/login", { email, password }),
   signUp: (form: SignUp) => ask<Me>("POST", "/api/auth/signup", form),

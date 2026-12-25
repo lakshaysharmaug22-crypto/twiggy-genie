@@ -14,7 +14,7 @@ function Home() {
   const [first, setFirst] = useState<string>(); // what was typed on the landing page, sent once inside
 
   useEffect(() => {
-    api.me().then(setMe, () => setMe(null));
+    api.session().then(setMe, () => setMe(null));
   }, []);
 
   if (me === undefined) return null; // checking the session takes one quick request

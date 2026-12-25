@@ -5,7 +5,14 @@
   flex-direction: column;
   min-height: min(100svh, 56rem);
   padding: 1.2rem clamp(1.1rem, 5vw, 5rem) 2.5rem;
+  overflow: clip;
   color: var(--paper);
+
+  /* the rib of the leaf runs between the header and the headline, never through the words */
+  .leaf {
+    height: 200%;
+    translate: 0 -42%;
+  }
 }
 
 .hero-top {
@@ -86,18 +93,6 @@
 @media (max-width: 1080px) {
   .printer {
     display: none;
-  }
-}
-
-/* on a phone the rib of the leaf would run through the text, so it moves up behind the headline's top edge */
-@media (max-width: 640px) {
-  .hero .leaf {
-    height: 200%;
-    translate: 0 -41%;
-  }
-
-  .hero {
-    overflow: clip;
   }
 }
 

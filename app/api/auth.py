@@ -120,6 +120,14 @@ def who_am_i(user: SignedIn) -> Me:
     return accounts.me(user)
 
 
+@router.get("/auth/session")
+def session(request: Request, conn: Conn) -> Me | None:
+    """Who is signed in, or null. The web app asks this first, and being signed out is not an error."""
+    token = session_token(request)
+    user = accounts.user_for_token(conn, token) if token else None
+    return accounts.me(user) if user else None
+
+
 @router.patch("/me/profile")
 def change_profile(body: ProfileChange, user: SignedIn, conn: Conn) -> Me:
     return accounts.me(accounts.update_profile(conn, user, body.model_dump(exclude_unset=True)))

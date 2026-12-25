@@ -203,6 +203,7 @@ def for_people(message: str) -> str:
     message = re.sub(r"; these are the closest dishes\..*", ".", message)
     for said, better in (
         ("this user's safety", "your safety"),
+        ("This user can order", "You can order"),
         ("The user's address", "Your address"),
         ("the user's", "your"),
         ("deliver to them", "deliver to you"),

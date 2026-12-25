@@ -34,6 +34,7 @@ def test_sign_up_log_out_log_in(site):
     assert web.get("/api/me").json()["profile"]["allergens"] == ["peanut"]
     assert web.post("/api/auth/logout").status_code == 204
     assert web.get("/api/me").status_code == 401
+    assert web.get("/api/auth/session").json() is None
     assert web.post("/api/auth/login", json={"email": web.email, "password": "correct horse"}).is_success
     assert web.get("/api/me").json()["name"] == "Asha"
 

@@ -86,7 +86,9 @@ async def _reply(
                 desk = Desk(
                     user=user,
                     memory=Memory.load(conversation["state"]),
-                    history=[(m["role"], m["content"]) for m in conversation["history"]],
+                    history=[
+                        (m["role"], m["extra"].get("said") or m["content"]) for m in conversation["history"]
+                    ],
                     hands=hands,
                     emit=emit,
                     past=past,
@@ -99,7 +101,7 @@ async def _reply(
                 "ms": round((time.perf_counter() - started) * 1000),
                 "waiting_for": desk.memory.waiting_for,
             }
-            extra = shown | {"steps": list(shown["steps"].values()), "usage": usage}
+            extra = shown | {"steps": list(shown["steps"].values()), "usage": usage, "said": desk.said}
             await anyio.to_thread.run_sync(
                 _save, conversation["id"], message, reply, extra, asdict(desk.memory)
             )

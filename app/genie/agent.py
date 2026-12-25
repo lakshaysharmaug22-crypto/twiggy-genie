@@ -40,6 +40,7 @@ from app.genie.words import (
     is_yes,
     lifts_diet,
     listen,
+    more,
     past_order,
     points_back,
     quantity,
@@ -111,6 +112,7 @@ class Desk:
     make_model: Callable = GeminiTurn
     usage: Usage = field(default_factory=Usage)
     model: object | None = None
+    said: str = ""  # the reply without the parts that code writes, for the model to read next time
 
     @property
     def heard(self) -> Heard:
@@ -373,7 +375,10 @@ async def _run(desk: Desk, call) -> dict:
     outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
     # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
     desk.memory.add(Heard(avoid=read_allergens(call.arguments.get("avoid_allergens") or [])))
-    return for_model(outcome.data)
+    result = for_model(outcome.data)
+    if call.name == "add_to_cart" and outcome.ok:
+        result["next"] = "If the cart now holds what the user asked for, stop calling tools and reply."
+    return result
 
 
 def _show(desk: Desk, dishes: list[dict]) -> None:
@@ -393,10 +398,13 @@ async def check(state: Turn, runtime: Node) -> dict:
         return {}
     if not desk.hands.cart["lines"]:
         return {"say": state.get("say") or phrases.cart_now(desk.hands.cart, memory.hinglish)}
+    many = quantity(state["message"])
+    await _keep_amount(desk, many)
     # "Under 300" and then "make it two" is the user's own choice: say what it costs and let them decide.
     # When Genie picked the dish, the limit holds, and `work` has to find something cheaper.
-    limit, total = desk.heard.max_total, desk.hands.cart["total"]
-    their_call = desk.hands.user_edit or desk.hands.before["total"] > (limit or 0)
+    limit, total, before = desk.heard.max_total, desk.hands.cart["total"], desk.hands.before
+    named_amount = bool(before["lines"]) and bool(many or more(state["message"]))
+    their_call = desk.hands.user_edit or named_amount or before["total"] > (limit or 0)
     over_limit = limit if limit and total > limit and their_call else None
     outcome = await desk.hands.use(
         "preview_order", {}, replace(desk.heard, max_total=None if over_limit else limit)
@@ -415,6 +423,15 @@ async def check(state: Turn, runtime: Node) -> dict:
     desk.emit("preview", seen)
     not_labelled = unrecorded([*desk.user.allergens, *desk.heard.avoid])
     return {"question": phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled), "fix": None}
+
+
+async def _keep_amount(desk: Desk, many: int | None) -> None:
+    """One amount and one dish: that is how many. The model missed it in "bhai do mutton biryani mangwa do"."""
+    lines = desk.hands.cart["lines"]
+    if many and len(lines) == 1 and lines[0]["quantity"] != many:
+        await desk.hands.use(
+            "add_to_cart", {"dish_id": lines[0]["dish_id"], "quantity": many, "mode": "set"}, desk.heard
+        )
 
 
 def after_repeat(state: Turn) -> str:
@@ -454,6 +471,11 @@ _CLAIMS_ORDER = re.compile(
 )
 
 
+def without_questions(text: str) -> str:
+    """When code asks "shall I place this order?", nothing else may ask: a plain yes must have one meaning."""
+    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text) if not s.endswith("?"))
+
+
 def is_supported(text: str, facts: set[int], order_seen: bool) -> bool:
     """A model's sentence may only name amounts a tool returned, and may not claim an order that was not placed."""
     amounts = {int(a.replace(",", "")) for a in _AMOUNT.findall(text) if a.strip(",")}
@@ -476,6 +498,9 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     }
     if desk.model is not None and not is_supported(say, facts, desk.hands.order_seen):
         say = phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+    if desk.memory.waiting_for in ("yes", "second_yes"):
+        say = without_questions(say)
+    desk.said = say
     reply = " ".join(
         part for part in (result.get("note"), say, result.get("question")) if part
     ) or phrases.help_text(desk.memory.hinglish)

@@ -5,7 +5,7 @@ puts a scripted model in Gemini's place, to show what happens when a model misbe
 """
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 import pytest
 
@@ -16,6 +16,7 @@ from app.genie.llm import NoModel, Step, ToolCall, Usage
 from app.genie.planner import Planner
 from app.genie.prompt import system_prompt as real
 from app.genie.tools import Hands
+from app.genie.words import Heard
 from app.services import accounts, carts, catalog, orders
 from app.services.memory import Past
 from evals.client import Twiggy
@@ -319,6 +320,31 @@ def test_the_model_is_told_which_language_to_answer_in(site, make_user, monkeypa
     monkeypatch.setattr(agent, "system_prompt", lambda desk: prompts.append(real(desk)) or prompts[-1])
     turn(site, make_user(), message)
     assert f"Answer in {language}." in prompts[0]
+
+
+def test_the_amount_the_user_named_is_kept(site, make_user, run):
+    user = make_user()
+    turn(site, user, "bhai do idli sambar mangwa do", call("add_to_cart", dish_id="D0005", quantity=1))
+    assert [line.quantity for line in run(carts.view, user).lines] == [2]
+
+
+def test_naming_an_amount_may_go_above_the_limit_and_says_so(site, make_user, run):
+    """ "Under 300", then "make it two": the model once took one away again to stay under 300."""
+    user = make_user()
+    run(carts.add, user, "D0005")  # Rs 286
+    memory = Memory(heard=asdict(Heard(max_total=300)))
+    twice = call("add_to_cart", dish_id="D0005", quantity=2, mode="set")
+    reply, _, memory = turn(site, user, "make it two", twice, Step("Two it is.", []), memory=memory)
+    assert run(carts.view, user).total == 572
+    assert "above the ₹300 you asked for" in reply
+    assert memory.waiting_for == "yes"
+
+
+def test_only_code_asks_the_question_that_a_yes_answers(site, make_user):
+    talkative = Step("Idli Sambar it is. Would you like a coffee with it? Shall I place it?", [])
+    reply, _, _ = turn(site, make_user(), "idli sambar", call("add_to_cart", dish_id="D0005"), talkative)
+    assert "coffee" not in reply
+    assert reply.count("?") == 1
 
 
 def test_a_made_up_price_or_order_never_reaches_the_user(site, make_user):
