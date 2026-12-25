@@ -271,6 +271,8 @@ def test_every_sample_intent_is_sorted_into_ask_or_act_as_expected():
         ("one for me and one for my wife", 2),
         ("3 masala dosas for me and my wife", 3),
         ("order for 3 friends", 3),
+        ("show me 3 options", None),
+        ("3 veg meals and 2 non veg meals", 3),
         ("my wife wants something else", None),
         ("my kid is allergic to peanuts", None),
     ],

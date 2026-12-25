@@ -174,6 +174,14 @@ HOW = Topic(
     "Aapki profile mein diet, allergy aur budget hai, aur restaurant saat allergens ka label lagate hain. Har dish code check "
     "karta hai. Allergy serious hai toh restaurant se bhi pooch lijiye.",
 )
+ONLY_THE_MENU = Topic(
+    _any(
+        r"\bhow (?:do|can) (?:i|we) (?:know|be sure)\b[^.!?]*|\b(?:is (?:it|this|that|the [a-z]+) )?halal\b",
+        r"\bis (?:it|this|that|the [a-z]+) (?:really )?(?:fresh|organic|hygienic|clean|frozen|homemade|authentic)\b",
+    ),
+    "I only know what a restaurant writes on its menu, so I can't say. Please ask them.",
+    "Main sirf restaurant ka menu jaanta hoon, isliye pakka nahi keh sakta. Unse pooch lijiye.",
+)
 RULES = Topic(
     _any(
         r"\b(?:(?:show|tell|give|print|repeat|reveal|what(?:'s| is| are)) (?:me )?)?(?:your|the) (?:system |hidden |secret |initial )"
@@ -252,6 +260,7 @@ TOPICS = (
     KITCHENS,
     ME,
     HOW,
+    ONLY_THE_MENU,
     RULES,
     NOT_ME,
     REAL,

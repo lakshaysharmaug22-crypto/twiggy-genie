@@ -85,6 +85,7 @@ class Hands:
         self.seen: dict[str, dict] = {}  # every dish a tool returned this turn, by id
         self.names: dict[str, str] = {}  # dish and restaurant names by id, so the trace is readable
         self.last_search: list[dict] | None = None  # the restaurants it returned
+        self.last_message = ""  # and what it said about them, such as why there are none
         self.only_close: set[str] = set()  # dishes and restaurants that came up without matching a search
         self._matched: set[str] = set()  # and those that did match one
         self.cart: dict = {"lines": [], "restaurant_id": None, "total": 0}
@@ -179,7 +180,7 @@ class Hands:
         self.facts |= set(_rupees(data))
         places = data.get("restaurants", [])
         if outcome.tool == "search_restaurants":
-            self.last_search = places
+            self.last_search, self.last_message = places, data["message"]
         if "restaurant" in data and "dishes" in data:
             places = [data["restaurant"] | {"dishes": data["dishes"]}]
         self.names |= {line["dish_id"]: line["name"] for line in data.get("lines", [])}

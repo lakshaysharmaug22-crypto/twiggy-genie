@@ -12,11 +12,11 @@ from collections.abc import Callable
 from dataclasses import asdict
 
 from app.genie import phrases
-from app.genie.amounts import Party, is_number, joined, party, people, quantity
+from app.genie.amounts import Party, is_number, joined, party, people, quantity, some_of_them
 from app.genie.desk import Desk
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.quick import REMOVE, Scene, amounts, change_amounts, line_meant, something_else
-from app.genie.tools import different_dishes
+from app.genie.tools import Outcome, different_dishes
 from app.genie.words import (
     Heard,
     adds,
@@ -212,15 +212,29 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
             "mode": "set",
             "replace_dish_id": line["dish_id"],
         }
-        outcome = await desk.hands.use("add_to_cart", change, desk.heard)
+        outcome = await exchange(desk, change, some_of_them(text))
         if not outcome.ok:
             return phrases.for_people(outcome.data["message"])
+        if len(outcome.data["lines"]) > 1:
+            return phrases.cart_now(outcome.data, hinglish)
         return phrases.swapped(line, best, hinglish)
     sorry = phrases.nothing_to_swap(line, menu.data["restaurant"]["name"], wanted, hinglish)
     if wanted:
         return await _offer_elsewhere(desk, {"query": wanted}, line, sorry)
     want = {"max_price": line["unit_price"] - 1, "sort_by": "price"}
     return await _offer_elsewhere(desk, want, line, sorry) if less else sorry
+
+
+async def exchange(desk: Desk, change: dict, some: int | None) -> Outcome:
+    """Swap a dish for another, or only some plates of it: "swap one of them for something mild"."""
+    old = next(
+        (line for line in desk.hands.cart["lines"] if line["dish_id"] == change["replace_dish_id"]), None
+    )
+    if not old or not some or some >= old["quantity"]:
+        return await desk.hands.use("add_to_cart", change, desk.heard)
+    rest = {"dish_id": old["dish_id"], "quantity": old["quantity"] - some, "mode": "set"}
+    new = await desk.hands.use("add_to_cart", {"dish_id": change["dish_id"], "quantity": some}, desk.heard)
+    return await desk.hands.use("add_to_cart", rest, desk.heard) if new.ok else new
 
 
 def _instead_of(line: dict, menu: list[dict], wanted: str, text: str) -> list[dict]:
@@ -266,7 +280,7 @@ async def _offer_elsewhere(desk: Desk, want: dict, line: dict, sorry: str) -> st
 
 async def _show_choices(desk: Desk, foods: str) -> str:
     found = (await desk.hands.use("search_restaurants", {"query": foods or None}, desk.heard)).data
-    if not found["exact_match"]:
+    if not found["exact_match"] or not found["restaurants"]:
         return await _offer(desk, found, phrases.reason(found["message"]), 1)
     options = different_dishes(found["restaurants"])
     desk.offer(options)

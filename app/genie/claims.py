@@ -81,9 +81,9 @@ def claims_removal(text: str) -> bool:
     return bool(_REMOVED.search(text.replace("’", "'")))
 
 
-_IN_THE_CART = re.compile(
+_IN_THE_CART = re.compile(  # in Hinglish the dishes come first: "2 Kadai Paneer add kar diye hain"
     r"\b(?:added|put|got|picked|chose|chosen|includ(?:e|es|ed|ing)|you (?:already )?have|here(?:'s| is| are)|cart (?:now )?(?:has|holds))\b(.*?)"
-    r"(?=\b(?:since|because|instead|but|which|that|so|as|from)\b|[.!?]|$)",
+    r"(?=\b(?:since|because|instead|but|which|that|so|as|from)\b|[.!?]|$)|([^.!?]*?)\b(?:add kar|daal) d[ie]\w*",
     re.IGNORECASE,
 )
 
@@ -93,7 +93,8 @@ def dishes_claimed(text: str, dishes: Iterable[str]) -> set[str]:
 
     The model once wrote that while only the dosa was in the cart.
     """
-    said = " | ".join(" ".join(split_words(part)) for part in _IN_THE_CART.findall(text.replace("’", "'")))
+    parts = [part for found in _IN_THE_CART.findall(text.replace("’", "'")) for part in found]
+    said = " | ".join(" ".join(split_words(part)) for part in parts)
     found = set()
     for name in sorted(
         {base_name(dish) for dish in dishes}, key=len, reverse=True

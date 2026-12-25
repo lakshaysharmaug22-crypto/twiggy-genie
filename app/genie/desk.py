@@ -118,8 +118,3 @@ class Desk:
         self.memory.offered, self.memory.instead_of = dishes, instead_of
         self.memory.waiting_for = "choice" if dishes else "nothing"
         self.emit("options", {"dishes": dishes})
-
-    def still_choosing(self, dishes: list[dict]) -> None:
-        """A question in between, with these on screen: "the second one" still means one of them."""
-        if dishes and dishes == self.memory.offered and not self.hands.cart["lines"]:
-            self.memory.waiting_for = "choice"

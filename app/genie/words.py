@@ -308,7 +308,7 @@ AROUND_YES = set(
     """
     please pls plz thanks thank you it the my this order place get send book take now go ahead for do sounds looks good theek thik sahi check checkout out
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
-    also is let's mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice awesome lovely
+    also is let's to mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice awesome lovely
     """.split()
 )
 _NO = re.compile(

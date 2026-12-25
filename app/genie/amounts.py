@@ -89,7 +89,7 @@ _HOW_MANY = [
         rf"\b{COUNT}\s+(?:plates?|portions?|servings?|of (?:it|this|these|those|that)|of them(?=\W*$|\W*(?:please|then|and)\b))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans"
         rf"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please)\s+){COUNT}"
-        r"\s+(?!min|rupee|rs\b|hour|km\b|star|(?:more|for|of|is|are|with|without)\b)[a-z]",
+        r"\s+(?!min|rupee|rs\b|hour|km\b|star|(?:more|for|of|is|are|with|without|options?|choices|ideas|dishes)\b)[a-z]",
     )
 ]
 # In Hinglish "do" is two: "bhai do dosa bhejo". In English it is a verb, so what follows matters.
@@ -128,6 +128,15 @@ _MORE = re.compile(
     rf"\b{COUNT} (?:[a-z]+ )?more\b|^(?:and|aur|plus) {COUNT} for (?:my|her|him)\b|"
     r"\banother(?: one| plate|(?= for\b)|\W*$)|\bek aur\b"
 )
+_SOME_OF_THEM = re.compile(rf"\b{COUNT} of (?:them|these|those|it)\b")
+
+
+def some_of_them(message: str) -> int | None:
+    """'swap one of them for something mild' -> 1"""
+    found = _SOME_OF_THEM.search(message.lower())
+    return _number(found[1]) if found else None
+
+
 _FEWER = re.compile(
     rf"\b{COUNT} (?:[a-z]+ )?(?:less|fewer|kam)\b|"
     rf"\b(?:remove|delete|drop|take out) {COUNT}(?: (?:of )?[a-z]+(?: [a-z]+)?)?\W*$"  # "remove one vada" of three
@@ -166,7 +175,7 @@ class Party:
 _KIND = r"(vegetarian|veg|jain|eggetarian)s?\b"  # a vegan needs more than a diet, so that counts for all
 _SOME_EAT = re.compile(
     rf"\b{COUNT}(?: (?:of|us|them|my|the|friends?|guests?|people|log|colleagues?))*"
-    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}| (?:\w+n't|do(?:es)? not) eat (?:meat|non ?-?veg)\b|(?<=\d) {_KIND}(?=(?: (?:meals?|plates?|people|food))?(?: ?(?:$|[,.;!?&]|and\b|aur\b|\d))))"
+    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}| (?:\w+n't|do(?:es)? not) eat (?:meat|non ?-?veg)\b|(?<=\d) {_KIND}(?=(?: (?:meals?|plates?|people|food|wal[ei]|log))?(?: ?(?:$|[,.;!?&]|and\b|aur\b|\d))))"
 )
 
 
@@ -192,7 +201,7 @@ def party(message: str, plates: int = 0) -> Party | None:
 
 
 _ONE_MORE_PERSON = (
-    r"(?:(?:vegetarian|veg|jain|eggetarian)s?|people|persons?|friends?|guests?|colleagues?|log)"
+    r"(?:(?:vegetarian|veg|jain|eggetarian)s?|people|persons?|friends?|guests?|colleagues?|log|band[ae]|dost)"
 )
 _THEY_COME = re.compile(
     rf"\b{COUNT} more (?={_ONE_MORE_PERSON}\b|(?:is |are |has |have |just )*(?:join|com|came)\w*)(?:{_KIND})?"

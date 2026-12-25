@@ -143,11 +143,10 @@ def _what_it_points_to(desk: Desk, message: str) -> str:
         memory.offered, memory.waiting_for = memory.others, "choice"
         memory.instead_of = next((line["dish_id"] for line in desk.hands.cart["lines"]), None)
     nearest = phrases.nearest_told(desk.history[-1][1]) if desk.history else ""
-    foods, told = set(food_words(message)), set(split_words(nearest))
-    takes_it = is_yes(message) or leaves_it_to_you(message)
-    if foods & told or (nearest and takes_it and not memory.on_screen):
+    told, takes_it = set(split_words(nearest)), is_yes(message) or leaves_it_to_you(message)
+    if set(split_words(message)) & told or (nearest and takes_it and not memory.on_screen):
         memory.heard |= {"max_total": None, "max_price": None, "max_eta": None}
-        return f"{quantity(message) or ''} {nearest}".strip() if foods <= told else message
+        return f"{quantity(message) or ''} {nearest}".strip() if set(food_words(message)) <= told else message
     return message
 
 
@@ -315,7 +314,10 @@ async def tell(state: Turn, runtime: Node) -> dict:
     answer, scene = quick.question(state["message"], desk.hands.cart["lines"], choosing, memory.place)
     memory.waiting_for = "nothing"  # `check` prints an open bill again under the answer
     say = await answer(desk, scene)
-    desk.still_choosing(choosing)
+    if choosing and choosing == memory.offered and not desk.hands.cart_changed:
+        memory.waiting_for = (
+            "choice"  # the question was about them, so "yes, that one" still means one of them
+        )
     return {"say": say}
 
 
@@ -390,7 +392,8 @@ async def work(state: Turn, runtime: Node) -> dict:
         await _take_back(desk)
         desk.model = None
         say = await plan(desk, message, state.get("lost", []))
-    desk.still_choosing(choosing)
+    if choosing and choosing == desk.memory.offered and not desk.hands.cart["lines"]:
+        desk.memory.waiting_for = "choice"  # nothing came of it, so "the second one" still means one of them
     nothing_shown = not desk.hands.cart["lines"] and not desk.memory.offered
     # then the next message is the answer, so act on it
     desk.memory.asked = say.endswith("?") and nothing_shown

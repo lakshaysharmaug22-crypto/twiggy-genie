@@ -42,6 +42,7 @@ _IMPORTANT = """
 
 
 _SAME_AS = (
+    (re.compile(r"\b(\w+) (banda|bande|log|dost) aur\b", re.I), r"\1 more \2"),  # "ek banda aur aa raha hai"
     (re.compile(r"\bpyaa?z\b", re.I), "onion"),
     (re.compile(r"\bl[ea]h?sun\b", re.I), "garlic"),
     (re.compile(r"\b(?:from (?:the )?south|south (?:style|food))\b", re.I), "south indian"),

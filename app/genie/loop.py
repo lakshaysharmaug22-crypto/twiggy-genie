@@ -8,13 +8,14 @@ import json
 import re
 
 from app.genie import phrases
-from app.genie.amounts import more, quantity, without_people
+from app.genie.amounts import more, quantity, some_of_them, without_people
 from app.genie.desk import Desk
 from app.genie.foods import food_words
 from app.genie.llm import SIMPLE_FIRST_WORD, NoModel, ToolCall
 from app.genie.planner import (
     changes_asked_for,
     cheaper,
+    exchange,
     sort_by,
     wants_food,
     wants_other_dish,
@@ -72,8 +73,7 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
             )
             continue
         if not step.calls:
-            _show_what_was_found(desk, step.text)
-            return step.text
+            return _with_dishes(desk, step.text)
         if step.text:  # a remark on the way to a tool call; the trace already shows what is happening
             desk.emit("replace", {"text": ""})
         replies = [call.arguments.pop("reply", "") for call in step.calls]
@@ -129,12 +129,19 @@ def _first_calls(desk: Desk, message: str) -> list[ToolCall]:
     return calls
 
 
-def _show_what_was_found(desk: Desk, text: str) -> None:
+def _with_dishes(desk: Desk, text: str) -> str:
     """Asked for a dessert in Mumbai, the model once wrote "here are some options" and showed none. So when it has
     searched and neither added nor offered a dish, what it writes about goes on screen, or else the best it found."""
-    idle = not desk.hands.cart["lines"] and not desk.hands.order_seen and desk.memory.waiting_for != "choice"
-    if idle and (dishes := _talked_about(desk, text) or different_dishes(desk.hands.last_search or [])):
+    if desk.hands.cart["lines"] or desk.hands.order_seen or desk.memory.waiting_for == "choice":
+        return text
+    if dishes := _talked_about(desk, text) or different_dishes(desk.hands.last_search or []):
         desk.offer([dish for dish in dishes if dish["can_order"]][:3])
+    why = phrases.reason(desk.hands.last_message)
+    if desk.hands.found_nothing and phrases.nearest_told(
+        why
+    ):  # in these words, a "yes" takes the nearest one
+        return phrases.nothing_fits(why, desk.memory.hinglish)
+    return text
 
 
 def _talked_about(desk: Desk, text: str) -> list[dict]:
@@ -183,7 +190,10 @@ async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
         new = desk.hands.seen.get(call.arguments.get("dish_id"), {})
         if new.get("restaurant_id") == desk.hands.cart_restaurant and new["dish_id"] != leaves:
             call.arguments.setdefault("replace_dish_id", leaves)
-    outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
+    if call.arguments.get("replace_dish_id"):
+        outcome = await exchange(desk, call.arguments, some_of_them(message))
+    else:
+        outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
     # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
     # "No rice", which it passes on as one, does not.
     noticed = read_allergens(call.arguments.get("avoid_allergens") or [])

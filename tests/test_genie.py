@@ -351,6 +351,11 @@ def test_one_of_two_plates_can_be_vegetarian(talk):
     assert (new["veg_type"], new["quantity"]) == ("veg", 1)
 
 
+def test_one_of_two_plates_can_be_swapped(talk):
+    *_, mixed = talk(VEG, "2 mysore masala dosas", "swap one of them for something mild")
+    assert sorted(line["quantity"] for line in mixed.cart["lines"]) == [1, 1]
+
+
 def test_one_clarifying_question_then_it_acts(talk):
     vague, still_vague = talk(VEG, "something nice", "anything")
     assert vague.text.endswith("?")
@@ -965,6 +970,16 @@ def test_a_new_dish_takes_the_old_ones_place_unless_both_are_wanted(site, make_u
     assert [line.dish_id for line in run(carts.view, user).lines] == dishes
 
 
+def test_when_nothing_is_that_cheap_a_yes_takes_the_nearest(site, make_user):
+    """It wrote "the most affordable option is Bhel Puri for 114", and the "yes" had nothing to say yes to."""
+    user = make_user(city="Mumbai")
+    search = call("search_restaurants", max_price=80)
+    said = Step("I couldn't find anything under 80. The most affordable one is 114 rupees.", [])
+    reply, _, _ = turn(site, user, "what do you have today for so little money", search, said)
+    assert "The cheapest is" in reply
+    assert reply.endswith("Shall I take that one anyway?")
+
+
 def test_two_dishes_in_one_message_both_stay(site, make_user, run):
     """ "Pav bhaji and a dabeli": the second one once took the place of the first."""
     user = make_user()
@@ -973,6 +988,15 @@ def test_two_dishes_in_one_message_both_stay(site, make_user, run):
     )
     turn(site, user, "schezwan fried rice and veg manchurian", both, Step("Both are on the way to you.", []))
     assert [line.dish_id for line in run(carts.view, user).lines] == ["D0001", "D0003"]
+
+
+def test_the_model_can_swap_one_of_two_plates(site, make_user, run):
+    user = make_user()
+    run(carts.add, user, "D0001", 2)
+    menu = call("get_menu", restaurant_id="R001")
+    swap = call("add_to_cart", dish_id="D0003", replace_dish_id="D0001", reply="One of each now.")
+    turn(site, user, "swap one of them for the manchurian", menu, swap)
+    assert {line.dish_id: line.quantity for line in run(carts.view, user).lines} == {"D0001": 1, "D0003": 1}
 
 
 def test_nobody_gets_two_plates_without_asking(site, make_user, run):
