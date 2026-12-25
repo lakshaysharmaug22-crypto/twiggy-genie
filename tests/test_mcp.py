@@ -51,6 +51,20 @@ async def refused(client, tool, **arguments):
     return json.loads(result.content[0].text)
 
 
+async def test_a_trailing_slash_is_answered_without_a_redirect(site, make_user, run):
+    token = run(accounts.issue_token, make_user().id, "mcp")
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    answer = httpx.post(f"{site}/mcp/", json=body, headers={"Authorization": f"Bearer {token}"})
+    assert answer.status_code == 200
+    assert len(answer.json()["result"]["tools"]) == 8
+
+
+async def test_allergens_may_come_as_text(signed_in, make_user):
+    async with signed_in(make_user()) as client:
+        found = await ok(client, "search_restaurants", query="chinese", avoid_allergens="peanuts, egg")
+    assert {"peanut", "egg"} <= set(found["avoid_allergens"])
+
+
 async def test_exactly_the_eight_tools_with_typed_input_and_output(signed_in, make_user):
     async with signed_in(make_user()) as client:
         tools = (await client.list_tools()).tools

@@ -24,12 +24,12 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BeforeValidator, Field, ValidationError
 from starlette.middleware.cors import CORSMiddleware
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import db
 from app.config import get_settings
 from app.errors import Refused
-from app.rules.food import Diet, read_diet
+from app.rules.food import Diet, as_list, read_diet
 from app.schemas import Cart, Menu, Order, Preview, SearchResult
 from app.services import accounts, carts, catalog, orders
 from app.services.orders import AskAgain
@@ -37,9 +37,8 @@ from app.services.orders import AskAgain
 INSTRUCTIONS = """\
 Twiggy delivers food in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.
 
-How to order: search_restaurants, add_to_cart, preview_order, show the user the preview, and only after
-the user says yes call place_order with the confirmation_id. Never call place_order in the same turn as
-preview_order.
+How to order: search_restaurants, add_to_cart, preview_order. Show the user the preview and ask. Once they
+have agreed to it, call place_order with its confirmation_id.
 
 The user's diet, allergies, city, address and budget come from their profile and are applied for you.
 If a tool refuses something, tell the user why and offer an alternative. If the user names another
@@ -172,6 +171,7 @@ StricterDiet = Annotated[
 ]
 Avoid = Annotated[
     list[str] | None,
+    BeforeValidator(as_list),
     Field(
         description="Allergens the user named in this chat, e.g. ['peanut']. Profile allergies always apply."
     ),
@@ -348,6 +348,16 @@ def cancel_order(
 # ------------------------------------------------------------ HTTP
 
 
+class AnySlash:
+    """Serves /mcp/ exactly like /mcp. A redirect between the two makes some clients drop the token."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        await self.app(scope | {"path": "/mcp"}, receive, send)
+
+
 def _http_app() -> ASGIApp:
     """The ASGI app behind /mcp.
 
@@ -361,12 +371,14 @@ def _http_app() -> ASGIApp:
         json_response=True,
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
-    return CORSMiddleware(
-        app,
-        allow_origins=["*"],
-        allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["*"],
-        expose_headers=["Mcp-Session-Id", "WWW-Authenticate"],
+    return AnySlash(
+        CORSMiddleware(
+            app,
+            allow_origins=["*"],
+            allow_methods=["GET", "POST", "DELETE"],
+            allow_headers=["*"],
+            expose_headers=["Mcp-Session-Id", "WWW-Authenticate"],
+        )
     )
 
 

@@ -81,6 +81,11 @@ class Problem(NamedTuple):
     message: str  # the full sentence
 
 
+def as_list(value: object) -> object:
+    """'peanut, milk' and null are accepted where a list of allergens is expected."""
+    return re.split(r"[,;]", value) if isinstance(value, str) else value or []
+
+
 def read_diet(text: str) -> Diet:
     """'Non-Veg' -> 'nonveg'. Unknown words raise: guessing a diet is not safe."""
     key = re.sub(r"[\s_-]+", " ", text.strip().lower())

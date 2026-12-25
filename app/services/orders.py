@@ -86,9 +86,10 @@ def place(
     The preview row and the cart row are both locked first. Two calls with the same id run one after
     the other, and the second one finds the id already used.
     """
+    confirmation_id = confirmation_id.strip()
     seen = conn.execute(
         "select *, expires_at <= now() as expired from order_previews where confirmation_id = %s and user_id = %s for update",
-        (confirmation_id.strip(), user.id),
+        (confirmation_id, user.id),
     ).fetchone()
     if seen is None:
         raise Refused(

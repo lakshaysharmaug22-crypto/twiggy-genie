@@ -68,8 +68,8 @@ def health() -> dict:
     }
 
 
-# A plain route, not a mount: a mount would redirect /mcp to /mcp/, and MCP clients do not follow that well.
-app.router.routes.append(Route("/mcp", endpoint=mcp_server.asgi_app))
+# Plain routes, not a mount: a mount would redirect /mcp to /mcp/, and MCP clients do not follow that well.
+app.router.routes += [Route(path, endpoint=mcp_server.asgi_app) for path in ("/mcp", "/mcp/")]
 
 WEB = Path(__file__).resolve().parent.parent / "web" / "dist"
 if WEB.is_dir():

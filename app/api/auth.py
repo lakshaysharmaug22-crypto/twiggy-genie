@@ -9,7 +9,7 @@ from app import db
 from app.api.deps import COOKIE, Conn, SignedIn, client_ip, session_token
 from app.config import get_settings
 from app.places import AREAS, city_name
-from app.rules.food import Diet, read_diet
+from app.rules.food import Diet, as_list, read_diet
 from app.schemas import Me
 from app.services import accounts, demo
 
@@ -26,6 +26,7 @@ def _known_city(value: str) -> str:
 
 
 CityIn = Annotated[str, BeforeValidator(_known_city)]
+AllergensIn = Annotated[list[str], BeforeValidator(as_list), Field(max_length=20)]
 
 
 class SignUp(BaseModel):
@@ -33,7 +34,7 @@ class SignUp(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     diet: DietIn
-    allergens: list[str] = Field(default=[], max_length=20)
+    allergens: AllergensIn = []
     default_budget: int | None = Field(default=500, ge=50, le=100_000)
     city: CityIn
     area: str | None = None
@@ -46,7 +47,7 @@ class LogIn(BaseModel):
 
 class ProfileChange(BaseModel):
     diet: DietIn | None = None
-    allergens: list[str] | None = Field(default=None, max_length=20)
+    allergens: AllergensIn | None = None
     default_budget: int | None = Field(default=None, ge=50, le=100_000)
     city: CityIn | None = None
     area: str | None = None
@@ -56,7 +57,7 @@ class EvalProfile(BaseModel):
     """The profile the contest's tests send."""
 
     diet: DietIn = "nonveg"
-    allergens: list[str] = []
+    allergens: AllergensIn = []
     city: str = "Bengaluru"
     budget: int | None = Field(default=None, ge=1)
 
