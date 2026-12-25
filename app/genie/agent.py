@@ -124,7 +124,8 @@ async def hear(state: Turn, runtime: Node) -> dict:
     desk.bill_was_waiting = memory.waiting_for in ("yes", "second_yes")
     await desk.hands.look_at_cart()
     topics, message = fixed_answers(state["message"], memory.refused)
-    message = _what_it_points_to(desk, message)
+    _the_other_card(desk, message)
+    message = _the_nearest_dish(desk, message)
     new = _remember(desk, message, state["message"])
     turn = await _at_once(desk, message, new, bool(state.get("pick")))
     if topics and is_yes(turn["message"]):  # "yes, get it sent to my office" is no yes to the bill as it is
@@ -136,23 +137,31 @@ async def hear(state: Turn, runtime: Node) -> dict:
     return turn
 
 
-def _what_it_points_to(desk: Desk, message: str) -> str:
-    """ "The other one" is the card they did not take. And after "Nothing is under ₹150. The cheapest is Idli Sambar at
-    ₹184", an "ok fine" means that Idli Sambar, so their limit is gone."""
+def _the_other_card(desk: Desk, message: str) -> None:
+    """ "Actually the other one" is a card they did not take, so those come back on screen."""
     memory = desk.memory
     if memory.others and choices.THE_OTHER.search(message.lower()):
         memory.offered, memory.waiting_for = memory.others, "choice"
         memory.instead_of = next((line["dish_id"] for line in desk.hands.cart["lines"]), None)
+
+
+def _the_nearest_dish(desk: Desk, message: str) -> str:
+    """After "Nothing is under ₹150. The cheapest is Idli Sambar at ₹184", an "ok fine" means that Idli Sambar, and
+    their limit is gone. With cards or a bill on screen, a yes is about those."""
+    memory = desk.memory
     nearest = phrases.nearest_told(desk.history[-1][1]) if desk.history else ""
-    told = set(split_words(nearest))
+    if not nearest:
+        return message
+    words = set(split_words(nearest))
+    asked_about_it = not memory.on_screen and not desk.bill_was_waiting
     only_how_many = quantity(message) and not food_words(message)  # "then 1"
-    takes_it = is_yes(message) or leaves_it_to_you(message) or only_how_many
-    names_it = set(split_words(message)) & told and not not_wanted(message)
-    asked_about_it = nearest and not memory.on_screen and not desk.bill_was_waiting
-    if names_it or (asked_about_it and takes_it):
-        memory.heard |= {"max_total": None, "max_price": None, "max_eta": None, "min_rating": None}
-        return f"{quantity(message) or ''} {nearest}".strip() if set(food_words(message)) <= told else message
-    return message
+    takes_it = asked_about_it and (is_yes(message) or leaves_it_to_you(message) or only_how_many)
+    names_it = set(split_words(message)) & words and not not_wanted(message)
+    if not takes_it and not names_it:
+        return message
+    memory.heard |= {"max_total": None, "max_price": None, "max_eta": None, "min_rating": None}
+    says_more = set(food_words(message)) - words
+    return message if says_more else f"{quantity(message) or ''} {nearest}".strip()
 
 
 def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
