@@ -148,8 +148,9 @@ def _what_it_points_to(desk: Desk, message: str) -> str:
     only_how_many = quantity(message) and not food_words(message)  # "then 1"
     takes_it = is_yes(message) or leaves_it_to_you(message) or only_how_many
     names_it = set(split_words(message)) & told and not not_wanted(message)
-    if names_it or (nearest and takes_it and not memory.on_screen):
-        memory.heard |= {"max_total": None, "max_price": None, "max_eta": None}
+    asked_about_it = nearest and not memory.on_screen and not desk.bill_was_waiting
+    if names_it or (asked_about_it and takes_it):
+        memory.heard |= {"max_total": None, "max_price": None, "max_eta": None, "min_rating": None}
         return f"{quantity(message) or ''} {nearest}".strip() if set(food_words(message)) <= told else message
     return message
 

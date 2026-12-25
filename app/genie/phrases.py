@@ -482,7 +482,7 @@ def reason(message: str) -> str:
     return for_people(message).split(" Cuisines open")[0]
 
 
-_NEAREST = re.compile(r"\bThe (cheapest|fastest) is (.+?) (?:at ₹|in )\d")
+_NEAREST = re.compile(r"\bThe (cheapest|fastest|highest rated) is (.+?) (?:at ₹|in |with )\d")
 
 
 def nearest_told(reply: str) -> str:

@@ -403,6 +403,19 @@ def test_place_the_order_with_more_words_gets_the_bill_once_more(talk):
     assert placed.order
 
 
+def test_ok_under_a_bill_is_about_the_bill(talk):
+    """ "The cheapest is Bhel Puri at ₹114" stood above it, and the "ok" once ordered that one."""
+    bill, still_the_bill, placed = talk(VEG, "masala dosa", "anything under 50?", "ok")
+    assert "The cheapest is" in still_the_bill.text
+    assert placed.order["lines"][0]["dish_id"] == bill.cart["lines"][0]["dish_id"]
+
+
+def test_a_rating_is_a_limit_and_no_amount(talk):
+    first, better = talk(VEG, "masala dosa", "4.5 then")
+    assert first.cart["lines"][0]["quantity"] == 1
+    assert all(line["quantity"] == 1 for line in better.cart["lines"])
+
+
 def test_something_veg_next_to_the_chicken(talk):
     [two] = talk(VEG | {"diet": "nonveg", "city": "Mumbai"}, "chicken biryani and something veg")
     assert sorted(line["veg_type"] for line in two.cart["lines"]) == ["nonveg", "veg"]

@@ -49,6 +49,7 @@ def tighten(tool: str, arguments: dict, heard: Heard, quantity: int = 1) -> dict
             ("max_eta_minutes", heard.max_eta, min),
             ("max_spice", heard.max_spice, min),
             ("min_spice", heard.min_spice, max),
+            ("min_rating", heard.min_rating, max),
         ):
             if value is not None:
                 args[name] = pick(args[name], value) if name in args else value
@@ -338,6 +339,8 @@ def _search_words(args: dict) -> str:
         words.append(f"within {args['max_eta_minutes']} min")
     if args.get("max_spice") is not None:
         words.append(f"spice {args['max_spice']} or less")
+    if args.get("min_rating"):
+        words.append(f"rated {args['min_rating']:g} or more")
     if args.get("avoid_allergens"):
         words.append("without " + ", ".join(label(a) for a in args["avoid_allergens"]))
     return " ".join(words)

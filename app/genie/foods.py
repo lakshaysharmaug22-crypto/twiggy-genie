@@ -30,6 +30,9 @@ NOT_HERE = set(
     rajma kadhi korma tandoori haleem nihari keema lassi raita papad pickle coffee tea chai juice coke cola pepsi soda
     drink shake milkshake smoothie beer wine icecream popcorn oats dhokla misal modak appam uttapam pongal lamb beef pork
     turkey duck thai italian mexican japanese korean lebanese continental
+    palak spinach gobi gobhi bhindi baingan mushroom corn methi mutter matar malai kofta lauki tofu chaap curd yogurt
+    buttermilk chaas lemonade falooda faluda tikki cutlet pakoda bonda bajji puttu idiyappam parotta phulka bhakri
+    sabudana thepla khandvi undhiyu litti pulao pulav lasagna lasagne risotto nachos quesadilla frankie spring plain tadka
     """.split()
 )
 DIET_WORDS = {"veg", "vegetarian", "jain"}

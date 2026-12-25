@@ -188,6 +188,7 @@ function describe(heard?: Heard): string {
     heard.max_eta && `within ${heard.max_eta} minutes`,
     heard.min_spice && "spicy",
     heard.max_spice !== undefined && "mild",
+    heard.min_rating && `rated ${heard.min_rating} or more`,
     heard.diet && DIET_WORDS[heard.diet],
     ...(heard.avoid ?? []).map((food) => `no ${food.replace("_", " ")}`),
   ]

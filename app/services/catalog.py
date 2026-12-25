@@ -585,9 +585,12 @@ def _too_narrow(user: User, want: Want, stopped_at: str, before: list[dict]) -> 
         case "spice":
             levels = sorted({r["spice_level"] for r in before})
             asked = "that mild" if want.max_spice is not None else "that spicy"
-            return f"What matches is not {asked}: spice level {levels[0]} to {levels[-1]} of 5."
+            between = f"{levels[0]} to {levels[-1]}" if len(levels) > 1 else levels[0]
+            return f"What matches is not {asked}: spice level {between} of 5."
         case "rating":
-            return f"No matching restaurant is rated {want.min_rating} or higher."
+            best = max(before, key=lambda r: r["restaurant_rating"])
+            top = f"The highest rated is {best['restaurant_name']} with {best['restaurant_rating']}."
+            return f"No matching restaurant is rated {want.min_rating:g} or higher. {top}"
         case "price":
             return f"Nothing that matches is under Rs {want.max_price}. The cheapest is {cheapest['name']} at Rs {cheapest['price']}."
         case _:

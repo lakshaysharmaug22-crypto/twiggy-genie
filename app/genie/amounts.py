@@ -180,6 +180,7 @@ _SOME_EAT = re.compile(
 
 
 _EAT_MEAT = re.compile(rf"\b{COUNT} non ?-?veg\b")
+_A_MIX = re.compile(r"\b(?:mix|both|some|half)\b.*\bveg\b.*\bnon ?-?veg\b")  # "of veg and non veg"
 
 
 def _some_eat(message: str) -> dict[Diet, int]:
@@ -197,6 +198,8 @@ def party(message: str, plates: int = 0) -> Party | None:
     diets, people = _some_eat(message), quantity(_SOME_EAT.sub(" ", message.lower())) or plates
     if diets and (others := _EAT_MEAT.search(message.lower())):  # "3 veg and 2 non veg"
         people = sum(diets.values()) + _number(others[1])
+    if not diets and people > 1 and _A_MIX.search(message.lower()):
+        diets = {"veg": people // 2}
     return Party(people, diets) if diets and people > sum(diets.values()) else None
 
 

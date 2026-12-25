@@ -74,13 +74,16 @@ _WISHES: list[tuple[str, re.Pattern, Callable[[dict, dict], bool]]] = [
     (
         _CHEAPER,
         re.compile(
-            r"\b(?:cheaper|cheapest|(?<!most )(?:expensive|costly|pricey)|sast[aei]|too much money|too much\W*$|meh[ae]?nga)\b"
+            r"\b(?:cheaper|cheapest|(?<!most )(?:expensive|costly|pricey)|sast[aei]|too much money|too much\W*$|meh[ae]?nga|"
+            r"affordable|(?:budget|pocket)[- ]friendly|on a (?:tight )?budget)\b"
         ),
         lambda new, old: new["price"] < old["unit_price"],
     ),
 ]
 _ORDER_BY = {
-    "price": re.compile(r"\b(?:cheap|cheapest|lowest price|sast[aei])\b"),
+    "price": re.compile(
+        r"\b(?:cheap|cheapest|lowest price|sast[aei]|affordable|(?:budget|pocket)[- ]friendly|on a (?:tight )?budget)\b"
+    ),
     "eta": re.compile(r"\b(?:fastest|quick(?:est)?|asap|jaldi|hurry|rush|near(?:est|by| me)|closest)\b"),
     "rating": re.compile(r"\b(?:top|best|highest) rated\b"),
 }
@@ -102,7 +105,7 @@ def wants_other_dish(text: str) -> bool:
 
 
 def wants_food(text: str) -> bool:
-    return bool(_ANYTHING.search(text)) or listen(text) != Heard()
+    return bool(_ANYTHING.search(text) or sort_by(text)) or listen(text) != Heard()
 
 
 def sort_by(text: str) -> str | None:
@@ -165,7 +168,8 @@ async def plan(desk: Desk, message: str, gone: list[str]) -> str:
 
 
 async def _do(desk: Desk, text: str) -> str:
-    lines, offered, many = desk.hands.cart["lines"], desk.memory.offered, quantity(text)
+    lines, offered = desk.hands.cart["lines"], desk.memory.offered
+    many = quantity(text) or (None if lines else desk.memory.many)  # "for two" may have been said before
     if lines:
         if (changes := amounts(text, lines)) is not None:
             return await change_amounts(desk, changes)
@@ -380,6 +384,7 @@ def _still_fits(desk: Desk) -> bool:
         and (cart["eta_minutes"] or 0) <= (heard.max_eta or none)
         and (heard.min_spice or 0) <= line["spice_level"]
         and line["spice_level"] <= (5 if heard.max_spice is None else heard.max_spice)
+        and not heard.min_rating  # a bill does not say how a restaurant is rated
     )
 
 

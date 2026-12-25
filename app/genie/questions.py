@@ -104,7 +104,7 @@ _TRACK = re.compile(
     r"\b(?:order|khana|food) (?:kab|nahi|abhi tak)\b.*\b(?:aa\w*|pahunch\w*)\b"
 )
 _WHERE = re.compile(  # about the order, when there is nothing else on screen
-    r"\bwhere(?:'s| is) (?:it|my|the)\b|\b(?:late|delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
+    r"\bwhere(?:'s| is) (?:it|my|the)\b|\b(?:late(?! (?:night|lunch|dinner|breakfast|snack|evening))|delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
     r"\bhow (?:long|soon|much longer)\b|\bwhen (?:will|does|is) (?:it|my)\b|\bkab (?:tak )?\w+ga\b|\bkitn[ae] (?:time|der)\b"
 )
 _ORDER_ID = re.compile(r"\bTWG-[A-Z0-9]{8}\b", re.IGNORECASE)
@@ -229,8 +229,18 @@ def _wants_another(scene: Scene) -> bool:
     return words <= _AROUND_ELSE and bool(words & ELSE or _DISLIKE.search(scene.text))
 
 
-@_when(lambda s: not s.lines and (REMOVE.search(s.text) or EVERYTHING.search(s.text)))
-async def nothing_to_remove(desk: Desk, scene: Scene) -> str:
+@_when(
+    lambda s: (
+        not s.lines
+        and (
+            REMOVE.search(s.text)
+            or EVERYTHING.search(s.text)
+            or _CART.search(s.text)
+            or _TOTAL.search(s.text)
+        )
+    )
+)
+async def nothing_there(desk: Desk, scene: Scene) -> str:
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 
 
@@ -280,10 +290,11 @@ async def something_else(desk: Desk, scene: Scene) -> str:
 # ---- about what is in the cart. `check` prints the bill again under the answer.
 
 _CART = re.compile(r"\b(?:show|view|see|open|check|what(?:'?s| is) in)\b.*\b(?:cart|order)\b")
+_TOTAL = re.compile(r"^(?:(?:so|and|ok|what(?:'?s| is))\W+)*(?:the |my )?(?:total|bill)\b(?! of)")
 _BILL = re.compile(  # the total and the time are on it
     r"\btotal\b|^(?:the |my )?bill\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
     r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how much\W*$|\bhow long\b|"
-    r"\b(?:when )?(?:will|does) (?:it|this|they|(?:the |my )?food) (?:reach|come|arrive|get here|be here)\b|"
+    r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come|arrive|get here|be here)\b|"
     r"\b(?:fastest|quickest) you\b"
 )
 _PER_HEAD = re.compile(
@@ -292,7 +303,7 @@ _PER_HEAD = re.compile(
 _WHOSE = re.compile(r"\bwhich\b.*\b(jain|veg|vegetarian|non[ -]?veg)\b")  # "which one is the jain one?"
 _WHY = re.compile(
     r"\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
-    r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bis (?:this|that|it) (?:the one|(?:any )?good\b(?! for)|worth it)"
+    r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bis (?:this|that|it) (?:the one|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
 )
 _HOW_FAR = re.compile(
     r"\bhow (?:far|close|near)\b|\bdistance\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b"

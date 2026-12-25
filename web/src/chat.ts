@@ -19,6 +19,7 @@ export interface Heard {
   max_eta?: number;
   min_spice?: number;
   max_spice?: number;
+  min_rating?: number;
   diet?: string;
   avoid?: string[];
 }

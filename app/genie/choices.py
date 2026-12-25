@@ -66,7 +66,7 @@ def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     return (
         takes_it(text)
         or any_will_do(text)
-        or (len(lines) == 1 and which_option(text) == 0)  # "the first one", of the one that is there
+        or bool(len(lines) == 1 and which_option(text) == 0 and not quantity(text))  # "the first one"
         or bool(names_it and not asks_for_more and not says_more(text, lines))
     )
 
@@ -128,5 +128,6 @@ def _one_that_fits(text: str, offered: list[dict]) -> int | None:
         and dish["price"] <= (heard.max_price or heard.max_total or math.inf)
         and (heard.min_spice or 0) <= dish["spice_level"]
         and dish["spice_level"] <= (5 if heard.max_spice is None else heard.max_spice)
+        and dish["rating"] >= (heard.min_rating or 0)
     )
     return next(fits, None)

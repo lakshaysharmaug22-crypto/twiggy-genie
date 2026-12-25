@@ -68,9 +68,11 @@ WITH_CARDS = {
 WITH_NOTHING = {
     "clarify": "hi | something nice | make it two | what's popular here",
     "work": "surprise me | something light | dinner for 4 | i just worked out, need something filling | who delivers fastest? | "
-    "chicken biryani, but last time it was too oily | order masala dosa. actually make it crispy",
-    "nothing_to_remove": "empty the cart",
-    "track": "where is my order?",
+    "chicken biryani, but last time it was too oily | order masala dosa. actually make it crispy | "
+    "something for a late dinner | cheapest thing on the menu | lunch for 5 colleagues, keep it under 1500 total",
+    "nothing_there": "empty the cart | what's in my cart? | total?",
+    "who_is_open": "anything open late night?",
+    "track": "where is my order? | it's late",
 }
 
 

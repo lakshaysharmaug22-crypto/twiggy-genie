@@ -118,6 +118,10 @@ INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_t
         ("something medium spicy", Heard(min_spice=2, max_spice=3)),
         ("2 log hain, 500 ka budget", Heard(max_total=500)),
         ("what can I get for 100", Heard(max_total=100)),
+        ("something rated 4.5 or above, under 300", Heard(max_total=300, min_rating=4.5)),
+        ("biryani from a 4+ star place", Heard(min_rating=4)),
+        ("4.5 then", Heard(min_rating=4.5)),
+        ("what is it rated?", Heard()),
         ("between 200 and 300 rupees", Heard(max_total=300)),
         ("I don't want to go above 400", Heard(max_total=400)),
         ("20-30 minutes is fine", Heard(max_eta=30)),
@@ -300,6 +304,8 @@ def test_quantities(message, amount):
         ("forget the dosa, get me noodles", ["noodle"]),
         ("not in the mood for biryani, something else", []),
         ("isn't there any dosa?", ["dosa"]),
+        ("curd rice", ["curd rice"]),  # it once found lemon rice, and did not say that there is no curd rice
+        ("palak paneer or a spring roll", ["palak paneer", "spring roll"]),
     ],
 )
 def test_only_food_is_searched_for(message, dishes):
@@ -595,7 +601,9 @@ def test_some_questions_have_a_fixed_answer(message, topic, rest):
         ("I have 5 friends coming over, two are vegetarian", 6, {"veg": 2}),
         ("dinner for 4, one of us is jain", 4, {"jain": 1}),
         ("we are 6, 2 veg and 4 non veg", 6, {"veg": 2}),
+        ("party of 8, a mix of veg and non-veg", 8, {"veg": 4}),
         ("one veg biryani and one chicken biryani", None, None),
+        ("two biryanis, both veg and non veg", 2, {"veg": 1}),
         ("my wife is vegetarian, dinner for two", None, None),  # then both get something vegetarian
     ],
 )

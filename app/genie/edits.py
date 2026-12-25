@@ -52,7 +52,7 @@ _KNOWN = set(
     for word in split_words(w)
 }
 _NEXT_PART = re.compile(  # "ek aur" is one more, and so is "and one for my wife"
-    r"(?<=\S)\s*(?:[,.;!]|\band\b|\baur\b(?!\W*$)|\bthen\b)+\s*"
+    r"(?<=\S)\s*(?:[,;!]|\.(?!\d)|\band\b|\baur\b(?!\W*$)|\bthen\b)+\s*"
 )
 
 
@@ -80,6 +80,8 @@ def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
     None when the message says anything else, so that it goes to the model or the planner.
     """
     text = message.lower()
+    if len(lines) == 1:
+        text = re.sub(r"\b(?:of )?the (?:first|1st)(?: one)?\b", "", text).strip()  # "2 of the first"
     line = line_meant(text, lines)
     about_more = len(dishes_named(text)) > 1 or says_more(without_people(text), lines)
     if line is None or about_more or asks_about_it(text):  # "is this enough for two?" changes nothing

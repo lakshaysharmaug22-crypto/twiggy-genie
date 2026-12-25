@@ -34,6 +34,7 @@ class Heard:
     max_eta: int | None = None
     min_spice: int | None = None
     max_spice: int | None = None
+    min_rating: float | None = None
     diet: Diet | None = None
     avoid: list[str] = field(default_factory=list)
 
@@ -79,6 +80,11 @@ _A_BIT_SPICY = re.compile(
 )
 _LESS_SPICY = re.compile(r"\b(?:less|too) (?:spicy|teekha|tikha)\b")  # than the dish they talk about
 LESS_THAN_USUAL = 2  # the highest spice level when there is no dish to compare with
+_RATED = re.compile(  # "rated 4.5 or above", "4+ stars"
+    r"\b(?:rat(?:ed|ings?)|stars?)(?: (?:is|are|of|at|least|above|over|more|than|minimum|min|should|be))* ([1-5](?:\.\d)?)\b"
+    r"(?:\+| (?:or|and) (?:above|more|up|higher|better))?|\b([1-5](?:\.\d)?) ?\+?[ -]?(?:stars?|rated|ratings?)\b|"
+    r"^(?:(?:ok|okay|no|then)\W+)*([1-5]\.\d)\+?(?: (?:and|or) (?:above|more|up))?(?: then| is (?:fine|ok|good))?\W*$"  # "4.5 then"
+)
 
 
 def _money(text: str) -> dict:
@@ -118,6 +124,11 @@ def _spice(text: str) -> dict:
     if not _LESS_SPICY.search(text) and SPICY_WORDS & set(split_words(text)):
         return {"min_spice": SPICY}
     return {}
+
+
+def _rating(text: str) -> dict:
+    stars = _RATED.search(text)
+    return {"min_rating": float(next(filter(None, stars.groups())))} if stars else {}
 
 
 # ------------------------------------------------------------ allergies and diet
@@ -250,6 +261,7 @@ def listen(message: str, now: datetime | None = None, first: bool = False) -> He
         **_money(limits),
         **_wait(limits, now or datetime.now(INDIA)),
         **({"max_spice": LESS_THAN_USUAL} if first and _LESS_SPICY.search(wishes) else _spice(wishes)),
+        **_rating(wishes),
         **_diet_and_allergies(wishes, everything),
     )
 
@@ -257,7 +269,7 @@ def listen(message: str, now: datetime | None = None, first: bool = False) -> He
 _WHICH_ONE = re.compile(r"(?:(?:and|so|ok|okay)\W+)*which (?:one|dish|of (?:them|these|those))\b")
 _UNDERSTOOD = (
     *(_AVOID_BEFORE, _AVOID_AFTER, _HAS_ALLERGY, _MILD, _LIMIT_BEFORE, _LIMIT_AFTER, _ANY_MONEY),
-    *(_MINUTES, _HALF_HOUR, _ONE_HOUR, _BY_CLOCK, _BAJE_TAK),
+    *(_MINUTES, _HALF_HOUR, _ONE_HOUR, _BY_CLOCK, _BAJE_TAK, _RATED),
     re.compile(r"\bfor (?:the )?(?:office|family|friends|us|me)\b"),
 )
 
