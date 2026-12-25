@@ -78,8 +78,9 @@ def test_two_dishes_come_from_one_restaurant(run, make_user, query):
         assert [d.name.split(" (")[0] for d in r.dishes] == ["Dal Makhani", "Jeera Rice"]
 
 
-def test_a_meat_dish_and_any_vegetarian_one(run, make_user):
-    found = run(catalog.search, make_user(city="Hyderabad"), query="chicken biryani and vegetarian")
+@pytest.mark.parametrize("query", ["chicken biryani and vegetarian", "chicken biryani vegetarian"])
+def test_a_meat_dish_and_any_vegetarian_one(run, make_user, query):
+    found = run(catalog.search, make_user(city="Hyderabad"), query=query)
     assert found.exact_match
     for r in found.restaurants:
         biryani, other = r.dishes

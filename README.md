@@ -41,6 +41,8 @@ The password of all three is `twiggy-demo-2026`.
 | `jinesh@twiggy.demo` | Jain, ₹400, Mumbai |
 | `ravi@twiggy.demo` | Eats everything except shellfish, ₹800, Chennai |
 
+As Ravi, try "dinner for me and my wife. she is vegetarian, I want chicken biryani", then "make hers less spicy".
+
 ## Connect your own assistant
 
 Get a test token. Every call makes a new user with this profile:
@@ -114,7 +116,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 458 tests against a real Postgres, all 124 eval cases without a model, and 9 browser tests
+Checked on every push: 459 tests against a real Postgres, all 124 eval cases without a model, and 9 browser tests
 ([Checks](.github/workflows/ci.yml)). The browser tests, the official MCP Inspector, and the setups for Claude Code and
 Claude Desktop also run against the live site ([Checks on the live site](.github/workflows/live.yml)).
 
@@ -217,6 +219,7 @@ Found with the evals, the browser tests and long conversations with the live sit
 | Two questions in one reply | The model asked "a drink with it?" above the bill, so a "yes" could mean two things | When a yes would order, only code may ask |
 | Two dosas after a model failure | The quota ran out after a dosa was in the cart, and the rules that took over added another | Half-finished work is undone first |
 | A made-up price passed the price check | Any number in any tool result counted as a price | Only amounts of money do |
+| The backup model never worked in the middle of an answer | Gemini 3 refuses a tool call without its signature, and the first model's signatures had been removed | Those calls carry the value that Google documents for this. A test mode lets both models take turns |
 | `/mcp/` redirected to `/mcp` | Some clients drop the token on a redirect | Both answer |
 
 ## AI usage log

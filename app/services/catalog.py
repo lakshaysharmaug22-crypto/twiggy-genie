@@ -48,6 +48,8 @@ CUISINE_WORDS = {
     "halka": "Healthy",
 }
 SPICY_WORDS = {"spicy", "spiciest", "teekha", "tikha"}
+VEG_WORDS = {"veg", "vegetarian"}
+MEAT = {"chicken", "mutton", "fish", "prawn", "crab"}
 SPICY = 4  # spice level that counts as "spicy"
 
 _ROWS = """select d.id as dish_id, d.name, d.price, d.veg_type, d.jain_friendly, d.spice_level, d.allergens,
@@ -205,7 +207,7 @@ def _read_want(user: User, query, cuisine, diet, avoid_allergens, min_spice, **f
             min_spice = max(min_spice or 0, SPICY)
         elif word in CUISINE_WORDS:
             cuisine = cuisine or CUISINE_WORDS[word]
-        elif word in ("veg", "vegetarian"):
+        elif word in VEG_WORDS:
             rule = stricter(rule, "veg")
         elif word == "jain":
             rule = "jain"
@@ -292,11 +294,13 @@ def _dishes_in(text: str, rows: list[dict]) -> list[str]:
     pieces, parts = _AND.split(text), []
     for joined_by, part in zip([",", *pieces[1::2]], pieces[::2], strict=True):
         words = set(split_words(part)) - FILLER - SPICY_WORDS
-        if words - {"veg", "vegetarian", "jain"} or (words and joined_by != ","):
+        if words - VEG_WORDS - {"jain"} or (words and joined_by != ","):
             parts.append(part.strip())
     if len(parts) > 1:
         return parts
     said = split_words(text)
+    if MEAT & set(said) and VEG_WORDS & set(said):  # "chicken biryani vegetarian" is for two people
+        return [" ".join(word for word in said if word not in VEG_WORDS), "veg"]
     names = {name: set(split_words(name)) for name in {base_name(r["name"]) for r in rows}}
     inside = {name: words for name, words in names.items() if words <= set(said)}
     # "Masala Dosa" is inside "mysore masala dosa" too, but that is one dish
