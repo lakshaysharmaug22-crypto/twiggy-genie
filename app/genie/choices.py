@@ -87,7 +87,7 @@ def takes_it(message: str) -> bool:
 
 def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     """'fine, I'll take the paneer', with that paneer on the bill already. The model once added a second one."""
-    text = message.lower()
+    text = re.sub(r"^\W*(?:(?:nah|nope|hmm+)\W+)+", "", message.lower())  # "nah, butter chicken it is"
     # "change the vada", "everyone eats chicken"
     another = (ELSE | {"change", "replace", "swap", "everyone", "everybody"}) & set(
         re.findall(r"[a-z]+", text)

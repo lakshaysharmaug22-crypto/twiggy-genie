@@ -1002,6 +1002,94 @@ def test_less_spice_and_no_more_sweets(talk):
     assert savoury.options and not any("Chikki" in dish["name"] for dish in savoury.options)
 
 
+# The four that went wrong in the last twelve unseen conversations.
+
+
+def test_make_the_mutton_one_two(talk):
+    """ "One two" was heard as one, and "how much for both?" brought other dishes."""
+    party = EVERYTHING | {"budget": 1200}
+    _, both, two = talk(
+        party,
+        "biryani for two, one mutton one chicken",
+        "how much for both?",
+        "make the mutton one two, my brother is joining",
+    )
+    assert both.preview and not both.options
+    assert [line["quantity"] for line in two.cart["lines"]] == [2, 1]
+
+
+def test_lunch_for_the_two_of_them(talk):
+    """ "Two of what?", it asked, about somebody's parents."""
+    parents = "my parents are over and they're jain, lunch for the two of them"
+    [lunch] = talk(EVERYTHING | {"city": "Mumbai", "budget": 800}, parents)
+    [line] = lunch.cart["lines"]
+    assert line["quantity"] == 2 and line["jain_friendly"]
+
+
+def test_nah_butter_chicken_it_is(talk):
+    """The cart stayed as it was, but there was no bill to say yes to."""
+    in_pune = EVERYTHING | {"city": "Pune", "budget": 700}
+    *_, cards, chicken, order = talk(
+        in_pune, "butter chicken", "show me other options", "nah, butter chicken it is", "yes"
+    )
+    assert cards.options and chicken.preview and order.order
+
+
+def test_my_colleague_wants_one_as_well(talk):
+    """ "Make it two, my colleague wants one as well" came to three."""
+    first, two, one = talk(
+        VEG | {"allergens": []},
+        "masala dosa",
+        "make it two, my colleague wants one as well",
+        "he's skipping lunch, so only mine",
+    )
+    assert [reply.cart["lines"][0]["quantity"] for reply in (first, two, one)] == [1, 2, 1]
+
+
+@pytest.mark.parametrize(
+    ("before", "message", "after"),
+    [
+        ("3 masala dosa", "only mine", [1]),
+        ("masala dosa and idli", "she isn't coming", [1]),
+        ("dinner for 5", "my friend can't make it", 4),
+    ],
+)
+def test_somebody_does_not_come(talk, before, message, after):
+    _, fewer = talk(VEG | {"allergens": [], "budget": 1500}, before, message)
+    plates = [line["quantity"] for line in fewer.cart["lines"]]
+    assert plates == after or sum(plates) == after
+
+
+def test_one_of_the_chicken_guys_is_not_coming(talk):
+    """ "One ... coming" was heard as one more."""
+    five = "dinner for 5, 2 of them are veg"
+    _, four = talk(
+        EVERYTHING | {"city": "Delhi", "budget": 1500}, five, "one of the chicken guys isn't coming"
+    )
+    assert sum(line["quantity"] for line in four.cart["lines"]) == 4
+    assert sum(line["quantity"] for line in four.cart["lines"] if line["veg_type"] == "veg") == 2
+
+
+def test_i_will_have_it(talk):
+    _, order = talk(VEG | {"allergens": []}, "masala dosa", "fine I'll have it")
+    assert order.order
+
+
+def test_your_cheapest_one_is_of_the_same_dish(talk):
+    """A Veg Dum Biryani (Regular) came for an Egg Biryani (Regular), because both are "regular"."""
+    eggs = {"diet": "eggetarian", "allergens": [], "city": "Hyderabad", "budget": 600}
+    egg, cheapest = talk(eggs, "how much is an egg biryani?", "what's your cheapest one?")
+    [line] = cheapest.cart["lines"]
+    assert "Egg Biryani" in line["name"] and line["unit_price"] < egg.cart["lines"][0]["unit_price"]
+
+
+def test_something_lighter_where_nothing_is_called_healthy(talk):
+    """ "Masala Kitchen 17 has no healthy I can swap in", it said."""
+    in_pune = EVERYTHING | {"city": "Pune", "budget": 700}
+    _, lighter = talk(in_pune, "butter chicken", "hmm too heavy, something lighter?")
+    assert "no healthy" not in lighter.text and lighter.options
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview

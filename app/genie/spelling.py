@@ -78,6 +78,11 @@ _SAME_AS = (
         r"\1 plates",
     ),
     (re.compile(r"\bqty\b", re.I), "quantity"),
+    (
+        re.compile(rf"\b(the [a-z]+) one (?=(?:\d|{'|'.join(w for w in _NUMBERS if len(w) > 2)})\b)", re.I),
+        r"\1 ",
+    ),
+    (re.compile(r"\b(?:i'll|i will) have (?=(?:it|this|that)\W*$)", re.I), "I'll take "),
     (re.compile(r"\b(theek|thik|sahi|acch?a) h\b", re.I), r"\1 hai"),
     (re.compile(r"\bmake (it|that) (?:a )?single\b", re.I), r"make \1 one"),
     (re.compile(rf"^(?:how|what) about (?=(?:\d|{'|'.join(_NUMBERS)}) (?:of|plates?)\b)", re.I), "make it "),

@@ -102,6 +102,7 @@ class Desk:
     usage: Usage = field(default_factory=Usage)
     model: object | None = None
     bill_was_waiting: bool = False  # the last reply asked "shall I place this order?"
+    bill_or_cards: bool = False  # or it showed dishes to choose from
     was_offered: tuple = ([], None)  # the cards before the model's turn, and what they would replace
     may_cost_more: bool = False  # this message named a higher limit than before
     takes_nearest: bool = False  # "ok fine", after "The cheapest is Idli Sambar at ₹184"

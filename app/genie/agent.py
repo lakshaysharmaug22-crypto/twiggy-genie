@@ -29,7 +29,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from app.genie import choices, edits, phrases
-from app.genie.amounts import eat_mild, more, one_joins, quantity
+from app.genie.amounts import eat_mild, more, one_joins, one_leaves, only_mine, quantity
 from app.genie.claims import (
     amounts_in,
     claims_removal,
@@ -134,20 +134,12 @@ async def hear(state: Turn, runtime: Node) -> dict:
     """Read the message, remember what it says, and do at once what leaves nothing to choose."""
     desk, memory = runtime.context, runtime.context.memory
     desk.bill_was_waiting = memory.waiting_for in ("yes", "second_yes")
+    desk.bill_or_cards = desk.bill_was_waiting or bool(memory.on_screen)
     await desk.hands.look_at_cart()
-    at_home = re.compile(rf"\bi(?:'m| am)(?: \w+)? in {desk.user.city}\b", re.IGNORECASE)  # says nothing new
-    topics, message = fixed_answers(at_home.sub("", state["message"]), memory.refused)
+    topics, message = fixed_answers(state["message"], memory.refused)
     _the_other_card(desk, message)
     message = _the_nearest_dish(desk, message)
-    message = goes_without(message, desk.history[-1][1]) if desk.history else message
-    message = edits.takes_one_off(message, desk.hands.cart["lines"]) or message
-    if desk.hands.cart["lines"] and one_joins(message):
-        message = "one more person" if memory.table else "one more plate"
-    plates = sum(line["quantity"] for line in desk.hands.cart["lines"])
-    # "the mutton one is for my dad, he likes it less spicy" says which plate it is
-    says_which = food_words(message) or (len(desk.hands.cart["lines"]) == 2 and desk.each_has_their_own())
-    if plates > (some := eat_mild(message)) > 0 and not says_which:  # one of the plates, and not all of them
-        message = f"swap {some} of them for something less spicy"
+    message = _what_it_comes_to(desk, message)
     new = _remember(desk, message, state["message"])
     turn = await _at_once(desk, message, new, bool(state.get("pick")))
     if topics and is_yes(turn["message"]):  # "yes, get it sent to my office" is no yes to the bill as it is
@@ -185,6 +177,28 @@ def _the_nearest_dish(desk: Desk, message: str) -> str:
     says_more = set(food_words(message)) - words
     desk.takes_nearest = not says_more
     return message if says_more else f"{quantity(message) or ''} {nearest}".strip()
+
+
+def _what_it_comes_to(desk: Desk, message: str) -> str:
+    """ "My mom is eating too" asks for one more plate, and "no coffee? fine, order" says yes. In those plain words the
+    rest of the code understands it."""
+    lines = desk.hands.cart["lines"]
+    if not lines:
+        return message
+    many = sum(line["quantity"] for line in lines)
+    if one_joins(message):
+        return "one more person" if desk.memory.table else "one more plate"
+    if many > 1 and one_leaves(message):
+        return "one of them isn't coming" if desk.memory.table else "one less"
+    if many > 1 == len(lines) and only_mine(message):
+        return "make it 1"
+    message = goes_without(message, desk.history[-1][1]) if desk.history else message
+    message = edits.takes_one_off(message, lines) or message
+    # "the mutton one is for my dad, he likes it less spicy" says which plate it is
+    says_which = food_words(message) or (len(lines) == 2 and desk.each_has_their_own())
+    if many > (some := eat_mild(message)) > 0 and not says_which:
+        return f"swap {some} of them for something less spicy"  # one of the plates, and not all of them
+    return message
 
 
 def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
@@ -283,6 +297,8 @@ async def _change_amounts(desk: Desk, message: str) -> dict:
             after = (
                 ""  # "nobody wants the vada, take it off" is about one dish, and so is "no vada, too much"
             )
+        if one_joins(after):  # "make it two, my colleague wants one as well" once came to three
+            after = ""
         said, rest = await edits.change_amounts(desk, changes), after
     return {"message": rest, "note": said} if said else {"message": message}
 
@@ -559,9 +575,10 @@ async def check(state: Turn, runtime: Node) -> dict:
 
 
 def _still_open(desk: Desk) -> bool:
-    """ "Is it spicy?" has been answered, and the bill is the same: ask about it once more."""
+    """ "Is it spicy?" has been answered, and the bill is the same: ask about it once more. Also after "nah, the butter
+    chicken it is", when there were cards in place of the bill."""
     nothing_else = desk.memory.waiting_for == "nothing" and not desk.hands.order_seen
-    return bool(desk.bill_was_waiting and nothing_else and desk.hands.cart["lines"])
+    return bool(desk.bill_or_cards and nothing_else and desk.hands.cart["lines"])
 
 
 async def _keep_amount(desk: Desk, message: str) -> bool:
@@ -645,7 +662,8 @@ GRAPH = _build()
 
 async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     """Run the graph and return the full reply. Events go out through `desk.emit` as they happen."""
-    message, hinglish = tidy(message), desk.memory.hinglish
+    at_home = re.compile(rf"\bi(?:'m| am)(?: \w+)? in {desk.user.city}\b", re.IGNORECASE)  # says nothing new
+    message, hinglish = tidy(at_home.sub("", message)), desk.memory.hinglish
     turn: Turn = {"message": message, "pick": pick}
     result = await GRAPH.ainvoke(turn, context=desk, config={"recursion_limit": 20})
     say = (result.get("say") or "").strip()

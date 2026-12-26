@@ -475,7 +475,7 @@ _TOTAL = re.compile(
     r"^(?:(?:so|and|ok|what(?:'?s| is))\W+)*(?:the |my )?(?:(?:final|grand|full|whole|exact) )?(?:total|bill|amount)\b(?! of)"
 )
 _BILL = re.compile(  # the total and the time are on it
-    r"\btotal\b|^(?:the |my )?(?:(?:final|full|whole|exact) )?(?:bill|amount)\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
+    r"\btotal\b|^(?:the |my )?(?:(?:final|full|whole|exact) )?(?:bill|amount)\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|are|for) (?:it|this|that|all|everything|both|these|those|them|the two)\b|"
     r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|k[aei] (?:hai|h|hain)\b|ka hai|paisa|paise|rupaye|time|der)\b|^(?:(?:so|ok|okay|and)\W+)*how (?:much|many rupees|fast|quick|soon)(?: now| then| in all| in total| altogether| so far)*\W*$|\bhow (?:long|many min\w*)\b|"
     r"\bkab (?:tak )?(?:aa\w+|pahunch\w*|mil\w+|deliver\w*)\b|\bin time\b|\b(?:within|in|over|above|under) (?:my|the) budget\b|"
     r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come(?! with)|arrive|get here|be here)\b|"

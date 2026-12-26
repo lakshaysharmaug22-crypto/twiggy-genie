@@ -187,6 +187,26 @@ def one_joins(message: str) -> bool:
     return bool(_ONE_JOINS.fullmatch(message.lower().replace("’", "'")))
 
 
+_ONE_LEAVES = re.compile(
+    rf"\W*(?:(?:wait|oh|and|but|actually|ok|okay|btw|so|sorry)\W+)*(?:(?:my|the) {SOMEONE}|s?he)(?:'s| is| has| just)* "
+    r"(?:(?:isn't|is not|not|won't be|no longer) (?:coming|joining|eating|hungry)|skipping|leaving|left|cancel\w*|dropped out|backed out|"
+    r"can't (?:come|make it)|won't (?:come|join|eat)|doesn't want (?:one|any|it|food)|already ate|ate already)"
+    r"(?: (?:it|lunch|dinner|breakfast|food|this|today|now|anymore))*(?:\W+(?:so |then )?(?:only|just) (?:mine|me|one|for me|one for me))?\W*"
+)
+_ONLY_MINE = re.compile(
+    r"\W*(?:(?:ok|okay|so|no|actually|then|now)\W+)*(?:only|just) (?:mine|me|for me|one for me)(?: now| then| please)*\W*"
+)
+
+
+def one_leaves(message: str) -> bool:
+    """ "He's skipping lunch, so only mine": one plate less."""
+    return bool(_ONE_LEAVES.fullmatch(message.lower().replace("’", "'")))
+
+
+def only_mine(message: str) -> bool:
+    return bool(_ONLY_MINE.fullmatch(message.lower()))
+
+
 _SOME_OF_THEM = re.compile(
     rf"\b(?:(?:swap|change|replace) (?=(?:\w+) (?:for|with|to)\b)|(?=\w+ of (?:them|these|those|it)\b)){COUNT}\b"
 )
@@ -318,7 +338,8 @@ _THEY_COME = re.compile(
     rf"\b{COUNT} more (?={_ONE_MORE_PERSON}\b|(?:is |are |has |have |just )*(?:join|com|came)\w*)(?:{_KIND})?"
 )
 _THEY_GO = re.compile(
-    rf"\b{COUNT} (?:(?:person|friend|guest|of (?:us|them)) )?(?:less|fewer|left|(?:has |have |just )?(?:dropped out|backed out|bailed|cancell?ed)|(?:can't|cannot|won't|isn't|not) (?:come|coming|join\w*|make it))\b"
+    rf"\b{COUNT} (?:(?:person|friend|guest|of (?:us|them)|of (?:the|my|our) (?:(veg|vegetarian|jain)\w* )?(?:[a-z]+ ){{0,2}}?(?=[a-z]+n't\b|is\b|are\b|can|has|have|just|dropped|backed|bailed|cancel)) ?)?"
+    r"(?:less|fewer|left|(?:has |have |just )?(?:dropped out|backed out|bailed|cancell?ed)|(?:can't|cannot|won't|isn't|aren't|(?:is |are )?not) (?:come|coming|join\w*|make it))\b"
 )
 
 
@@ -334,13 +355,16 @@ def joined(message: str, before: Party) -> Party | None:
         if who[2]:
             kind = who[2].replace("vegetarian", "veg")
             diets[kind] = diets.get(kind, 0) + _number(who[1])
-    diets |= _some_eat(_THEY_COME.sub(" ", text))  # "one of them is jain"
+    diets |= _some_eat(_THEY_GO.sub(" ", _THEY_COME.sub(" ", text)))  # "one of them is jain"
     if people == before.people + 1 and (new := _SHE_IS.search(text)):  # "one more person, she's vegan"
         kind = new[1].replace("vegetarian", "veg").replace("vegan", "veg")
         diets[kind] = before.diets.get(kind, 0) + 1
-    people -= sum(_number(who[1]) for who in _THEY_GO.finditer(text))
+    for who in _THEY_GO.finditer(text):
+        people -= _number(who[1])
+        if who[2] and (kind := who[2].replace("vegetarian", "veg")) in diets:
+            diets[kind] -= _number(who[1])
     for part in (_THEY_COME, _THEY_GO, _SOME_EAT):
         text = part.sub(" ", text)
     people = quantity(text) or people
-    after = Party(people, diets)
+    after = Party(people, {kind: many for kind, many in diets.items() if many > 0})
     return after if after != before and people >= max(2, sum(diets.values())) else None

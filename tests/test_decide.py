@@ -59,7 +59,7 @@ WITH_A_BILL = {
     "something_else": "hmm not feeling it | nahi yeh nahi | i don't want dosa | not dosa, something else | any other options? | what else do they have",
     "elsewhere": "other restaurants? | not this restaurant | same thing from another restaurant",
     # The bill stays, with a fixed answer above it
-    "again": "I'll have it | fine, I'll take the dosa | does it come with chutney? | can i pay later | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | fine whatever | "
+    "again": "fine, I'll take the dosa | does it come with chutney? | can i pay later | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | fine whatever | "
     "ok whatever, fine | how big is it? | is this enough for two people? | is it freshly made? | can i get my money back? | who is delivering it? | what's in the combo? | is it filling?",
     # Somebody has to choose, or to understand more
     "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | still too much | nope, too spicy | "

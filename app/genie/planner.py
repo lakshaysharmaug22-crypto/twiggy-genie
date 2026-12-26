@@ -58,7 +58,7 @@ from app.genie.words import (
     without_rules,
 )
 from app.rules.food import Diet, problems, stricter
-from app.services.catalog import FILLER, MEAT, SIZES, base_name, closest_spelling, split_words
+from app.services.catalog import CUISINE_WORDS, FILLER, MEAT, SIZES, base_name, closest_spelling, split_words
 
 _SWAP = re.compile(
     r"\b(?:swap|replace|change|badal do|badlo)\b(?:\s+(?:the|my))?\s*(.*?)\s*\b(?:for|with|to|se)\b\s*(.*)"
@@ -407,7 +407,11 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     if less and len(desk.hands.cart["lines"]) > 1:
         return sorry  # one from another restaurant would throw the other dishes out
     if wanted:
-        return await _offer_elsewhere(desk, heard, [{"query": wanted}], line, sorry)
+        said = await _offer_elsewhere(desk, heard, [{"query": wanted}], line, sorry)
+        if said == sorry and set(split_words(wanted)) <= CUISINE_WORDS.keys():
+            # "too heavy, something lighter", in a city without a healthy restaurant: another dish at least
+            return await something_else(desk, Scene(text, desk.hands.cart["lines"], []))
+        return said
     want = {"max_price": line["unit_price"] - 1, "sort_by": "price"}
     same_kind = want | {"cuisine": menu.data["restaurant"]["cuisine"]}  # a cheaper dessert is a dessert
     return await _offer_elsewhere(desk, heard, [same_kind, want] if less else [], line, sorry)
@@ -464,8 +468,8 @@ def _instead_of(line: dict, menu: list[dict], wanted: str, text: str) -> list[di
 def _closest_to(line: dict, choices: list[dict], cheapest: bool) -> dict:
     """The cheapest one of the same kind, or else the best one that costs no more."""
     if cheapest:
-        same = set(split_words(line["name"]))
-        return max(choices, key=lambda d: (len(same & set(split_words(d["name"]))), -d["price"]))
+        same = set(split_words(base_name(line["name"])))
+        return max(choices, key=lambda d: (len(same & set(split_words(base_name(d["name"])))), -d["price"]))
     if no_dearer := [d for d in choices if d["price"] <= line["unit_price"]]:
         return max(no_dearer, key=lambda d: d["rating"])
     return min(choices, key=lambda d: d["price"])

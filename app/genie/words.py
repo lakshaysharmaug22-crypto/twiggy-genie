@@ -718,7 +718,7 @@ def leaves_it_to_you(message: str) -> bool:
 
 _POINTS_BACK = re.compile(
     r"\b(?:(?:make|change|set) (?:it|that|them|this)|double (?:it|that)|(?:the )?same (?:thing|one|again)?|swap (?:it|that|this)|"
-    r"remove (?:it|that|this)|one more|another one|(?:two|three|2|3) of (?:it|that|those|them)|isko|usko|iska)\b"
+    r"remove (?:it|that|this)|one more|another one|(?<!for )(?<!for the )(?:two|three|2|3) of (?:it|that|those|them)|isko|usko|iska)\b"
 )
 
 
