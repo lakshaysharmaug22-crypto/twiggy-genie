@@ -44,7 +44,7 @@ _NO_RATHER = re.compile(  # "actually no, chicken"
     r"^(?:(?:lol|ha(?:ha)+|hmm+|oh|arre|yaar|ugh|eww?|no|sorry)\W+)*(?:actually|no|nahi|wait|i (?:said|meant?|asked for))\b\W*(?:no\b\W*)?(.+)$"
 )
 _SHOW = re.compile(
-    r"\b(?:show|dikhao|list|options|choices|ideas|menu|compare|closest|similar|what else is there|restaurants|what does [a-z0-9 ]+ have|which (?:[a-z]+ ){0,2}(?:restaurants?|places?|dish(?:es)?)|"
+    r"\b(?:show|dikhao|list|options|choices|ideas|menu|compare|closest|similar|what else|restaurants|what does [a-z0-9 ]+ have|which (?:[a-z]+ ){0,2}(?:restaurants?|places?|dish(?:es)?)|"
     r"what (?:else )?(?:do (?:they|you)|can i)|do (?:you|they) (?:have|sell|serve)|available|milega|milta hai|(?:toh|aur|kya) kya hai)\b"
 )
 _ANOTHER = re.compile(

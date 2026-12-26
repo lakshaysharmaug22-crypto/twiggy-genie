@@ -25,7 +25,7 @@ CARDS = [
 WITH_A_BILL = {
     # Only a plain yes orders
     "place": "yes | ok | yesss | haan bhej do | order kar do bhai | chalo thik hai | chalo yahi de do | go | thank you, order it | alright then | "
-    "order | nice, do it | checkout | yesss plsss order | awesome | sold | good to go | sure thing | haan ye theek hai",
+    "order | nice, do it | checkout | yesss plsss order | awesome | sold | sari | good to go | sure thing | haan ye theek hai",
     "drop": "nah | no thanks | cancel this | leave it | wait | don't order it | cancel kar do | changed my mind | nahi chahiye",
     # Changes of an amount, done at once
     "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | add another for my sister | one for me and one for my wife | remove dosa | start over | "
@@ -43,7 +43,7 @@ WITH_A_BILL = {
     "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
     "facts": "what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai | "
-    "wait, before that, is it spicy? | kya hai yeh",
+    "wait, before that, is it spicy? | kya hai yeh | that sounds good but is it spicy?",
     "not_in_it": "ok without coffee then | skip the naan",
     "the_cart": "show cart | what's in my cart? | what did you pick for me?",
     "why": "why this one | do you recommend it | whats the rating of this place | why is it the best | is that the one you'd recommend?",

@@ -97,6 +97,7 @@ _SAME_AS = (
     ),
     (re.compile(r"\b(?:fast|junk) food\b", re.I), "street food"),
     (re.compile(r"\bcheesy\b", re.I), "cheese"),
+    (re.compile(r"\bsweeter\b", re.I), "sweet"),
     (re.compile(r"\btea[ -]?time\b", re.I), "evening"),
     (re.compile(r"\bgol gapp[ae]s?\b", re.I), "pani puri"),
     (re.compile(r"\bmurgh? makhani\b", re.I), "butter chicken"),

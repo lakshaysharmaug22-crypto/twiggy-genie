@@ -398,6 +398,7 @@ YES = set(
     """
     yes yess y yeah yea yep yup ya sure ok okay okey k confirm confirmed perfect done proceed great cool
     fine alright absolutely definitely correct haan han haa ji bilkul pakka awesome kk okk okie yass sold deal
+    sari seri sare
     """.split()
 )
 _YES_PHRASES = re.compile(
@@ -458,7 +459,7 @@ def is_cancel(message: str) -> bool:
 
 _ASKS = re.compile(
     r"^(?:(?:so|and|but|wait|ok|okay|aur|hmm+|nice|great|first|tell me|before (?:that|i order)|(?:one|quick) (?:thing|question)|"
-    r"(?:sounds|looks) \w+)\W+)*(?:"
+    r"(?:that |it )?(?:sounds|looks) \w+)\W+)*(?:"
     r"(?:is|are|does|will|can(?! \w+ be\b)|has) (?:it|this|that|they|these|those|the|my)\b|"  # "can it be milder?" is a wish
     r"(?:(?:is|are) (?:[a-z']+ ){1,4}?|how )(?:spicy|mild|hot|sweet|veg|vegetarian|vegan|jain|safe|ok|okay|good|big|enough|fresh|oily)\b|"
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
