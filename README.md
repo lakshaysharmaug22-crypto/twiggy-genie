@@ -127,7 +127,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 `track_order`, `cancel_order`. The REST API behind the web app is documented at
 [/api/docs](https://twiggy-genie-pearl-kappa.vercel.app/api/docs).
 
-## What works
+## Feature status
 
 | | Feature | Status | Where |
 |---|---|---|---|
@@ -146,7 +146,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done, tried with a real voice | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 1,461 tests against a real Postgres, all 125 orders and 174 conversations without a model, 12 browser
+Checked on every push: 1,498 tests against a real Postgres, all 125 orders and 174 conversations without a model, 12 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)). Google's PageSpeed Insights gives the live site 100 of 100 for
@@ -247,7 +247,7 @@ Every run is kept in [`evals/results`](evals/results), with each conversation in
   about three messages. As the only model it answered 9 of the 41 messages that needed one. As the third, for a visitor
   who comes when both Gemini models are used up, it is enough, and it reads Tamil where the rules cannot.
 
-## Run it on your machine
+## Setup: run it on your machine
 
 ```bash
 git clone https://github.com/lakshaysharmaug22-crypto/twiggy-genie && cd twiggy-genie
@@ -298,6 +298,8 @@ Found with the evals, the browser tests and long conversations with the live sit
 |---|---|---|
 | "Something spicy under ₹300 that arrives in 30 minutes", a bill, and then "masala dosa": it offered pani puri, because the fastest dosa takes 35 minutes. "10 masala dosas" and "dinner for 4" failed the same way | What was said about the first dish still bound the next one. I ran into it as the demo user while I tried the microphone, and seven popular dishes had the same problem there | What is named now goes before an older limit, and the bill says when it costs more or takes longer than they had asked for |
 | "Make it two, my colleague wants one as well" came to three | The first half made it two, and the second half was heard as one more | Somebody who joins in the same message is the reason for the amount, and not a second one |
+| "How many can I get for 400?" said two, and then "ok get those" left one plate on the bill | The answer was only a sentence, with nothing behind it to agree to | Code works out how many fit and asks "Shall I make it 2?". A yes takes them, and then the bill asks for its own yes |
+| "Three different snacks" came as three plates of dabeli | Only the "three" was heard | One plate of each, from one restaurant |
 | "Is that the cheapest?" swapped the paneer for chole bhature | "Cheapest" was heard as a wish, also in a question | The question gets its answer, with the cheapest one of that dish to tap. The cart stays as it is |
 | In the Claude app, "about 28 minutes" stood next to a delivery five minutes later. Claude said that it cannot tell which is right | Simulated orders move six times faster than real time, and no tool said so | Every order says it now, so any assistant can explain it |
 | "The egg one", after a mutton biryani, put an egg biryani next to it. "Take one rice off" took both off | The model took the first for one more dish. For the second, the code knew "take one off" and "remove one rice", but not the two together | Code does both, and both are tests |
@@ -342,22 +344,20 @@ Found with the evals, the browser tests and long conversations with the live sit
 
 ## AI usage log
 
-I used **Claude** (Anthropic, Opus 5.6) as my coding agent. I gave it the brief, the dataset and my decisions. It wrote
-the code, tests and documents in this repository in small commits, and ran the checks.
+Twiggy Genie is my project, built with **Claude** (Anthropic, Opus 5.6) as my coding agent. I made the decisions below, chose
+the upgrades, and tried the result by hand in the Claude app, the ChatGPT app and Chrome. Claude wrote nearly all of the
+code, tests and documents from those decisions, in small commits.
 
-| Date | What | Who |
+| Date | My part | Claude's part |
 |---|---|---|
-| 25 Dec | Stack (Python and React), a public repo, Gemini's free tier as the only model, all four bonus features | My decisions |
-| 25 Dec | Schema, rules, API, MCP server, agent, web app, tests, evals, documents | Claude, from the brief and those decisions |
-| 25 Dec | Accounts, API key, provider terms | Me |
-| 25 Dec | Finding and fixing the bugs above, with the evals, browser tests and conversations with the live site | Claude |
-| 25 Dec | Free quotas instead of a paid AI. Four upgrades after a critical review: messy chats, faster orders, login from Claude and ChatGPT, a better first impression | My decisions |
-| 25 Dec | Building those four | Claude |
-| 25 Dec | First login from the real Claude app | Me |
-| 26 Dec | Four more upgrades after a second review: right at the first try, meals for a group, simpler code, the proof page. As little new code as possible | My decisions |
-| 26 Dec | Building those four, with more than a thousand conversations without a model and nine new sets on the live site | Claude |
-| 26 Dec | Whole orders from the Claude app and the ChatGPT app. The first one showed that the delivery times did not match | Me |
-| 26 Dec | Added "chalega" as a yes, with a test and an eval request | Me |
+| 25 Dec | Decided the stack (Python and React), a public repo, Gemini's free tier as the only model, and all four bonus features. Set up the accounts, the API key and the provider terms | Wrote the schema, rules, API, MCP server, agent, web app, tests, evals and documents |
+| 25 Dec | Asked for a critical review, as a recruiter would write it. Kept the AI free, and chose four upgrades: messy chats, faster orders, login from Claude and ChatGPT, a better first impression | Wrote the review, built those four, and fixed the bugs above, which it found with the evals, browser tests and conversations with the live site |
+| 25 Dec | First login from the real Claude app | Built the login (OAuth 2.1) |
+| 26 Dec | Chose four more: right at the first try, meals for a group, simpler code, the proof page. As little new code as possible | Built those four, with more than a thousand conversations without a model and nine new sets on the live site |
+| 26 Dec | Placed whole orders from the Claude app and the ChatGPT app, which showed that the delivery times did not match. Tried the voice in Chrome. Added "chalega" as a yes, with a test and an eval request | Fixed the delivery times, and what the new conversations got wrong |
+
+**What it writes is not taken on trust.** Every push runs the tests, orders and conversations above, and the rules about
+allergies, money and a clear yes are plain code that no model can talk its way around.
 
 **Inside the product**, Gemini 3.5 Flash-Lite picks dishes and writes sentences, with 3.1 Flash-Lite and Gemma 4 as
 backups. Voice uses the speech engine of the visitor's browser. The dataset is the contest's own.
