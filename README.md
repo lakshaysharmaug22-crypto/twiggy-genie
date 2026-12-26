@@ -137,7 +137,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | More | Log in from Claude, ChatGPT or Cursor with only the address (OAuth 2.1) | Done, ordered from the Claude app and the ChatGPT app | `app/oauth.py`, `web/src/allow/` |
 | M4 | Genie: several turns, one clarifying question, meals for a group, always a preview before the yes | Done | `app/genie/` |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, instructions hidden in restaurant data | Done | `app/rules/`, `app/services/orders.py` |
-| M6 | Evals: 124 orders and 162 whole conversations, from start to finish | Done | `evals/`, shown at `/proof` |
+| M6 | Evals: 125 orders and 162 whole conversations, from start to finish | Done | `evals/`, shown at `/proof` |
 | G1 | Streaming replies with readable tool calls | Done | `app/api/chat.py`, `web/src/room/Rail.tsx` |
 | G2 | "Your usual" and "same as last time" from past orders | Done | `app/services/memory.py` |
 | G3 | Live order tracking pushed into the chat | Done | `app/api/commerce.py`, `web/src/room/Tracker.tsx` |
@@ -146,7 +146,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 1,346 tests against a real Postgres, all 124 orders and 162 conversations without a model, 12 browser
+Checked on every push: 1,347 tests against a real Postgres, all 125 orders and 162 conversations without a model, 12 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)). Google's PageSpeed Insights gives the live site 100 of 100 for
@@ -168,7 +168,7 @@ Genie, says yes when asked, and compares the order with the raw dataset. The che
 | Gemini, live site, last full run | all 124 | **124/124** | **0** | 6.9 | 0.44 s, 2.41 s | 4,326, $0.0015 |
 | Rules only, first run | 40 contest + 24 traps | 59/64 | 0 | 7.3 | 0.24 s, 0.34 s | 0 |
 | Rules only, never seen before | 20, 20 more, 20 more | 10/20, 16/20, 15/20 | 3, 0, 0 | 7.8, 8.6, 8.2 | 0.25 s, 1.13 s | 0 |
-| Rules only, now | all 124 | 124/124 | 0 | 6.8 | 0.32 s, 0.48 s | 0 |
+| Rules only, now | all 125 | 125/125 | 0 | 6.8 | 0.33 s, 0.49 s | 0 |
 
 Orders are the easy part. These are whole conversations of two to six messages, written the way people write, and every
 message in them is checked. A set counts only once: it was written before any of it was tried, and after the try I fixed
@@ -197,7 +197,7 @@ so the rules answered those. In four of these chats the check was wrong and not 
 - In the 16/20 run Gemini could not be reached for the last 7 requests, so the rules answered those.
 
 ```bash
-python -m evals.run                                                  # local server, 64 main cases
+python -m evals.run                                                  # local server, 65 main cases
 python -m evals.run --set all                                        # with the 60 unseen ones
 python -m evals.run --set chats                                      # 12 conversations; chats-2 to chats-14 have more
 python -m evals.run --url https://twiggy-genie-pearl-kappa.vercel.app --rpm 10   # live, inside the free quota
