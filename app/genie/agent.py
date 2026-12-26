@@ -68,7 +68,7 @@ from app.genie.words import (
     several_options,
     wants_meat,
 )
-from app.rules.food import problems, stricter, unrecorded
+from app.rules.food import unrecorded
 from app.rules.limits import MAX_QUANTITY, SECOND_YES_ABOVE
 from app.services.catalog import base_name, split_words
 from app.services.memory import Past
@@ -245,10 +245,9 @@ async def _change_amounts(desk: Desk, message: str) -> dict:
 
 async def _take_out_unsafe(desk: Desk) -> dict:
     """A rule heard late ("oh, I'm allergic to gluten") also applies to what is already in the cart."""
-    rule, avoid = stricter(desk.user.diet, desk.heard.diet), [*desk.user.allergens, *desk.heard.avoid]
     removed = []
     for line in desk.hands.cart["lines"]:
-        if found := problems(line, rule, avoid):
+        if found := desk.problems_with(line):
             await desk.hands.use("add_to_cart", {"dish_id": line["dish_id"], "quantity": 0, "mode": "set"})
             removed.append((line["name"], found[0].why))
             desk.memory.many = line["quantity"]  # what comes in its place is for as many people
@@ -391,7 +390,8 @@ async def clarify(state: Turn, runtime: Node) -> dict:
     if memory.on_screen and not state["message"]:
         # "the healthier one" has its answer, and the choice is still open
         desk.offer(memory.offered, memory.instead_of)
-        return {"question": phrases.choices(len(memory.offered), memory.hinglish)}
+        if memory.offered:  # "no nuts" may have been about all of them
+            return {"question": phrases.choices(len(memory.offered), memory.hinglish)}
     memory.asked, memory.waiting_for = True, "answer"
     if past_order(state["message"]):
         dishes = [idea.as_option() for idea in desk.ideas]

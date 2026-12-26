@@ -9,7 +9,7 @@ from app.genie.llm import GeminiTurn, Usage
 from app.genie.spelling import tidy
 from app.genie.tools import Emit, Hands
 from app.genie.words import Heard, is_no
-from app.rules.food import stricter
+from app.rules.food import Problem, problems, stricter
 from app.services.accounts import User
 from app.services.catalog import base_name, split_words
 from app.services.memory import Past
@@ -130,8 +130,17 @@ class Desk:
         lines = self.hands.cart["lines"] if words else []
         return next((line for line in lines if words <= set(split_words(line["name"]))), None)
 
+    def problems_with(self, dish: dict) -> list[Problem]:
+        """Why this user may not eat it: their profile, and what they said in this chat."""
+        diet = stricter(self.user.diet, self.heard.diet)
+        return problems(dish, diet, [*self.user.allergens, *self.heard.avoid])
+
     def offer(self, dishes: list[dict], instead_of: str | None = None) -> None:
-        """Put up to three dishes on screen to choose from. An empty list takes them off again."""
+        """Put up to three dishes on screen to choose from. An empty list takes them off again.
+
+        "No peanuts" is said about the cards that are there as well, so whatever comes back on screen is checked too.
+        """
+        dishes = [dish for dish in dishes if not self.problems_with(dish)]
         self.memory.offered, self.memory.instead_of = dishes, instead_of
         self.memory.waiting_for = "choice" if dishes else "nothing"
         self.emit("options", {"dishes": dishes})
