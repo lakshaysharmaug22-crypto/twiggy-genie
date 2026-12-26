@@ -532,7 +532,7 @@ YES = set(
 )
 _YES_PHRASES = re.compile(
     r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|please order|order (?:it|please|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
-    r"(?:get|send|book|take|give|ship)(?: me)? (?:it|this)|that's the one|^go(?: on)?$|^order(?: now)?$|^checkout(?: now)?(?: please)?$|"
+    r"(?:get|send|book|take|give|ship)(?: me)? (?:it|this)|that's the one|^go(?: on)?$|^(?:order|send|ship)(?: now)?$|^checkout(?: now)?(?: please)?$|"
     r"(?:sounds|looks|all) good|(?:sounds|looks) great|please do|of course|that works|works for me|"
     r"^confirm|that's right|good to go|(?:theek|thik|sahi) hai|kar ?do|de ?(?:do|dijiye)|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
 )

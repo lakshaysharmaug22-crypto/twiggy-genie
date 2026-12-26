@@ -20,6 +20,7 @@ from app.genie.words import (
     asks_about_it,
     asks_for_help,
     is_cancel,
+    is_yes,
     listen,
     ordinal,
     several_options,
@@ -281,7 +282,7 @@ _AROUND_ELSE = (
         any of one show give find get me something anything some choice choices option options dish dishes what are there have
         without skip forget except than i've had tried already before yesterday last week recently
         you got is please plz then can see kuch dikhao batao chahiye they the a feeling really into craving meh ye yeh wo woh
-        boring bored yuck ew eww gross nothing special too so bit kinda sounds looks that's it's
+        convinced impressed boring bored yuck ew eww gross nothing special too so bit kinda sounds looks that's it's
         """.split()
     )
     | ELSE
@@ -329,6 +330,15 @@ def _wants_another(scene: Scene) -> bool:
 _NONE = re.compile(
     r"^\W*(?:(?:so|oh|ok|okay|really|what|wait|there's|is there)\W+)*no (?:any )?([a-z]+(?: [a-z]+)?)\?"
 )
+
+
+def goes_without(message: str, last_reply: str) -> str:
+    """ "No coffee? Fine, order", after "nothing matches 'coffee'": that question has its answer, so the rest counts."""
+    asks = _NONE.match(message.lower())
+    rest = message[asks.end() :].strip() if asks else ""
+    says_order = is_yes(rest) and re.search(r"\b(?:order|place|send|ship|book|go)\b", rest.lower())
+    known = asks and asks[1] in last_reply.lower() and listen(asks[0]) == Heard()  # "no nuts?" is a rule
+    return rest if says_order and known else message
 
 
 @_when(lambda s: (none := _NONE.search(s.text)) and food_words(none[1]) and not line_meant(none[1], s.lines))
@@ -466,7 +476,7 @@ _TOTAL = re.compile(
 )
 _BILL = re.compile(  # the total and the time are on it
     r"\btotal\b|^(?:the |my )?(?:(?:final|full|whole|exact) )?(?:bill|amount)\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
-    r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|k[aei] (?:hai|h|hain)\b|ka hai|paisa|paise|rupaye|time|der)\b|^(?:(?:so|ok|okay|and)\W+)*how (?:much|many rupees)(?: now| then| in all| in total| altogether| so far)*\W*$|\bhow (?:long|many min\w*)\b|"
+    r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|k[aei] (?:hai|h|hain)\b|ka hai|paisa|paise|rupaye|time|der)\b|^(?:(?:so|ok|okay|and)\W+)*how (?:much|many rupees|fast|quick|soon)(?: now| then| in all| in total| altogether| so far)*\W*$|\bhow (?:long|many min\w*)\b|"
     r"\bkab (?:tak )?(?:aa\w+|pahunch\w*|mil\w+|deliver\w*)\b|\bin time\b|\b(?:within|in|over|above|under) (?:my|the) budget\b|"
     r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come(?! with)|arrive|get here|be here)\b|"
     r"\bhow much (?:did you say|was (?:it|that))\b"
@@ -499,6 +509,7 @@ _IN_IT = re.compile(
     r"can (?:i|he|she|they|my \w+) (?:eat|have))\b"
 )
 _FACT = re.compile(
+    r"\btell me (?:more |something )?about (?:it|this|that|these)\b|\bdescribe (?:it|this|that)\b|"
     r"\b(?:(?:ok|okay|fine|good|alright|safe) for|spic\w+|teekha|tikha|veg|vegetarian|vegan|jain|meat|in it|inside|ingredients?|"
     r"kya hai (?:yeh?|woh?)|(?:yeh?|woh?) kya hai|is ?me(?:in)? kya)\b"
 )
@@ -612,7 +623,8 @@ _IT = re.compile(
 )
 _NOT_FOR_JAINS = {"onion", "garlic", "aloo"}
 _PRICE = re.compile(r"\b(?:how much|price|cost)\b")  # "crab sounds fancy, how much is it?"
-_LOOKS_FOR = re.compile(  # "anything with egg in it?" wants a dish
+_LOOKS_FOR = re.compile(  # "anything with egg in it?" and "is there any chicken without dairy?" want a dish
+    r"^\W*(?:is|are) there (?:any|some)\b(?!.*\bin (?:it|this|that|these|those)\b)|"
     r"^\W*(?:(?:is there|do you have|have you got|got) )?(?:anything|something)\b|^\W*(?:got|do you have)\b"
 )
 
@@ -684,7 +696,7 @@ async def contains(desk: Desk, scene: Scene) -> str:
     return f"{said} {phrases.without_it(len(menu[:2]), desk.memory.hinglish)}"
 
 
-@_when(lambda s: s.about_cart and asks_about_it(s.text) and _FACT.search(s.text))
+@_when(lambda s: s.about_cart and (asks_about_it(s.text) or "tell me" in s.text) and _FACT.search(s.text))
 async def facts(desk: Desk, scene: Scene) -> str:
     return phrases.labels(scene.lines)
 

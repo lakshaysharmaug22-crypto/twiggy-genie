@@ -50,7 +50,7 @@ from app.genie.faq import ONLY_THE_MENU, fixed_answers
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.loop import ask_model
 from app.genie.planner import group, in_code, meal_for, new_dish, plan, sort_by
-from app.genie.questions import Scene, asked_about, question
+from app.genie.questions import Scene, asked_about, goes_without, question
 from app.genie.spelling import in_latin, tidy
 from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
 from app.genie.words import (
@@ -139,6 +139,7 @@ async def hear(state: Turn, runtime: Node) -> dict:
     topics, message = fixed_answers(at_home.sub("", state["message"]), memory.refused)
     _the_other_card(desk, message)
     message = _the_nearest_dish(desk, message)
+    message = goes_without(message, desk.history[-1][1]) if desk.history else message
     message = edits.takes_one_off(message, desk.hands.cart["lines"]) or message
     if desk.hands.cart["lines"] and one_joins(message):
         message = "one more person" if memory.table else "one more plate"
@@ -437,6 +438,9 @@ async def welcome(state: Turn, runtime: Node) -> dict:
     return {"say": phrases.welcome(runtime.context.memory.hinglish)}
 
 
+_FOOD_FOR = {"breakfast": "south indian", "snack": "street food"}
+
+
 async def clarify(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
     if memory.on_its_way and not state["message"]:  # "call the rider" has its answer, and the food is coming
@@ -457,9 +461,13 @@ async def clarify(state: Turn, runtime: Node) -> dict:
         return {"question": phrases.which_one(quantity(state["message"]), memory.hinglish)}
     greeting = phrases.hello(desk.user.name, memory.hinglish) if is_greeting(state["message"]) else ""
     usual, dishes = desk.past.usual, [idea.as_option() for idea in desk.ideas]
-    if desk.heard != Heard():  # after "no dairy" it once had Paneer Butter Masala on screen
-        found = (await desk.hands.use("search_restaurants", {"limit": 8}, desk.heard)).data
-        usual, dishes = None, different_dishes(found["restaurants"]) if found["exact_match"] else []
+    # "breakfast for dinner lol" once got a paneer curry, because it was nine in the evening
+    kitchen = next((food for meal, food in _FOOD_FOR.items() if meal in state["message"].lower()), None)
+    if desk.heard != Heard() or kitchen:  # after "no dairy" it once had Paneer Butter Masala on screen
+        look = {"query": kitchen, "limit": 8}
+        found = (await desk.hands.use("search_restaurants", look, desk.heard)).data
+        if found["exact_match"] or not kitchen:
+            usual, dishes = None, different_dishes(found["restaurants"]) if found["exact_match"] else []
     desk.offer(dishes)
     return {"say": greeting, "question": phrases.what_food(dishes, usual, memory.hinglish)}
 
@@ -476,7 +484,8 @@ async def work(state: Turn, runtime: Node) -> dict:
         desk.was_offered = desk.memory.offered, desk.memory.instead_of
     await _make_room(desk, message)
     say = None
-    no_choice = desk.takes_nearest or in_code(desk, message)
+    whole_table = bool(state.get("lost") and desk.memory.table)
+    no_choice = desk.takes_nearest or whole_table or in_code(desk, message)
     if state.get("tries", 0) <= 1 and not no_choice:  # after one more try, the model had its chance
         say = await ask_model(desk, message, state.get("aside"), state.get("fix"))
     if say is None:

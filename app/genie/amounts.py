@@ -102,6 +102,7 @@ _SAME_AS = [
     (re.compile(r"\bhalf (?:a )?dozen\b"), "6"),
     (re.compile(r"\ba (?:dozen|darjan)\b"), "12"),
     (re.compile(r"\ba couple of\b"), "2"),
+    (re.compile(r"(?<=[a-z]), double(?=\W*$)"), " make it 2"),
     # "your top 3 chicken dishes" are three to choose from
     (
         re.compile(
@@ -186,7 +187,9 @@ def one_joins(message: str) -> bool:
     return bool(_ONE_JOINS.fullmatch(message.lower().replace("’", "'")))
 
 
-_SOME_OF_THEM = re.compile(rf"\b{COUNT} of (?:them|these|those|it)\b")
+_SOME_OF_THEM = re.compile(
+    rf"\b(?:(?:swap|change|replace) (?=(?:\w+) (?:for|with|to)\b)|(?=\w+ of (?:them|these|those|it)\b)){COUNT}\b"
+)
 
 
 def some_of_them(message: str) -> int | None:

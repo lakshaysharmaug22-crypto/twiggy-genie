@@ -69,7 +69,8 @@ _MAKE_IT = re.compile(  # "make it mutton", "mutton is better", "I'd prefer mutt
     r"\bi(?:'d| would)? (?:prefer|rather have) (?:the |an? )?(.+)"
 )
 _KIND_ONE = re.compile(  # "egg one?", "the veg wala", "veg then"
-    r"^\W*(?:(?:ok|okay|and|then|the|an?|no|maybe)\W+)*(veg|egg|chicken|mutton|paneer|prawn|fish|jain)(?: (?:one|wal[aei]))?\W*(?:then|please|instead)?\W*$"
+    r"^\W*(?:(?:ok|okay|and|then|the|an?|no|maybe|hmm+)\W+)*(?:(?:any|some)thing (?:with|in) (?=.*\b(?:then|instead)\b))?"
+    r"(veg|egg|chicken|mutton|paneer|prawn|fish|jain)(?: (?:one|wal[aei]))?\W*(?:then|please|instead)?\W*$"
 )
 _NO_RATHER = re.compile(  # "actually no, chicken", "too pricey, what about fish"
     r"^\W*(?:(?:it's|that's|this is|way|a bit|bit|hmm+|ok|no)\W+)*too (?:pricey|expensive|costly|spicy|slow|heavy|much|oily)\W+(.+)$|"
@@ -93,7 +94,7 @@ _WHY = re.compile(r"\bwhy\b|\bkyu?n\b")
 _EITHER = re.compile(r"\b(?:or|ya|diff(?:erence)?|vs|versus|otherwise)\b|\bif\b.*\bthen\b")
 # Something to eat is wanted, and no dish is named: then the best dish that fits is an answer.
 _ANYTHING = re.compile(
-    r"\b(?:something|anything|some|kuch|food|khana|eat|hungry|bhook\w*|meal|lunch|dinner|breakfast|snack|surprise|"
+    r"\b(?:something|anything|some|kuch|food|khana|eat|hungry|bhook\w*|meal|lunch|dinner|breakfast|snacks?|surprise|"
     r"choose|decide|pick|recommend|suggest|order|craving|delicious|tasty|feed|near(?:by| me)|closest|whatever|quick|try|side)\b"
 )
 # "Something milder": what the new dish must be, next to the one it replaces.
@@ -268,6 +269,8 @@ async def plan(desk: Desk, message: str, gone: list[str]) -> str:
 
     `gone` names dishes that just had to leave the cart, because of a rule heard in this message.
     """
+    if gone and desk.memory.table:  # "all veg actually", for four people: a new meal for the four
+        return await _serve(desk, Party(desk.memory.table["people"], {}), "")
     if gone:
         return await _replace_lost(desk, message, base_name(gone[0]))
     if everybody := meal_for(desk, message):
@@ -688,13 +691,16 @@ def turned_down(message: str) -> list[set[str]]:
     return [words for food in foods if (words := set(split_words(food)) - FILLER)]
 
 
-def _without(found: dict, unwanted: list[set[str]]) -> dict:
+def _without(found: dict, unwanted: Sequence, food: str | None) -> dict:
     """What was found, without the dishes that they do not want."""
     places = [
         place | {"dishes": [d for d in place["dishes"] if not is_turned_down(d["name"], unwanted)]}
         for place in found["restaurants"]
     ]
-    return found | {"restaurants": [place for place in places if place["dishes"]]}
+    left = [place for place in places if place["dishes"]]
+    if food and not left and found["exact_match"]:  # "dosa but not masala"
+        found = found | {"message": phrases.all_have(food, unwanted)}
+    return found | {"restaurants": left}
 
 
 def is_turned_down(name: str, unwanted: list[set[str]]) -> bool:
@@ -715,7 +721,7 @@ async def _find_and_add(
         found = (
             await desk.hands.use("search_restaurants", want | {"max_price": each}, desk.heard, many)
         ).data
-        found = _without(found, unwanted) if unwanted and found.get("restaurants") else found
+        found = _without(found, unwanted, want["query"]) if unwanted and found.get("restaurants") else found
         if found.get("exact_match") and found["restaurants"]:
             first = first or found
             if _has_that_name(found, want.get("query")):

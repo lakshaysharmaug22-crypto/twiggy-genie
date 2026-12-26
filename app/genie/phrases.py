@@ -296,6 +296,13 @@ def one_at_a_time(hinglish: bool) -> str:
     return "These come from different restaurants, and one order comes from one restaurant. Which one first?"
 
 
+def all_have(food: str, unwanted: Sequence) -> str:
+    """Said like the reasons that come from a tool, after "dosa but not masala"."""
+    return (
+        f"Every {food} I found has {' or '.join(' '.join(sorted(words)) for words in unwanted)} in its name."
+    )
+
+
 def none_here(message: str, cards: bool, hinglish: bool) -> str:
     """The answer to "no chai?" """
     said = reason(message)

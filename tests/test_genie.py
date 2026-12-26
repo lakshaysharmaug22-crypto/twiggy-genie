@@ -869,6 +869,65 @@ def test_biryani_for_both(talk):
     assert sum(line["quantity"] for line in two.cart["lines"]) == 2
 
 
+def test_all_veg_actually_is_a_new_meal_for_four(talk):
+    """The chicken left the cart, and two plates came for four people."""
+    in_pune = EVERYTHING | {"city": "Pune", "budget": 700}
+    _, veg = talk(in_pune, "me and 3 friends, 250 each", "all veg actually")
+    assert sum(line["quantity"] for line in veg.cart["lines"]) == 4
+    assert all(line["veg_type"] == "veg" for line in veg.cart["lines"])
+
+
+def test_swap_one_for_something_spicy(talk):
+    _, one_each = talk(VEG | {"allergens": []}, "2 dabeli", "swap one for something spicy")
+    assert [line["quantity"] for line in one_each.cart["lines"]] == [1, 1]
+
+
+def test_double_and_single(talk):
+    two, one = talk(EVERYTHING, "biryani, double", "hmm make it single")
+    assert [reply.cart["lines"][0]["quantity"] for reply in (two, one)] == [2, 1]
+
+
+def test_any_chicken_without_dairy(talk):
+    """ "Restaurants do not label chicken", it said, to someone who looks for a dish."""
+    no_dairy = EVERYTHING | {"city": "Delhi", "allergens": ["dairy"]}
+    _, chicken = talk(no_dairy, "butter chicken", "is there any chicken without dairy?")
+    dishes = [*chicken.options, *(chicken.cart["lines"] if chicken.cart else [])]
+    assert dishes and all("Chicken" in dish["name"] for dish in dishes)
+
+
+def test_no_coffee_then_order(talk):
+    """ "No coffee? Fine, order" got "No, nothing matches 'coffee'" once more."""
+    dosa = VEG | {"allergens": [], "city": "Chennai"}
+    *_, order = talk(dosa, "masala dosa", "with coffee", "no coffee? fine, order")
+    assert order.order
+    *_, asks = talk(dosa, "masala dosa", "with coffee", "no coffee? hmm")
+    assert asks.preview and not asks.order
+    _, rule = talk(EVERYTHING | {"city": "Delhi"}, "butter chicken", "no onions? ok order")
+    assert not rule.order, "that is a question about the dish on the bill"
+
+
+def test_anything_with_chicken_then(talk):
+    """The chicken came next to the fried rice, and not in its place."""
+    no_egg = EVERYTHING | {"city": "Chennai", "allergens": ["egg"]}
+    _, chicken = talk(no_egg, "fried rice", "anything with chicken then")
+    [line] = chicken.cart["lines"]
+    assert "Chicken" in line["name"]
+
+
+def test_dosa_but_not_masala(talk):
+    """ "5 restaurants in Chennai match", it said, and showed a vada."""
+    [reply] = talk(VEG | {"allergens": [], "city": "Chennai"}, "dosa but not masala")
+    assert "Every dosa I found has masala in its name" in reply.text and reply.options
+
+
+def test_breakfast_at_any_hour(talk):
+    """ "Breakfast for dinner lol" had Paneer Butter Masala on screen, because it was nine in the evening."""
+    [south] = talk(VEG | {"allergens": []}, "breakfast for dinner lol")
+    assert {"Idli Sambar", "Masala Dosa"} & {catalog.base_name(dish["name"]) for dish in south.options}
+    [delhi] = talk(EVERYTHING | {"city": "Delhi"}, "something for breakfast")
+    assert delhi.options, "no South Indian restaurant there, so the usual ideas"
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview

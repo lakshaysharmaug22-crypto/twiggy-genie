@@ -78,6 +78,7 @@ _SAME_AS = (
         r"\1 plates",
     ),
     (re.compile(r"\bqty\b", re.I), "quantity"),
+    (re.compile(r"\bmake (it|that) (?:a )?single\b", re.I), r"make \1 one"),
     (re.compile(rf"^(?:how|what) about (?=(?:\d|{'|'.join(_NUMBERS)}) (?:of|plates?)\b)", re.I), "make it "),
     (re.compile(r"\bred meat\b", re.I), "mutton"),
     (re.compile(r"\bill (?=(?:take|have|go|get|try|eat|order|be|just|pay)\b)", re.I), "I'll "),
