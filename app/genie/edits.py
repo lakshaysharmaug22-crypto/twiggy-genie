@@ -151,12 +151,23 @@ def understood(message: str) -> bool:
 
 
 PUT_BACK = re.compile(
-    r"\bundo\b|\b(?:put|add|bring|get) (?:it|that|them|the [a-z]+(?: [a-z]+)?) back\b|\bwapas (?:dal|daal|add|rakh)\w*"
+    r"\bundo\b|\b(?:put|add|bring|get|change|switch) (?:it|that|them|the [a-z]+(?: [a-z]+)?) back\b|\bwapas (?:dal|daal|add|rakh)\w*|"
+    r"\bgo back\b(?! to (?:the )?(?:menu|start|options|list|other|others|beginning)\b)|\bprevious (?:one|version|cart|dish)\b"
 )
 
 
+async def put_back(desk: Desk, message: str) -> str:
+    """The cart as it was before the last change, also when the model made that change: "no, go back to the biryanis"."""
+    old = {line["dish_id"]: line["quantity"] for line in desk.memory.before}
+    gone = [line for line in desk.memory.before if line not in desk.hands.cart["lines"]]
+    many = quantity(message) if len(gone) == 1 else None  # "add it back, but only one"
+    said = await change_amounts(desk, [(line, many or line["quantity"]) for line in gone])
+    new = [line for line in desk.hands.cart["lines"] if line["dish_id"] not in old]
+    back = all(desk.line(line["dish_id"]) for line in gone)  # unless they are allergic to it now
+    return await change_amounts(desk, [(line, 0) for line in new]) if back and new else said
+
+
 async def change_amounts(desk: Desk, changes: list[tuple[dict, int]]) -> str:
-    desk.memory.before = [line for line, _ in changes]
     for line, amount in changes:
         change = {"dish_id": line["dish_id"], "quantity": amount, "mode": "set", "start_new_cart": True}
         outcome = await desk.hands.use("add_to_cart", change, desk.heard)

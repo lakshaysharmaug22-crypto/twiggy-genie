@@ -127,7 +127,28 @@ def tidy(message: str) -> str:
     text = re.sub(r"([A-Za-z])\1{2,}", r"\1", text)  # "yesss plsss"
     for said, meant in _SAME_AS:
         text = said.sub(meant, text)
-    return end_the_rule(text)
+    return end_the_rule(_each_by_its_name(text))
+
+
+_KIND = r"(veg|non ?-?veg|chicken|mutton|egg|paneer|prawn|fish|large|small)"
+_NOUN = r"(biryani|dosa|roll|thali|fried rice|curry|noodles|pizza|burger)s?"
+_MANY = r"((?:an?|one|two|three|four|five|six|ek|do|\d{1,2}) )"
+_BOTH_KINDS = re.compile(
+    rf"\b{_MANY}{_KIND},?(?: and| &| aur| plus)? {_MANY}{_KIND} {_NOUN}\b", re.IGNORECASE
+)
+_KINDS_AFTER = re.compile(
+    rf"\b(?:[a-z0-9]+ )?{_NOUN}\W+{_MANY}{_KIND},?(?: and| &| aur)? {_MANY}{_KIND}\b", re.IGNORECASE
+)
+
+
+def _each_by_its_name(text: str) -> str:
+    """'one veg and one chicken biryani' -> 'one veg biryani and one chicken biryani'. It once brought the chicken only."""
+    text = _KINDS_AFTER.sub(r"\2\3 \1 and \4\5 \1", text)
+    while (
+        named := _BOTH_KINDS.sub(r"\1\2 \5 and \3\4 \5", text)
+    ) != text:  # "one egg, one veg and one chicken biryani"
+        text = named
+    return text
 
 
 def _without_pictures(message: str) -> str:

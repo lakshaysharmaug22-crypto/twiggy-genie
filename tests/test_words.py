@@ -9,7 +9,7 @@ import pytest
 
 from app.genie.amounts import Party, more, party, quantity
 from app.genie.choices import choice
-from app.genie.claims import without_budget_claims, without_times, without_unknowns
+from app.genie.claims import without_budget_claims, without_questions, without_times, without_unknowns
 from app.genie.edits import amounts
 from app.genie.faq import (
     ADDRESS,
@@ -193,6 +193,7 @@ def test_limits_and_safety_rules_are_read(message, heard):
         "bhej do",
         "ok check out please",
         "yes again",
+        "haha ok",
     ],
 )
 def test_a_plain_yes_is_a_yes(message):
@@ -317,6 +318,8 @@ def test_every_sample_intent_is_sorted_into_ask_or_act_as_expected():
         ("one more", None),
         # People who eat together, with the one who writes
         ("I have 1000 rupees and 3 hungry friends, one of them can't eat gluten", 4),
+        ("father in law can't take spicy. mother in law is jain, my wife and me eat anything", 4),
+        ("what if we both go chinese?", 2),
         ("dinner for me, my wife and two kids under 1200", 4),
         ("movie night with 2 friends", 3),
         ("feeding a team of 10", 10),
@@ -389,6 +392,9 @@ def test_only_food_is_searched_for(message, dishes):
         ("- 2 idli\n- 1 dosa", [("idli", 2), ("dosa", 1)]),
         ("idli - 2, dosa - 1", [("idli", 2), ("dosa", 1)]),
         ("order for 3: two veg biryanis and one paneer biryani", [("veg biryani", 2), ("paneer biryani", 1)]),
+        ("one veg and one nonveg biryani", [("veg biryani", 1), ("chicken biryani", 1)]),  # it brought one
+        ("two biryanis, one egg one mutton", [("egg biryani", 1), ("mutton biryani", 1)]),
+        ("something veg and a chicken biryani", [("chicken biryani", None)]),
     ],
 )
 def test_each_dish_has_its_own_amount(message, dishes):
@@ -1029,10 +1035,25 @@ def test_which_dish_on_screen_is_meant(message, picked):
         ("I can't say how much sugar is in it.", "I can't say how much sugar is in it."),
         ("Every order is freshly prepared. It has paneer.", "It has paneer."),
         ("Refunds go back to your original payment method.", ""),
+        ("Most people start with a biryani.", ""),
+        ("Here are some popular dishes.", "Here are some dishes."),
     ],
 )
 def test_what_nobody_can_know_is_dropped(written, kept):
     assert without_unknowns(written) == kept
+
+
+@pytest.mark.parametrize(
+    ("written", "kept"),
+    [
+        ("We have no sushi, but would you like some noodles?", "We have no sushi."),
+        ("It fits your budget. Shall I place it?", "It fits your budget."),
+        ("Since it's raining, how about some soup?", ""),
+        ("Would you like noodles?", ""),
+    ],
+)
+def test_only_code_asks_above_the_bill(written, kept):
+    assert without_questions(written) == kept
 
 
 @pytest.mark.parametrize(
@@ -1048,6 +1069,11 @@ def test_what_nobody_can_know_is_dropped(written, kept):
         ("A hot dosa, and it should be ready in about 20 minutes.", "A hot dosa."),
         ("It is ready to share. It's delivered in 20 min.", "It is ready to share."),
         ("They're ready to go: two dosas.", "They're ready to go: two dosas."),
+        # In the middle it can stay. "This dosa and is easy to eat" was left once
+        (
+            "This dosa arrives in 20 minutes and is easy to eat.",
+            "This dosa arrives in 20 minutes and is easy to eat.",
+        ),
     ],
 )
 def test_the_time_is_said_once(written, kept):

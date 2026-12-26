@@ -1166,8 +1166,44 @@ def test_something_else_is_not_the_same_dish_from_next_door(site, make_user, run
             .values()
         )
     same = call("add_to_cart", dish_id=other, replace_dish_id="D0005", reply="Here you go.")
-    _, script, _ = turn(site, user, "something with lots of veggies", same)
-    assert script.results[0]["error"] == "SAME_DISH"
+    for wish in ("something with lots of veggies", "more crunchy"):
+        _, script, _ = turn(site, user, wish, call("get_menu", restaurant_id="R001"), same)
+        assert "SAME_DISH" in [result.get("error") for result in script.results]
+
+
+def test_what_the_model_swapped_can_be_swapped_back(site, make_user, run):
+    """ "Hmm no, go back to the biryanis" brought another biryani: undo knew only the changes that code had made."""
+    user = make_user()
+    run(carts.add, user, "D0005", 2)
+    swap = call("add_to_cart", dish_id="D0001", replace_dish_id="D0005", reply="Dosas it is.")
+    _, _, memory = turn(site, user, "something crispy", swap)
+    assert [line.dish_id for line in run(carts.view, user).lines] == ["D0001"]
+    turn(site, user, "hmm no, go back to the idlis", AssertionError("no model is needed"), memory=memory)
+    assert [(line.dish_id, line.quantity) for line in run(carts.view, user).lines] == [("D0005", 2)]
+
+
+def test_an_order_of_several_dishes_is_not_thrown_out(site, make_user, run):
+    """ "Rice for one only, my husband is on a diet": a new cart with a salad for him threw out her butter chicken."""
+    user = make_user()
+    run(carts.add, user, "D0001")
+    run(carts.add, user, "D0005")
+    with db.tx() as conn:
+        elsewhere = conn.execute(
+            "select d.id from dishes d join restaurants r on r.id = d.restaurant_id"
+            " where r.city = 'Bengaluru' and r.is_open and r.id <> 'R001' and d.veg_type = 'veg' limit 1"
+        ).fetchone()["id"]
+    new = call("add_to_cart", dish_id=elsewhere, start_new_cart=True, reply="Something light for him.")
+    _, script, _ = turn(site, user, "my husband is on a diet", new)
+    assert script.results[0]["error"] == "OTHER_RESTAURANT"
+    assert len(run(carts.view, user).lines) == 2
+
+
+def test_a_dish_that_is_only_shown_is_not_said_to_be_in_the_cart(site, make_user):
+    look = call("search_restaurants", query="masala dosa")
+    said = Step("Maine Masala Dosa cart mein daal diya hai!", [])
+    reply, _, memory = turn(site, make_user(), "kuch halka phulka batao", look, said)
+    assert memory.on_screen
+    assert "daal diya" not in reply
 
 
 def test_a_swap_that_names_both_dishes_needs_no_model(site, make_user, run):

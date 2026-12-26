@@ -418,7 +418,7 @@ _IN_IT = re.compile(
 )
 _FACT = re.compile(
     r"\b(?:(?:ok|okay|fine|good|alright|safe) for|spic\w+|teekha|tikha|veg|vegetarian|vegan|jain|meat|in it|inside|ingredients?|"
-    r"kya hai (?:yeh?|woh?)|(?:yeh?|woh?) kya hai)\b"
+    r"kya hai (?:yeh?|woh?)|(?:yeh?|woh?) kya hai|is ?me(?:in)? kya)\b"
 )
 _ELSEWHERE = re.compile(
     r"\b(?:different|another|other|not (?:from )?(?:this|that)) (?:restaurants?|places?|kitchens?)\b"

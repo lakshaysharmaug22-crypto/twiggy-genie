@@ -315,8 +315,10 @@ def _other_cuisine(desk: Desk, change: dict, message: str) -> dict | None:
     return _no("OTHER_CUISINE", why)
 
 
-_SOMETHING = re.compile(
-    r"\b(?:something|anything)\b(?!.*\b(?:cheap|less|smaller|bigger|larger|faster|quicker))"
+_SOMETHING = re.compile(r"\b(?:something|anything)\b")
+_OTHER_SIZE = re.compile(
+    r"\b(?:cheap\w*|less|lower|small(?:er)?|big(?:ger)?|larger?|combo|special|regular|size|portion|price|budget|expensive|"
+    r"costly|under|below|fast\w*|quick\w*|soon\w*|rat(?:ed|ing))\b|\d"
 )
 
 
@@ -327,7 +329,9 @@ def _wish_missed(desk: Desk, change: dict, message: str) -> dict | None:
     new = desk.hands.seen.get(change.get("dish_id"))
     if not old or not new:
         return None
-    if _SOMETHING.search(message.lower()) and base_name(new["name"]) == base_name(old["name"]):
+    here, asks = new.get("restaurant_id") == desk.hands.cart_restaurant, message.lower()
+    same = base_name(new["name"]) == base_name(old["name"]) and not _OTHER_SIZE.search(asks)
+    if same and (here or _SOMETHING.search(asks)):  # "more crunchy" was once a larger fish fry
         return _no("SAME_DISH", f"Not swapped: the user has a {old['name']} and wants something else.")
     if not (wish := wish_not_met(message, new, old)):
         return None
@@ -339,8 +343,10 @@ def _wish_missed(desk: Desk, change: dict, message: str) -> dict | None:
 
 
 def _cart_would_go(desk: Desk, change: dict, message: str) -> dict | None:
-    """ "Add a gulab jamun too" once threw two idlis out, because another restaurant had it."""
-    if not change.get("start_new_cart") or not desk.hands.cart["lines"] or not adds(message):
+    """ "Add a gulab jamun too" once threw two idlis out, because another restaurant had it. And "my husband is on a
+    diet" threw out her butter chicken with his rice."""
+    several = len(desk.hands.cart["lines"]) > 1 and not _ALL_OF_IT.search(message.lower())
+    if not change.get("start_new_cart") or not desk.hands.cart["lines"] or not (adds(message) or several):
         return None
     place = f"{desk.hands.cart['restaurant_name']} ({desk.hands.cart_restaurant})"
     return _no(
@@ -351,6 +357,9 @@ def _cart_would_go(desk: Desk, change: dict, message: str) -> dict | None:
     )
 
 
+_ALL_OF_IT = re.compile(
+    r"\b(?:everything|both|all|(?:start|new|forget|not|instead of|rather than) (?:over|cart|order|it|that|this|them|these|those))\b"
+)
 _NOT_ALONE = re.compile(
     r"\b(?:we|us|our|family|team|friends|guests|everyone|everybody|party|group|kids|all|both|share|sharing)\b"
 )

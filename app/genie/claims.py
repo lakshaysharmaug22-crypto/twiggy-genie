@@ -137,6 +137,17 @@ def dishes_claimed(text: str, dishes: Iterable[str]) -> set[str]:
     return found
 
 
+_ADDED = re.compile(
+    r"\b(?:added|put)\b[^.!?]*\bcart\b|\b(?:i|we)(?:'ve| have)? (?:just )?added\b|\b(?:add kar|daal) d[ie]\w*",
+    re.IGNORECASE,
+)
+
+
+def claims_to_add(text: str) -> bool:
+    """ "Khichdi cart mein daal diya hai", it once wrote, and had only shown it."""
+    return bool(_ADDED.search(text.replace("’", "'")))
+
+
 _BESIDE = re.compile(r"\b(?:alongside|along with|on top of|next to) (?:your|the)\b", re.IGNORECASE)
 
 

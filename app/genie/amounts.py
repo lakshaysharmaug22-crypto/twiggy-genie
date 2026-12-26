@@ -31,7 +31,7 @@ _COMPANY = (
     r"(?:friends|guests|cousins|colleagues|roommates|others|buddies)"  # the one who writes eats with them
 )
 _SOMEBODY = re.compile(
-    rf"(?:\b(?:my|and|a|for) |, ?|^){SOMEONE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
+    rf"(?:\b(?:my|and|a|for) |[,.;] ?|^){SOMEONE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
     rf"(?P<for_them>\bfor (?:my )?)?\b{COUNT} (?:[a-z]+ ){{0,2}}(?P<many>{_COMPANY}|kids|children|brothers|sisters|sons|daughters)\b"
 )
 _AND_ME = re.compile(

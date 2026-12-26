@@ -33,7 +33,7 @@ class Memory:
     diet_for_now: bool = False  # the diet in `heard` was a wish ("something veg"), and naming meat ends it
     many: int | None = None
     table: dict | None = None  # the people of a group meal and their diets, for "one more is coming"
-    before: list[dict] = field(default_factory=list)  # the lines that changed last, for "undo"
+    before: list[dict] = field(default_factory=list)  # the cart before the last change, for "undo"
     hinglish: bool = False
     on_its_way: bool = False  # the last reply was about an order that is coming, so "great" asks for nothing
 

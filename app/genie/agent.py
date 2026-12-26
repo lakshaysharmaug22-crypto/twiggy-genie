@@ -33,6 +33,7 @@ from app.genie.amounts import more, quantity
 from app.genie.claims import (
     amounts_in,
     claims_removal,
+    claims_to_add,
     dishes_claimed,
     is_supported,
     names_a_dish,
@@ -108,8 +109,8 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
         (not message, bill_or_ask),
         (bill_waits and yes, "place"),
         (bill_waits and no, "drop"),
-        (not cart_lines and is_leaving(message), "drop"),
         (picks, "accept"),
+        (not cart_lines and is_leaving(message), "drop"),
         # a yes with no preview waiting, so show one; and "ok add it", about a dish that is on the bill already
         (cart_lines and (yes or thanks or choices.takes_what_is_there(message, cart_lines)), "again"),
         (cart_lines and no and memory.on_screen, "again"),  # none of those: what is in the cart stays
@@ -231,10 +232,8 @@ async def _take_first(desk: Desk, message: str) -> dict | None:
 
 async def _change_amounts(desk: Desk, message: str) -> dict:
     """ "Make it 2 and add a vada": the first part is done at once, the rest goes on. Nobody has to choose anything."""
-    if (before := desk.memory.before) and edits.PUT_BACK.search(message.lower()):
-        many = quantity(message) if len(before) == 1 else None  # "add it back, but only one"
-        back = await edits.change_amounts(desk, [(line, many or line["quantity"]) for line in before])
-        return {"message": "", "note": back}
+    if desk.memory.before and edits.PUT_BACK.search(message.lower()):
+        return {"message": "", "note": await edits.put_back(desk, message)}
     said, rest = "", re.sub(r"^(?:(?:oh|no|wait|sorry|actually)\W+)+(?=\w+ \w+)", "", message.lower())
     while rest:
         first, after = edits.first_part(rest)
@@ -576,6 +575,9 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
         nobody_labels := unrecorded(listen(message).avoid)
     ):  # a bill says so itself
         reply = f"{reply} {phrases.only_by_name(nobody_labels, hinglish)}"
+    before = desk.hands.before["lines"]
+    if before and before != desk.hands.cart["lines"] and not desk.hands.order_seen:
+        desk.memory.before = before  # for "undo"
     if desk.hands.last_message:  # it searched
         desk.memory.refused = "for this user's safety" in desk.hands.last_message
     if desk.hands.calls > 1:  # more than the look at the cart, so it is about something new
@@ -597,7 +599,10 @@ def _checked(desk: Desk, say: str, message: str) -> str:
         or (claims_removal(say) and not _something_left(hands))
         or (desk.edits and not dishes_claimed(say, hands.dishes_seen) <= in_cart)
         or (desk.edits and len(hands.cart["lines"]) == 1 and says_two(say))
+        or (not desk.edits and claims_to_add(say) and not names_a_dish(say, in_cart))
     )
+    if made_up and desk.memory.on_screen:
+        return phrases.choices(len(desk.memory.on_screen), hinglish)
     if made_up:
         return phrases.cart_now(hands.cart, hinglish)
     if desk.memory.on_screen:
