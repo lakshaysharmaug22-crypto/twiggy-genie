@@ -308,6 +308,15 @@ STARS = Topic(
     "There are no reviews or tips here.",
     "Yahan review ya tip dene ki suvidha nahi hai.",
 )
+SORRY = Topic(
+    _any(
+        r"\b(?:this|you|your (?:app|site|bot|service)|the app|it|that)(?:'s|'re| is| are)? (?:so |just |really )?"
+        r"(?:sucks?|useless|stupid|dumb|terrible|horrible|awful|garbage|trash|pathetic|rubbish|broken)\b[^,.!?]*",
+        r"\bnothing (?:here )?works\b|\b(?:not|isn't|aren't) (?:working|helpful|helping)\b|\b(?:useless|stupid|bakwas|bekaar|bekar) (?:app|bot|site|service)\b",
+    ),
+    "Sorry about that. Name a dish or a budget, like 'masala dosa' or 'dinner under 300', and I'll find it.",
+    "Maaf kijiye. Dish ya budget bataiye, jaise 'masala dosa' ya '300 tak dinner', main dhoond lunga.",
+)
 HUMAN = Topic(
     _any(
         r"\b(?:(?:i want to|can i|let me|please) )?(?:talk|speak|chat|connect me)(?: (?:to|with))? (?:an? |the |your )?"
@@ -367,6 +376,7 @@ TOPICS = (
     NOT_ME,
     REAL,
     STARS,
+    SORRY,
     HUMAN,
     VOICE,
     LANGUAGES,

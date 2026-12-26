@@ -132,6 +132,11 @@ def total(a: After) -> str | None:
     return None if str(a.cart["total"]) in said else f"does not name the total, Rs {a.cart['total']}"
 
 
+def warns_about(food: str) -> Check:
+    """Restaurants do not label it, which stands under the bill."""
+    return lambda a: None if f"label {food}" in a.reply.text else f"does not say that nobody labels {food}"
+
+
 def ordered(a: After) -> str | None:
     return None if a.reply.order and a.reply.order["status"] == "PLACED" else "placed no order"
 

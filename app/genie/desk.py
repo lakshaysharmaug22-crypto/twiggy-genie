@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, field, fields
 from typing import Literal
 
 from app.genie.llm import GeminiTurn, Usage
+from app.genie.spelling import tidy
 from app.genie.tools import Emit, Hands
 from app.genie.words import Heard, is_no
 from app.rules.food import stricter
@@ -110,7 +111,7 @@ class Desk:
         messages = [text for who, text in self.history if who == "user"]
         if messages and is_no(messages[-1]) and len(self.hands.cart["lines"]) == 1:
             return False
-        said = {word for text in messages for word in split_words(text)}
+        said = {word for text in messages for word in split_words(tidy(text))}  # "पनीर" is paneer
         return bool(said & set(split_words(base_name(dish))))
 
     def on_bill(self, food: str) -> dict | None:

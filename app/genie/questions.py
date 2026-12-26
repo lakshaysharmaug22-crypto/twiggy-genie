@@ -515,7 +515,18 @@ async def contains(desk: Desk, scene: Scene) -> str:
     return f"{said} {phrases.without_it(len(menu[:2]), desk.memory.hinglish)}"
 
 
-@_when(lambda s: s.about_cart and asks_about_it(s.text) and _FACT.search(s.text))
+_HAS_MEAT = re.compile(  # "does it have chicken in it?", with an egg biryani on the bill
+    r"\b(?:does|has|is) (?:it|this|that)\b.*\b(?:meat|chicken|mutton|fish|beef|pork)\b|"
+    r"\b(?:meat|chicken|mutton|fish|beef|pork) in (?:it|this|that|there)\b"
+)
+
+
+@_when(
+    lambda s: (
+        (s.about_cart and asks_about_it(s.text) and _FACT.search(s.text))
+        or (s.lines and _HAS_MEAT.search(s.text))
+    )
+)
 async def facts(desk: Desk, scene: Scene) -> str:
     return phrases.labels(scene.lines)
 

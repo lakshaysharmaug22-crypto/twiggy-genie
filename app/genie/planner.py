@@ -228,6 +228,10 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     on_bill = {base_name(other["name"]) for other in desk.hands.cart["lines"] if other is not line}
     dishes = [dish for dish in menu.data["dishes"] if base_name(dish["name"]) not in on_bill]
     choices = _instead_of(line, dishes, wanted, text)
+    if not wanted and desk.asked_for(
+        line["name"]
+    ):  # "paneer", and then "less spicy": still paneer if they have it
+        choices = [dish for dish in choices if desk.asked_for(dish["name"])] or choices
     if choices:
         best = _closest_to(line, choices, less)
         change = {
@@ -364,9 +368,9 @@ async def _one_by_one(desk: Desk, text: str, named: list[tuple[str, int | None]]
     lines, more = desk.hands.cart["lines"], adds(text)
     said, keep_cart = [], bool(lines) and more
     # When Genie chose the dish on the bill, the one that the user names now takes its place.
-    genies_pick = len(named) == len(lines) == 1 and not more and not desk.asked_for(lines[0]["name"])
+    genies_pick = len(lines) == 1 and not more and not desk.asked_for(lines[0]["name"])
     for food, amount in named:
-        instead_of = lines[0]["dish_id"] if genies_pick else None
+        instead_of = lines[0]["dish_id"] if genies_pick and not said else None
         same = None if more else desk.on_bill(food)
         if same and amount:  # how many they want, and not how many more
             await change_amounts(desk, [(same, amount)])

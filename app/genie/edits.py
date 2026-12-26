@@ -80,6 +80,10 @@ def line_meant(text: str, lines: list[dict]) -> dict | None:
         return line
     if (place := ordinal(text)) is not None:
         return (lines[place:] or [None])[0]
+    if len(lines) == 2 and (whose := re.search(r"\bmine\b|\b(?:his|hers|theirs)\b", text)):
+        return lines[
+            whose[0] != "mine"
+        ]  # "a biryani for me and a dosa for my wife", and then "make mine two"
     return lines[-1] if lines and not food_words(text) else None
 
 

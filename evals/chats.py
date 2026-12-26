@@ -49,6 +49,7 @@ from evals.checks import (
     takes,
     takes_cheapest,
     total,
+    warns_about,
 )
 
 
@@ -1401,7 +1402,7 @@ CHATS_11 = _set(
             [
                 Line("your app sucks, nothing works", (never("nothing in"), cart())),
                 Line("fine, get me a dal makhani", (cart(dal_makhani=1),)),
-                Line("and no onion in it", (says("onion"), same_cart)),
+                Line("and no onion in it", (warns_about("onion"), same_cart)),
                 Line("whatever, just order it", (bill_or_order,), yes=True),
             ],
         ),

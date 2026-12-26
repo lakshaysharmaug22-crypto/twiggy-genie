@@ -208,8 +208,8 @@ def _allergic_to(text: str) -> tuple[list[str], str]:
 _PERSON = r"(?:i am|i'm|im|we are|we're|main|mai|hum|i eat|i only eat|only|pure|strictly|prefers?)"
 _ONION_OR_GARLIC = r"(?:onions?|pyaa?z|garlic|lehsun|lahsun)"
 _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
-    (re.compile(r"\bvegan\b|\bplant[- ]based\b"), "veg", ["dairy"]),
-    (re.compile(r"\bjain\b|\bno root veg"), "jain", []),
+    (re.compile(r"\bvegan\b|\bplant[- ]based\b|\bno animal products?\b"), "veg", ["dairy"]),
+    (re.compile(r"\bjain\b|\bno root veg|\bsaa?tt?vi[ck]\b"), "jain", []),
     # Restaurants do not label onion or garlic, but Jain food has neither. "Dosa without onion" is still about a dosa.
     (
         re.compile(
@@ -222,15 +222,15 @@ _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
         "jain",
         [],
     ),
-    (re.compile(r"\begg?itarian\b"), "eggetarian", []),
+    (re.compile(r"\begg?[ei]tarians?\b"), "eggetarian", []),
     (re.compile(r"\beggless\b"), "veg", ["egg"]),
-    (re.compile(r"(?<!non )(?<!non-)(?<!not )(?<!not a )\b(?:vegetarian|shakahari)\b"), "veg", []),
+    (re.compile(r"(?<!non )(?<!non-)(?<!not )(?<!not a )\b(?:vegetarians?|shakahari)\b"), "veg", []),
     # "veg" alone is often part of a dish name (veg biryani), so it needs a person or a meal next to it.
-    (re.compile(rf"\b{_PERSON} (?:a )?veg\b|\bveg (?:hoon|hu)\b"), "veg", []),
+    (re.compile(rf"\b{_PERSON} (?:a )?veg\b|\bveg (?:hoon|hu|hain)\b"), "veg", []),
     (
         re.compile(
             r"(?<!you )\b(?:never|cannot|not|\w+n't) (?:eat|touch|have) (?:any )?(?:red )?(?:meat|non ?-?veg)\b|"
-            r"\bnon ?-?veg (?:nahi|nahin) kha"
+            r"\b(?:non ?-?veg|meat) (?:nahi|nahin) kha"
         ),
         "veg",
         [],
@@ -248,6 +248,22 @@ _NO_MEAT = re.compile(
     r"(?: (?:eat|touch|have|want|like|do|any|with|into|in the mood for|red))* (?:meat|non ?-?veg(?:etarian)?)\b|"
     r"\b(?:meat|non ?-?veg)[- ](?:free|nahi|nahin|mat)\b(?: kha\w*)?|\bmeatless\b"
 )
+
+
+# "I eat eggs but no meat", "vegetarian, but eggs are fine"
+_EGGS_ARE_FINE = re.compile(
+    r"(?<!n't )(?<!not )(?<!never )(?<!no )\b(?:eats?|have|only|plus|but|and|with)(?: (?:i|we|do|can|also|eat|the))* (?:eggs?|anda)\b(?! nahi)|"
+    r"\b(?:eggs?|anda)(?: (?:is|are|also|bhi|toh?))* (?:ok|okay|fine|good|allowed|chalega|chalta|kha)"
+)
+_NO_CHICKEN = re.compile(r"\b(?:no|not|without) (?:chicken|mutton)\b|\b(?:chicken|mutton) (?:nahi|nahin)\b")
+
+
+def _eggs_but_no_meat(text: str) -> bool:
+    vegetarian = any(pattern.search(text) for pattern, diet, _ in _DIETS if diet == "veg")
+    no_meat = (
+        vegetarian or _NO_MEAT.search(text) or _NO_CHICKEN.search(text) or re.search(r"\bveg but\b", text)
+    )
+    return bool(no_meat and _EGGS_ARE_FINE.search(text))
 
 
 # "She is vegetarian, I want chicken biryani": that diet is for her dish only, and the model picks one for each.
@@ -280,7 +296,7 @@ def _wants_veg(text: str) -> bool:
 def diet_for_now(message: str) -> bool:
     """Whether its diet ends as soon as they name meat: "something veg", "my wife is vegetarian". Not "I'm vegetarian"."""
     text = _FOR_SOMEONE_ELSE.sub(" ", message.lower().replace("’", "'"))
-    return not any(pattern.search(text) for pattern, *_ in _DIETS)
+    return not _eggs_but_no_meat(text) and not any(pattern.search(text) for pattern, *_ in _DIETS)
 
 
 def wants_meat(message: str) -> bool:
@@ -302,6 +318,8 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
             avoid.extend(also_avoid)
     if not diet and _wants_veg(wishes):
         diet = "veg"
+    if _eggs_but_no_meat(wishes) and not party(wishes):
+        diet = "eggetarian"
     named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(wishes)]
     named += [m[1] or m[2] for p in (_HAS_ALLERGY, _ASKED_AND_REFUSED) for m in p.finditer(everything)]
     things = [re.sub(r"^(?:any|the|no)\s+", "", t.strip()) for n in named for t in _JOINED.split(n)]
@@ -421,7 +439,7 @@ def says_go(message: str) -> bool:
 _THANKS = re.compile(
     r"^(?:(?:ok(?:ay)?|great|perfect|cool|nice|yes|haan|theek hai|acch?a)\W+)?"
     r"(?:thanks?(?: a lot| you)?|thank you(?: so much| very much)?|thx|ty|shukriya|dhanyavaa?d|(?:good)?bye|good night|see (?:you|ya))\b"
-    r"(?:\W+(?:genie|bhai|yaar|bye|a lot|so much))?\W*$|"
+    r"(?:\W+(?:genie|bhai|yaar|bye|a lot|so much|you(?:'re| are) [a-z ]+))?\W*$|"
     r"^(?:the |that )?(?:food|it|order|meal|dosa) was (?:so |really |very )?(?:great|good|amazing|delicious|tasty|nice|awesome|yummy|perfect)\W*$"
 )
 
@@ -491,6 +509,7 @@ SMALL_TALK = set(
     one everyone everybody all both them together share each enough team office family group party table people log aa keep total
     rahe feeding re rupee rupees rs bucks starter appetizer main course brunch evening morning afternoon yo sup hola
     hosting host kitty coming visiting logon liye ke ka ki myself leave change reset fresh forget said mean meant it as no fine start sorry
+    mine his hers theirs he she already ate
     another again trending bestseller chef most ordered random birthday anniversary celebration celebrate date night movie match picnic
     """.split()
 )

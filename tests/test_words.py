@@ -393,6 +393,25 @@ def test_adding_more(message, amount):
     assert more(message) == amount
 
 
+DIETS = {
+    "eggetarian": "i'm eggetarian | i eat eggs but no meat | vegetarian but eggs are fine | i eat egg but not chicken | "
+    "no meat, eggs are ok | anda chalega, chicken nahi | i don't eat meat but eggs are fine",
+    "veg": "we are vegetarians | pure veg | i never eat meat | hum log veg hain | nonveg nahi khata | main shakahari hu | "
+    "no animal products | i'm vegan | vegetarian, no eggs | vegetarian, i don't eat eggs",
+    "jain": "i follow a jain diet | satvik food | no onion no garlic | no root vegetables",
+    None: "i'm not vegetarian | i eat everything | non veg please | one veg biryani and one egg biryani",
+}
+
+
+@pytest.mark.parametrize(
+    ("message", "diet"), [(m.strip(), diet) for diet, said in DIETS.items() for m in said.split("|")]
+)
+def test_what_people_say_about_their_diet(message, diet):
+    """ "I'm eggetarian" was not understood: only the spelling eggitarian was."""
+    assert listen(tidy(message)).diet == diet
+    assert diet is None or not diet_for_now(message), "a rule, and not a wish for one meal"
+
+
 @pytest.mark.parametrize(
     "message",
     """
