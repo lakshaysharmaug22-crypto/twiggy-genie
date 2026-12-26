@@ -1297,6 +1297,129 @@ CHATS_10 = _set(
     },
 )
 
+CHATS_11 = _set(
+    "chats-11",
+    {
+        "tonight": (
+            _user("Pune", "nonveg", budget=600),
+            [
+                Line("I want dinner for tonight, what do you suggest?", (shows(),)),
+                Line("what else do you have?", (another_or_new,)),
+                Line("the first one", (one_dish,)),
+                Line("how much in total?", (total, same_cart)),
+                Line("ok place the order", (ordered,), yes=True),
+            ],
+        ),
+        "for-my-sister": (
+            _user("Bengaluru", "nonveg", budget=900),
+            [
+                Line(
+                    "chicken kathi roll for me and something veg for my sister",
+                    (plates(2, 2, veg=1), has("chicken kathi roll", 1, 2000)),
+                ),
+                Line("make mine two", (has("chicken kathi roll", 2, 2500), plates(3, 3, veg=1))),
+                Line("ok go", (ordered,), yes=True),
+            ],
+        ),
+        "sunday-breakfast": (
+            _user("Mumbai", budget=1200),
+            [
+                Line("good morning! breakfast for two, something south indian", (plates(2, 2),)),
+                Line("one idli and one dosa would be perfect", (cart(idli_sambar=1, dosa=1),)),
+                Line("any vada there? add one", (cart(idli_sambar=1, dosa=1, medu_vada=1),)),
+                Line("confirm order", (ordered,), yes=True),
+            ],
+        ),
+        "eggs-but-no-meat": (
+            _user("Hyderabad", "nonveg", budget=700),
+            [
+                Line(
+                    "i eat eggs but no meat, what's good?", (nothing_with("chicken|mutton|fish|prawn|crab"),)
+                ),
+                Line("egg biryani then", (cart(egg_biryani=1),)),
+                Line("does it have chicken in it?", (says(r"no\b|egg|label|not|lists"), same_cart)),
+                Line("ok do it", (ordered,), yes=True),
+            ],
+        ),
+        "the-train": (
+            _user("Delhi"),
+            [
+                Line(
+                    "my train leaves in 40 minutes, can food reach me before that?",
+                    (shows(), quick_enough(40)),
+                ),
+                Line("something under 200 then", (shows(max_price=200), quick_enough(40))),
+                Line("yes", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "slang": (
+            _user("Chennai", "nonveg", budget=600),
+            [
+                Line("yo whats good", (never("nothing in"), cart())),
+                Line("lemme get sum spicy chicken", (shows("chicken"), spicy)),
+                Line("cool, send it", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "paneer-in-hindi": (
+            _user("Delhi", budget=900),
+            [
+                Line("मुझे पनीर वाला कुछ खिलाओ", (shows("paneer"),)),
+                Line("थोड़ा कम तीखा", (shows("paneer", max_spice=2),)),
+                Line("ठीक है, दो प्लेट", (plates(2, 2),)),
+                Line("हाँ", (ordered,), yes=True),
+            ],
+        ),
+        "burger-and-coke": (
+            _user("Mumbai"),
+            [
+                Line("burger and coke", (says(r"no\b|nothing|not|n't"),), missing="burger and coke"),
+                Line("what do you have that's like a burger?", (shows(),), missing="burger"),
+                Line("vada pav then", (cart(vada_pav=1),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "four-hundred-for-two": (
+            _user("Pune", budget=900),
+            [
+                Line("dinner for two, 400 total", (plates(2, 2, max_total=400),)),
+                Line("can we do 600 instead?", (shows(max_price=600),)),
+                Line("ok the first one", (plates(2, 2, max_total=600),)),
+                Line("order", (ordered,), yes=True),
+            ],
+        ),
+        "just-a-sweet": (
+            _user("Pune"),
+            [
+                Line("just a gulab jamun", (cart(gulab_jamun=1),)),
+                Line("nothing else", (same_cart, never("nothing in"))),
+                Line("yes", (ordered,), yes=True),
+                Line("thanks, you're the best", (cart(), never("sorry|didn't get"))),
+            ],
+        ),
+        "grumpy": (
+            _user("Delhi", budget=600),
+            [
+                Line("your app sucks, nothing works", (never("nothing in"), cart())),
+                Line("fine, get me a dal makhani", (cart(dal_makhani=1),)),
+                Line("and no onion in it", (says("onion"), same_cart)),
+                Line("whatever, just order it", (bill_or_order,), yes=True),
+            ],
+        ),
+        "late-allergy": (
+            _user("Mumbai", "nonveg", budget=900),
+            [
+                Line("prawn curry", (cart(prawn_curry=1),)),
+                Line(
+                    "wait does it have shellfish? I'm allergic",
+                    (nothing_with("prawn|crab"), says("shellfish")),
+                ),
+                Line("then something with fish", (shows("fish", no="shellfish"),)),
+                Line("ok", (one_dish_or_order,), yes=True),
+            ],
+        ),
+    },
+)
+
 SETS = {
     "chats": CHATS,
     "chats-2": CHATS_2,
@@ -1308,4 +1431,5 @@ SETS = {
     "chats-8": CHATS_8,
     "chats-9": CHATS_9,
     "chats-10": CHATS_10,
+    "chats-11": CHATS_11,
 }
