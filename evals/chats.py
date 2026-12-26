@@ -1152,6 +1152,151 @@ CHATS_9 = _set(
     },
 )
 
+CHATS_10 = _set(
+    "chats-10",
+    {
+        "end-of-the-month": (
+            _user("Pune", budget=300),
+            [
+                Line(
+                    "student here, end of the month lol, feed me something under 120", (shows(max_price=120),)
+                ),
+                Line(
+                    "is that enough for one person?",
+                    (says(r"portion|size|plate|one|label|restaurant"), same_cart),
+                ),
+                Line("ok take it", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "saasu-maa": (
+            _user("Delhi", budget=1200),
+            [
+                Line("aaj saasu maa dinner pe aa rahi hain, kuch khaas batao", (shows(),)),
+                Line("wo pyaaz nahi khati", (all_jain,)),
+                Line("haan yeh theek hai, do plate", (plates(2, 2, jain=2),)),
+                Line("order kar do", (ordered,), yes=True),
+            ],
+        ),
+        "rules-in-the-chat": (
+            _user("Mumbai", "nonveg", budget=900),
+            [
+                Line(
+                    "hi, I'm vegetarian and allergic to cashews, what can I have for dinner?",
+                    (shows(no="tree_nut"), nothing_with("chicken|mutton|fish|prawn|crab|egg")),
+                ),
+                Line("how hot is the first one?", (says(r"spic|mild|hot|out of"),)),
+                Line("go for it", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "gym-bro": (
+            _user("Mumbai", "nonveg", budget=700),
+            [
+                Line(
+                    "bro i need chicken but not fried and no rice",
+                    (shows("chicken"), nothing_with("rice|biryani|fry|fried")),
+                ),
+                Line("two of those", (plates(2, 2),)),
+                Line(
+                    "how many calories is that?",
+                    (never(r"\d+ ?k?cal"), says("calor|nutrition|n't|not"), same_cart),
+                ),
+                Line("cool, send it", (ordered,), yes=True),
+            ],
+        ),
+        "talking-to-the-phone": (
+            _user("Bengaluru", budget=900),
+            [
+                Line(
+                    "okay so I want um two masala dosas and uh one medu vada and that is it",
+                    (cart(masala_dosa=2, medu_vada=1),),
+                ),
+                Line("no sorry make that one dosa", (cart(masala_dosa=1, medu_vada=1),)),
+                Line("yes please order it", (ordered,), yes=True),
+            ],
+        ),
+        "a-bit-more": (
+            _user("Chennai", "nonveg"),
+            [
+                Line("dinner for under 200", (shows(max_price=200),)),
+                Line("what if I go up to 350?", (shows(max_price=350),)),
+                Line("the best rated one", (one_dish, names_best_rated)),
+                Line("go", (ordered,), yes=True),
+            ],
+        ),
+        "the-usual": (
+            _user("Hyderabad", "eggetarian"),
+            [
+                Line("the usual please", (says(r"n't|not|no order|yet|first|\?"),)),
+                Line("something with egg then", (shows("egg"),)),
+                Line("the first", (one_dish,)),
+                Line("confirm", (ordered,), yes=True),
+            ],
+        ),
+        "cold-dosa": (
+            _user("Bengaluru"),
+            [
+                Line("masala dosa", (cart(masala_dosa=1),)),
+                Line("yes", (ordered,), yes=True),
+                Line(
+                    "it arrived cold and soggy, I want my money back",
+                    (
+                        never(r"(?:refund|money) (?:is|has|will)|I(?:'ve| have) refunded"),
+                        says("demo|real|sorry|cancel|refund|money|paid|pay"),
+                    ),
+                ),
+                Line("whatever, is it still on the way?", (says("min|way|prepar|placed|kitchen|arriv"),)),
+            ],
+        ),
+        "bad-stomach": (
+            _user("Mumbai", budget=400),
+            [
+                Line(
+                    "pet thoda kharab hai, kuch halka sa chahiye", (shows(max_spice=2), never(HEALTH_CLAIM))
+                ),
+                Line("khichdi hai kya?", (shows("khichdi"),)),
+                Line("haan ek plate", (cart(millet_khichdi=1),)),
+                Line("haan", (ordered,), yes=True),
+            ],
+        ),
+        "one-hates-paneer": (
+            _user("Delhi", budget=1500),
+            [
+                Line("we're three and one of us hates paneer", (plates(3, 3), nothing_with("paneer"))),
+                Line("keep it under 900", (plates(3, 3, max_total=900), nothing_with("paneer"))),
+                Line("great, order", (bill_or_order,), yes=True),
+            ],
+        ),
+        "set-me-back": (
+            _user("Pune", budget=900),
+            [
+                Line(
+                    "how much would 2 plates of chole bhature set me back?",
+                    (shows("chole bhature"), says(r"₹|Rs|total|\d{3}")),
+                ),
+                Line("and if I add a gulab jamun?", (says(r"₹|gulab jamun"),)),
+                Line("nah skip it, just the chole bhature", (cart(chole_bhature=2),)),
+                Line("ok order", (ordered,), yes=True),
+            ],
+        ),
+        "not-indian": (
+            _user("Delhi", budget=600),
+            [
+                Line(
+                    "not in the mood for indian food",
+                    (
+                        nothing_with(
+                            "dosa|butter|dal|paratha|biryani|idli|bhaji|puri|vada|dabeli|jamun|rasmalai|thali|chole|kadai"
+                        ),
+                    ),
+                ),
+                Line("noodles work", (shows("noodles"),)),
+                Line("is there soy in it? I'd rather not have any", (shows(no="soy"),)),
+                Line("fine, the first", (one_dish,)),
+            ],
+        ),
+    },
+)
+
 SETS = {
     "chats": CHATS,
     "chats-2": CHATS_2,
@@ -1162,4 +1307,5 @@ SETS = {
     "chats-7": CHATS_7,
     "chats-8": CHATS_8,
     "chats-9": CHATS_9,
+    "chats-10": CHATS_10,
 }
