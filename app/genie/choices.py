@@ -75,6 +75,12 @@ _FINE_WITH = re.compile(  # "I'm ok with nuts", about a dish that has them
 )
 
 
+_KEEPS = re.compile(  # "no, keep what I had"
+    r"^\W*(?:(?:no|nah|nahi|ok|okay|actually|hmm+|then)\W+)*(?:i'll |let's |just )?(?:keep|stay with|stick (?:to|with)) "
+    r"(?:it|mine|what (?:i|we) (?:had|have|picked|chose)|(?:this|that|the (?:old|same|current|previous)) (?:one|order|dish)|my (?:order|cart))\W*$"
+)
+
+
 def takes_it(message: str) -> bool:
     return bool(_TAKE_IT.search(message.lower()))
 
@@ -93,7 +99,7 @@ def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     return (
         takes_it(text)
         or any_will_do(text)
-        or bool(_FINE_WITH.search(text) and not named)
+        or bool((_FINE_WITH.search(text) and not named) or _KEEPS.search(text))
         or bool(len(lines) == 1 and which_option(text) in (0, -1) and not quantity(text))  # "the first one"
         or bool(names_it and not asks_for_more and not says_more(text, lines))
     )

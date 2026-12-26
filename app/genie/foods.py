@@ -64,7 +64,10 @@ _PLACE = re.compile(  # "Dosa Junction 7", with or without its number, and cuisi
     r"\b(?:north|south) indian\b|\bstreet food\b|\b(?:biryani|chaat|coastal|desi|dosa|dragon|green|grill|masala|royal|spice|sweet|tadka|tiffin|urban) "
     r"(?:cafe|co|corner|darbar|express|house|hub|junction|kitchen|point)\b(?: \d+)?"
 )
-_AND = re.compile(r"[.!?](?=\s)|,|\+|&|\band\b|\baur\b|\bwith\b|\bor\b")
+_AND = re.compile(
+    r"[.!?](?=\s)|,|\+|&|\band\b|\baur\b|\bwith\b|\bor\b|"
+    r"\b(?:i|s?he)(?:'ll|'d)? (?:wants?|needs?|likes?|gets?|has|(?:will )?have)\b|\bfor (?:me|her|him)\b"  # "she wants noodles i want chicken"
+)
 _NEXT_ONE = re.compile(  # "2 dosas 1 filter coffee"
     rf"(?<=[a-z])\s+(?=(?:\d{{1,2}}|{'|'.join(NUMBER_WORDS)})\s+(?:plates? (?:of )?)?([a-z]+)(?: ([a-z]+))?)"
 )

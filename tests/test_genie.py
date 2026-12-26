@@ -928,6 +928,80 @@ def test_breakfast_at_any_hour(talk):
     assert delhi.options, "no South Indian restaurant there, so the usual ideas"
 
 
+def test_get_me_two_of_which(talk):
+    """With three dishes on screen, "get me 2" took them all away and asked what they are in the mood for."""
+    in_mumbai = EVERYTHING | {"city": "Mumbai", "budget": 700}
+    cards, which, fish = talk(in_mumbai, "fish curry rice", "get me 2", "the fish one")
+    assert [d["dish_id"] for d in which.options] == [d["dish_id"] for d in cards.options]
+    [line] = fish.cart["lines"]
+    assert "Fish" in line["name"] and line["quantity"] == 2
+
+
+@pytest.mark.parametrize(
+    "yes", ["ok order for her", "order pls", "thik h", "send it for them", "order this", "bhej de"]
+)
+def test_these_are_a_yes_too(talk, yes):
+    *_, order = talk(VEG | {"allergens": []}, "masala dosa", yes)
+    assert order.order
+
+
+def test_one_for_him_too(talk):
+    _, two = talk(VEG | {"allergens": []}, "masala dosa", "order one for him too")
+    [line] = two.cart["lines"]
+    assert line["quantity"] == 2 and not two.order
+
+
+def test_safe_for_me_and_too_much_for_me(talk):
+    _, safe = talk(EVERYTHING | {"allergens": ["peanut"]}, "chicken kathi roll", "safe for me right?")
+    assert "contains" in safe.text or "no labelled allergens" in safe.text
+    _, smaller = talk(VEG, "masala dosa", "too much for me, smaller?")
+    assert "how big a portion is" in smaller.text and smaller.preview
+
+
+def test_she_wants_noodles_i_want_chicken(talk):
+    """Nothing matched 'noodle chicken', it said."""
+    order = "ordering for my sister and me, she wants noodles i want chicken"
+    [both] = talk(EVERYTHING | {"city": "Bengaluru", "budget": 900}, order)
+    chicken, noodles = both.cart["lines"]
+    assert "Chicken" in chicken["name"] and "Noodles" in noodles["name"]
+
+
+def test_six_guests_and_two_of_them_are_vegetarian(talk):
+    """ "Chicken Kathi Roll is non-veg, and the diet is veg", it said, twice, and there was no way on."""
+    guests = EVERYTHING | {"city": "Delhi", "budget": 1000}
+    six, veg = talk(guests, "guests in an hour, 6 people, no idea what to get", "two of them are vegetarian")
+    assert sum(line["quantity"] for line in six.cart["lines"]) == 6
+    assert sum(line["quantity"] for line in veg.cart["lines"] if line["veg_type"] == "veg") >= 2
+    assert sum(line["quantity"] for line in veg.cart["lines"]) == 6
+    _, later = talk(guests, "we are 6 tonight, show me chicken dishes", "two of them are vegetarian")
+    assert sum(line["quantity"] for line in later.cart["lines"]) == 6
+
+
+def test_is_that_the_cheapest_changes_nothing(talk):
+    """It once took the question for a wish, and swapped the paneer for chole bhature."""
+    in_delhi = VEG | {"allergens": [], "city": "Delhi"}
+    paneer, asked, kept = talk(
+        in_delhi, "paneer butter masala", "is that the cheapest", "no, keep what i had"
+    )
+    before = [line["dish_id"] for line in paneer.cart["lines"]]
+    assert [line["dish_id"] for line in asked.cart["lines"]] == before
+    assert "is the cheapest: ₹184" in asked.text and [d["price"] for d in asked.options] == [184]
+    assert [line["dish_id"] for line in kept.cart["lines"]] == before and kept.preview
+    *_, yes = talk(in_delhi, "cheapest paneer butter masala", "is this the cheapest one?")
+    assert "there is no cheaper Paneer Butter Masala" in yes.text
+
+
+def test_less_spice_and_no_more_sweets(talk):
+    pune = EVERYTHING | {"city": "Pune", "budget": 700}
+    red, milder = talk(pune, "spicy chicken", "thats too red for me, less spice")
+    assert milder.cart["lines"][0]["spice_level"] < red.cart["lines"][0]["spice_level"]
+    no_milk = VEG | {"allergens": ["dairy"], "city": "Pune"}
+    _, savoury = talk(
+        no_milk, "i cant have milk, what sweets can i eat", "ok forget sweets, something savoury"
+    )
+    assert savoury.options and not any("Chikki" in dish["name"] for dish in savoury.options)
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview
@@ -1810,13 +1884,13 @@ def test_a_swap_that_names_both_dishes_needs_no_model(site, make_user, run):
 def test_a_model_that_stops_halfway_is_reminded_once(site, make_user, run):
     user = make_user()
     one = call("add_to_cart", dish_id="D0002", reply="Chettinad Chicken for you.")
-    talk_only = Step("Your wife can enjoy the idlis.", [])
-    other = call("add_to_cart", dish_id="D0005", reply="And idlis for your wife.")
-    message = "chettinad chicken for me and idlis for my wife"
+    talk_only = Step("Enjoy the idlis.", [])
+    other = call("add_to_cart", dish_id="D0005", reply="And the idlis.")
+    message = "a chettinad chicken and idlis"
     reply, script, _ = turn(site, user, message, one, talk_only, other)
     assert "you changed 1" in script.results[1]
     assert len(run(carts.view, user).lines) == 2
-    assert reply.startswith("And idlis for your wife.")
+    assert reply.startswith("And the idlis.")
 
 
 def test_a_reply_about_a_refused_change_is_dropped(site, make_user):

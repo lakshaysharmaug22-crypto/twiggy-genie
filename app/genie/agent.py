@@ -445,8 +445,8 @@ async def clarify(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
     if memory.on_its_way and not state["message"]:  # "call the rider" has its answer, and the food is coming
         return {}
-    if memory.on_screen and not state["message"]:
-        # "the healthier one" has its answer, and the choice is still open
+    if memory.on_screen and (not state["message"] or quantity(state["message"])):
+        # "the healthier one" has its answer, and "get me 2" does not say of which: the choice is still open
         desk.offer(memory.offered, memory.instead_of)
         if memory.offered:  # "no nuts" may have been about all of them
             return {"question": phrases.choices(len(memory.offered), memory.hinglish)}

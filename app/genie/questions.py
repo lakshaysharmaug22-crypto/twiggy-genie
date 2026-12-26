@@ -548,6 +548,25 @@ async def sooner(desk: Desk, scene: Scene) -> str:
     return phrases.sooner(minutes, hinglish)
 
 
+_CHEAPEST = re.compile(
+    r"^\W*(?:(?:so|and|but|hmm+|ok|okay|wait)\W+)*is (?:it|this|that) (?:really )?(?:the |your )?(?:cheapest|lowest)\b"
+)
+
+
+@_when(lambda s: s.lines and _CHEAPEST.search(s.text) and not _asks_about_another(s))
+async def is_it_the_cheapest(desk: Desk, scene: Scene) -> str:
+    """It once took that question for a wish, and swapped the paneer for chole bhature."""
+    line = scene.lines[-1]
+    name = base_name(line["name"])
+    look = {"query": name, "sort_by": "price", "limit": 1}
+    found = (await desk.hands.use("search_restaurants", look, desk.heard)).data
+    [least] = different_dishes(found["restaurants"], 1) or [line | {"price": line["unit_price"]}]
+    if least["price"] >= line["unit_price"]:
+        return phrases.the_cheapest(name, desk.memory.hinglish)
+    desk.offer([least], line["dish_id"])
+    return phrases.the_best(least, "price", False, desk.memory.hinglish)
+
+
 def _asks_about_another(scene: Scene) -> bool:
     """ "Crab sounds fancy, how much is it?", with a prawn curry on the bill."""
     return any(line_meant(food, scene.lines) is None for food in food_words(scene.text))

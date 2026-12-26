@@ -83,7 +83,7 @@ _SHOW = re.compile(
     r"what (?:else )?(?:do (?:they|you)|can i)|do (?:you|they) (?:have|sell|serve)|available|milega|milta hai|(?:toh|aur|kya) kya hai)\b"
 )
 _ANOTHER = re.compile(
-    r"\b(?:something|anything) (?:else|different)\b|\bkuch aur\b|\bnot (?:this|that)(?: one)?\b|"
+    r"\b(?:something|anything) (?:else|different)\b|\bkuch aur\b|\b(?:koi (?:aur|dusr[aei]|doosr[aei])|(?:dusr|doosr)[aei] wal[aei])\b|\bnot (?:this|that)(?: one)?\b|"
     r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|"
     r"\bwhat else (?:can|could|should) (?:i|we)\b"
 )
@@ -103,7 +103,7 @@ _WISHES: list[tuple[str, re.Pattern, Callable[[dict, dict], bool]]] = [
     (
         "milder",
         re.compile(
-            r"\b(?:less spicy|milder|mild (?:version|one)|kam teekha|kam tikha|(?:not (?:so |too )?|too )spicy)\b"
+            r"\b(?:less (?:spic[ey]|chill[iy]|mirch|masaled?ar)|milder|mild (?:version|one)|kam teekha|kam tikha|(?:not (?:so |too )?|too )spicy)\b"
         ),
         lambda new, old: new["spice_level"] < old["spice_level"],
     ),
@@ -233,7 +233,8 @@ def meal_for(desk: Desk, message: str) -> Party | None:
         return joined(message, Party(**table)) or (Party(**table) if again else None)
     if plates and not _A_MEAL.search(message.lower()):
         return party(message, plates) or two_diets(message)
-    return group(message)
+    # "6 people", and then "two of them are vegetarian"
+    return group(message) or (party(message, desk.memory.many) if (desk.memory.many or 0) > 1 else None)
 
 
 def _costs_too_much(desk: Desk, message: str) -> bool:
@@ -248,6 +249,8 @@ def in_code(desk: Desk, message: str) -> bool:
     which names both dishes. A model once left the rice there and took the paneer."""
     if meal_for(desk, message) or eat_differently(message):
         return True
+    if not desk.hands.cart["lines"] and each_their_own(message) and len(dishes_named(message)) == 2:
+        return True  # "she wants noodles i want chicken". A model looked for a noodle chicken
     if desk.hands.cart["lines"] and one_for_them(message) and not food_words(message):
         return True
     text, table = message.lower(), desk.memory.table or {}

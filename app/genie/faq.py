@@ -117,6 +117,7 @@ PORTION = Topic(
         r"\b(?:an? )?half (?:a )?(?:plate|portion)s?\b(?: of\b| possible\b)?|\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) (?:big |large )?enough(?: for)?\b[^.!?]*",
         r"\b(?:is there |do you have )?(?:an? |the )?(?:bigger|larger|smaller) (?:one|portion|size|plate|serving)s?\b[^.!?]*",
         r"\bkitn[ei] log(?:on)? ke liye\b[^.!?]*|\bwhich\b[^.!?]*\bfilling\b[^.!?]*",
+        r"\btoo much (?:food )?for (?:me|one)\b(?:\W+smaller\b)?|^\W*smaller\W*$",
     ),
     "Restaurants don't tell me how big a portion is, so I count one plate for each person.",
     "Restaurant nahi batate ki plate kitni badi hai, isliye main har insaan ke liye ek plate ginta hoon.",

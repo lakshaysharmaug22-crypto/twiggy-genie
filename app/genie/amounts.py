@@ -174,7 +174,7 @@ def quantity(message: str) -> int | None:
 _MORE = re.compile(
     r"^\W*(?:(?:and|add|ok|an?|one)\W+)*(?:another|extra) (?!restaurant|place|option|dish|thing|kind|type|kitchen|round)[a-z]+(?: [a-z]+)?\W*$|"
     rf"\b{COUNT} (?:[a-z]+ )?(?:more\b(?! (?:thing|question|time|min|sec))|aur\W*$)|^(?:and|aur|plus) {COUNT} for (?:my|her|him)\b|"
-    rf"\banother(?: one| plate|(?= for\b)|\W*$)|\bek aur\b|\bone (?:too|as well|also)\b|^(?:add|plus) {COUNT}\W*$|\b{COUNT} extra\W*$|\ban extra(?: one)?\W*$"
+    rf"\banother(?: one| plate|(?= for\b)|\W*$)|\bek aur\b|\bone (?:for (?:him|her|them|my [a-z]+) )?(?:too|as well|also)\b|^(?:add|plus) {COUNT}\W*$|\b{COUNT} extra\W*$|\ban extra(?: one)?\W*$"
 )
 _ONE_JOINS = re.compile(
     rf"\W*(?:(?:wait|oh|also|and|actually|ok|okay|btw|so)\W+)*(?:(?:my|a|the) {SOMEONE}|s?he)(?: is| will(?: be)?|'s|'ll(?: be)?)?(?: also)? "

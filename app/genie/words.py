@@ -531,10 +531,10 @@ YES = set(
     """.split()
 )
 _YES_PHRASES = re.compile(
-    r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|please order|order (?:it|please|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
+    r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|please order|order (?:it|this|that|please|pls|plz|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
     r"(?:get|send|book|take|give|ship)(?: me)? (?:it|this)|that's the one|^go(?: on)?$|^(?:order|send|ship)(?: now)?$|^checkout(?: now)?(?: please)?$|"
     r"(?:sounds|looks|all) good|(?:sounds|looks) great|please do|of course|that works|works for me|"
-    r"^confirm|that's right|good to go|(?:theek|thik|sahi) hai|kar ?do|de ?(?:do|dijiye)|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
+    r"^confirm|that's right|good to go|(?:theek|thik|sahi) hai|kar ?d[oe]|de ?(?:do|dijiye)|mangwa ?(?:do|de|lo|dijiye)|mangwao|bhej ?(?:do|de|dijiye))\b"
 )
 AROUND_YES = set(
     """
@@ -565,6 +565,7 @@ def is_yes(message: str) -> bool:
     Every word has to be known here. A missed yes costs one more message; a wrong one would place an order.
     """
     text = re.sub(r"\bcheck out\b", "checkout", message.lower())
+    text = re.sub(r"\b(order|send|book|place)( it)? for (?:her|him|them|us|everyone)\b", r"\1\2", text)
     words = re.findall(r"[a-z']+|\d+", text)
     if not words or "?" in text or _NOT_A_YES.search(" ".join(words)):
         return False
@@ -602,7 +603,7 @@ _ASKS = re.compile(
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
     r"how [a-z]+ is (?:the|my)\b|what(?:'s| is) in (?:the|my)\b|"
     r"(?:kitn[aei]|kab)\b|kya (?:hai )?(?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\b(?:kya|kitn[aei])\b|"
-    r"(?:how )?(?:spicy|spice) (?:level|rating)\b|"
+    r"(?:how )?(?:spicy|spice) (?:level|rating)\b|safe (?:for|to eat)\b|"
     r"(?:it|that|this)(?:'s| is) (?:still |so |too |very |really )*(?:spicy|mild|veg|vegetarian|jain|healthy|good|fresh|big|enough|safe)\W*\?)"
 )
 _ANYTHING_LIKE_IT = re.compile(r"\b(?:there|anything|something|(?:do|have) you|you (?:have|got))\b")
@@ -668,7 +669,7 @@ SMALL_TALK = set(
     one everyone everybody all both them together share each enough team office family group party table people log aa keep total
     rahe feeding re rupee rupees rs bucks starter appetizer main course brunch evening morning afternoon yo sup hola
     hosting host kitty coming visiting logon liye ke ka ki myself leave change reset fresh forget said mean meant it as no fine start sorry
-    mine his hers theirs he she already ate
+    mine his hers theirs he she him her them already ate guest idea clue hour
     another again trending bestseller chef most ordered random birthday anniversary celebration celebrate date night movie match picnic
     """.split()
 )
@@ -870,7 +871,7 @@ def lifts_diet(message: str) -> bool:
 
 _CUISINES = {
     "chinese": "Chinese", "north indian": "North Indian", "south indian": "South Indian",
-    "seafood": "Seafood", "street food": "Street Food", "desserts?": "Desserts",
+    "seafood": "Seafood", "street food": "Street Food", "(?:desserts?|sweets)": "Desserts",
 }  # fmt: skip
 _NOT_WANTED = r"\b(?:no|not|nothing|don't|except|but|without|instead of|bored of|tired of|sick of|other than) (?:[a-z]+ ){0,2}"
 

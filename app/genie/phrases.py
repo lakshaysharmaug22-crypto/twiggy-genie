@@ -488,6 +488,14 @@ def whose(dishes: list[dict], kind: str, hinglish: bool) -> str:
     )
 
 
+def the_cheapest(name: str, hinglish: bool) -> str:
+    return (
+        f"Haan, isse sasta {name} abhi nahi hai."
+        if hinglish
+        else f"Yes, there is no cheaper {name} right now."
+    )
+
+
 def the_best(dish: dict, field: str, highest: bool, hinglish: bool) -> str:
     """ "Which of these has the best rating?" """
     best = {
