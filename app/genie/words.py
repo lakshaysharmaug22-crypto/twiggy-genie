@@ -527,7 +527,7 @@ YES = set(
     """
     yes yess y yeah yea yep yup ya sure ok okay okey k confirm confirmed perfect done proceed great cool
     fine alright absolutely definitely correct haan han haa ji bilkul pakka awesome kk okk okie yass sold deal
-    sari seri sare
+    sari seri sare chalega
     """.split()
 )
 _YES_PHRASES = re.compile(
