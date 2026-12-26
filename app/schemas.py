@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.rules.food import Diet
+from app.rules.lifecycle import SPEED
 
 Stage = Literal["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
 
@@ -133,6 +134,11 @@ class Order(BaseModel):
     stages: list[StageTime]
     next_change_in_seconds: int | None = None
     message: str
+    about_the_time: str = Field(
+        default=f"This is a demo, where time runs {SPEED} times faster: `minutes_left` are demo minutes, and the "
+        "times in `stages` are real ones.",
+        description="Tell the user, if they ask when it arrives",
+    )
 
 
 class GroupLink(BaseModel):

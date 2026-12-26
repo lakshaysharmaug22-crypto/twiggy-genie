@@ -2,6 +2,7 @@
 
 import json
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 import httpx
 import httpx2
@@ -10,6 +11,7 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from app import db
+from app.rules.lifecycle import SPEED
 from app.services import accounts
 
 TOOLS = {
@@ -95,6 +97,17 @@ async def test_a_whole_order_from_search_to_cancel(signed_in, make_user):
         assert (await ok(client, "view_cart"))["lines"] == []
         assert (await ok(client, "track_order"))["order_id"] == order["order_id"]
         assert (await ok(client, "cancel_order", order_id=order["order_id"]))["status"] == "CANCELLED"
+
+
+async def test_an_order_says_that_its_time_runs_faster(signed_in, make_user):
+    """Claude read "about 28 minutes" next to a delivery in 5, and told the user that it cannot say which is right."""
+    async with signed_in(make_user()) as client:
+        await ok(client, "add_to_cart", dish_id="D0001")
+        confirmed = (await ok(client, "preview_order"))["confirmation_id"]
+        order = await ok(client, "place_order", confirmation_id=confirmed)
+        placed, delivered = (datetime.fromisoformat(order["stages"][stage]["at"]) for stage in (0, -1))
+        assert (delivered - placed).total_seconds() * SPEED / 60 == order["minutes_left"]
+        assert f"{SPEED} times faster" in order["about_the_time"]
 
 
 async def test_place_order_needs_a_real_confirmation_id(signed_in, make_user):

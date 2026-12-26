@@ -74,6 +74,11 @@ https://twiggy-genie-pearl-kappa.vercel.app/mcp
 Then ask for something to eat. Your diet, allergies and budget apply there too. The **Connect** panel in the app lists the
 assistants you let in and can send them away again.
 
+<img src="docs/claude-app.png" width="560" alt="In the Claude app: the preview with dish, total, time and address, then 'Yes, place it', the call of place_order with the confirmation id, and the order number">
+
+My own order from the Claude desktop app. The preview comes first, and only after the yes does Claude call `place_order`,
+with the confirmation id.
+
 ### With a token, for tests and scripts
 
 Every call makes a new user with this profile and returns a bearer token for `/mcp`:
