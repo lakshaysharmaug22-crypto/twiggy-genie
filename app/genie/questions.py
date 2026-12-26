@@ -29,6 +29,7 @@ from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, read_allergens, unrecor
 from app.services.catalog import CUISINE_WORDS, base_name, split_words
 
 _FREE_ONES = re.compile(r"\b[a-z]+[ -]free (?:ones?|options?|versions?|things?)\b")  # "gluten free ones?"
+_IN_THEM = re.compile(r"\bin (?:it|this|that|them|these|those)\b")  # "is there gluten in it?"
 
 
 @dataclass
@@ -63,7 +64,7 @@ class Scene:
         if place is not None:
             return self.offered[place:][:1]
         if not named:  # with a bill on screen, "is it spicy?" is about that
-            about_all = asks_about_it(self.text) or _FREE_ONES.search(self.text)
+            about_all = asks_about_it(self.text) or _FREE_ONES.search(self.text) or _IN_THEM.search(self.text)
             return self.offered if not self.lines and about_all else []
         words = {word for food in named for word in split_words(food)}
         cards = [card for card in self.offered if words <= set(split_words(card["name"]))]
@@ -681,6 +682,8 @@ _ON_THE_CARD = re.compile(
 )
 async def about_the_cards(desk: Desk, scene: Scene) -> str:
     """Said by code, because whether a dish has nuts in it is no question for a model."""
+    if scene.allergens and desk.memory.refused and _IN_THEM.search(scene.text) and desk.history:
+        return without_questions(desk.history[-1][1])  # "it" is the vada pav that was left out, and no card
     cards = asked_about(scene)
     if _HOW_LONG.search(scene.text):
         return phrases.how_long(cards, desk.memory.hinglish)

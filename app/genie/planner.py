@@ -267,7 +267,12 @@ def in_code(desk: Desk, message: str) -> bool:
             True  # "the best rated one", "no spice at all". A model once named one and left the other there
         )
     text, table = message.lower(), desk.memory.table or {}
-    if table.get("diets") and _SWAP.search(text) and (WHOSE.search(text) or THEIR_PLATE.search(text)):
+    one_plate = WHOSE.search(text) or THEIR_PLATE.search(text)
+    if (
+        table.get("diets")
+        and one_plate
+        and (_SWAP.search(text) or {"milder", "spicier"} & set(_wishes(text)))
+    ):
         return True  # "swap mine", at a table with a Jain. A model once gave that plate chicken
     marked = re.search(r"\b(?:one|wal[aei]|then|instead)\b", message.lower())
     if marked and _KIND_ONE.search(message.lower()) and len(desk.hands.cart["lines"]) == 1:

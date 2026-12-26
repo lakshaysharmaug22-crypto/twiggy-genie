@@ -412,7 +412,7 @@ def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str
     """Never "it is safe": Twiggy only knows what the restaurant has put on the label."""
     having = {a: [line["name"] for line in lines if a in line["allergens"]] for a in allergens}
     said = [
-        f"{_and(names)} {'mein ' if hinglish else 'contains '}{label(a)}"
+        f"{_and(names)} {'mein' if hinglish else 'contains' if len(names) == 1 else 'contain'} {label(a)}"
         for a, names in having.items()
         if names
     ]
@@ -423,7 +423,7 @@ def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str
         return f"{' '.join(said)} Zyada allergy ho toh restaurant se bhi pooch lijiye."
     said = [f"{one}." for one in said]
     said += (
-        [f"The restaurant lists no {absent} in {'any of these' if len(lines) > 1 else 'it'}."]
+        [f"The restaurant lists no {absent} in {'any of these' if len(lines) > 1 else lines[0]['name']}."]
         if absent
         else []
     )

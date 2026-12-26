@@ -135,8 +135,8 @@ def test_it_says_what_twiggy_cannot_do(talk):
         ("is it very spicy?", "spice 2 of 5"),
         ("is the dosa vegan?", "vegetarian"),
         ("what's in it?", "no labelled allergens"),
-        ("does it have peanuts?", "lists no peanut in it"),
-        ("is it safe for someone allergic to cashew?", "lists no tree nut in it"),
+        ("does it have peanuts?", "lists no peanut in "),
+        ("is it safe for someone allergic to cashew?", "lists no tree nut in "),
         ("why this one?", "rated 4.8 of 5 and fits your rules: vegetarian, no peanut"),
         ("total kitna hua?", "Total ₹272"),
         ("how long will it take?", "about 20 minutes"),
@@ -1129,6 +1129,20 @@ def test_a_cart_that_is_already_set_to_two(site, make_user, run):
     wrong = Step("Your cart is already set to two Idli Sambars, ready when you are.", [])
     reply, *_ = turn(site, user, "ok get those for the two dogs", wrong, wrong)
     assert "set to two" not in reply
+
+
+def test_is_there_gluten_in_the_dish_that_was_left_out(talk):
+    """ "It" is the vada pav, and not the bhel puri on screen that has none."""
+    no_gluten = VEG | {"allergens": ["gluten"], "city": "Mumbai"}
+    _, vada, other, no = talk(
+        no_gluten,
+        "vada pav",
+        "is there gluten in it?",
+        "something without gluten then",
+        "is there gluten in it?",
+    )
+    assert "contain gluten" in vada.text and "lists no" not in vada.text
+    assert f"lists no gluten in {other.cart['lines'][0]['name']}" in no.text
 
 
 def test_from_the_same_place(talk):
