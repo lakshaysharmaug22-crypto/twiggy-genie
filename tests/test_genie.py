@@ -1312,6 +1312,14 @@ def _plates(reply) -> dict[str, int]:
             ["mutton curry", "whatever is closest to that"],
             {"Rogan Josh": 1},
         ),
+        # the last test of twelve new chats: "skip the rice" was a rule against rice for the rest of the chat
+        (
+            {"city": "Delhi", "budget": 900},
+            ["2 dal makhani and jeera rice", "and skip the rice"],
+            {"Dal Makhani": 2},
+        ),
+        # and this one got the help text
+        ({"city": "Pune", "budget": 300}, ["i have 300 for two people, what can you do?"], {"Dabeli": 2}),
         # "The cheapest is Masala Dosa at ₹272": another limit is still about that dish
         ({}, ["dosa under 200", "hmm ok increase it to 300"], {"Masala Dosa": 1}),
         ({}, ["idli under 100", "ok forget the budget"], {"Idli Sambar": 1}),

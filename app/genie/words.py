@@ -482,14 +482,7 @@ def listen(message: str, now: datetime | None = None, first: bool = False) -> He
     """
     everything = _on_one_line(message)
     sentences = re.split(r"(?<=[.?!])\s+", everything)
-    # "butter chicken or kung pao, which is less spicy" asks, too
-    sentences = [re.sub(r"(\bor\b.*)\bwhich (?:one |dish )?(?:is|has)\b.*", r"\1", s) for s in sentences]
-    asks = [
-        s
-        for s in sentences
-        if (asks_about_it(s) or _WHICH_ONE.match(s)) and not (_SPICE_LEVEL.search(s) and "?" not in s)
-    ]
-    wishes = " ".join(s for s in sentences if s not in asks)
+    wishes = " ".join(s for s in sentences if not asks_about_it(s) and not _WHICH_ONE.match(s))
     limits = re.sub(r"(?<=\d) ?ish\b", " tak", _FROM_TO.sub("", _SPICE_LEVEL.sub(" ", wishes)))  # "200ish"
     return Heard(
         **_money(limits),
@@ -500,7 +493,9 @@ def listen(message: str, now: datetime | None = None, first: bool = False) -> He
     )
 
 
-_WHICH_ONE = re.compile(r"(?:(?:and|so|ok|okay)\W+)*which (?:one|dish|of (?:them|these|those))\b")
+_WHICH_ONE = re.compile(  # also "butter chicken or kung pao, which is less spicy"
+    r"(?:(?:and|so|ok|okay)\W+)*which (?:one|dish|of (?:them|these|those))\b|.*\bor\b.*\bwhich (?:one |dish )?(?:is|has)\b"
+)
 _UNDERSTOOD = (
     _SPICE_LEVEL,
     *(
@@ -643,7 +638,7 @@ _ASKS = re.compile(
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
     r"how [a-z]+ is (?:the|my)\b|what(?:'s| is) in (?:the|my)\b|"
     r"(?:kitn[aei]|kab)\b|kya (?:hai )?(?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\b(?:kya|kitn[aei])\b|"
-    r"(?:how )?(?:spicy|spice) (?:level|rating)\b|safe (?:for|to eat)\b|"
+    r"(?:how )?(?:spicy|spice) (?:level|rating)\b(?! (?:\d|max|min|at (?:most|least)|under|below|above|up|of \d|not))|safe (?:for|to eat)\b|"
     r"(?:it|that|this)(?:'s| is) (?:still |so |too |very |really )*(?:spicy|mild|veg|vegetarian|jain|healthy|good|fresh|big|enough|safe)\W*\?)"
 )
 _ANYTHING_LIKE_IT = re.compile(r"\b(?:there|anything|something|(?:do|have) you|you (?:have|got))\b")

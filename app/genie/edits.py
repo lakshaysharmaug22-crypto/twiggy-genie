@@ -213,8 +213,8 @@ _TOO_DEAR = re.compile(
 )
 
 
-_NO_DISH = re.compile(  # "actually no rice"
-    r"^\W*(?:(?:actually|ok|okay|no|wait|sorry|oh|and|but|also|hmm+)\W+)*no (?:more |need (?:for|of) )?(?:the )?"
+_NO_DISH = re.compile(  # "actually no rice", "and skip the rice"
+    r"^\W*(?:(?:actually|ok|okay|no|wait|sorry|oh|and|but|also|hmm+|please|then)\W+)*(?:no (?:more |need (?:for|of) )?|skip |leave out |without |drop |forget |minus )(?:the )?"
     r"(rice|paneer|fish|chicken|mutton|aloo)\W*(?:please|then|thanks|today|now)?\W*$"
 )
 

@@ -279,7 +279,9 @@ async def menu_of_that_one(desk: Desk, scene: Scene) -> str:
     return _show(desk, await _best_of(desk, card[0]["restaurant_id"], set()), desk.memory.instead_of)
 
 
-@_when(lambda s: asks_for_help(s.text))
+@_when(
+    lambda s: asks_for_help(s.text) and listen(s.text) == Heard()
+)  # "I have 300 for two, what can you do?" orders
 async def help_me(desk: Desk, scene: Scene) -> str:
     return phrases.help_text(desk.memory.hinglish)
 
