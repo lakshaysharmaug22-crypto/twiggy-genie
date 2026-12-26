@@ -1813,6 +1813,138 @@ CHATS_14 = _set(
     },
 )
 
+# Written on Saturday evening, before any try: the last 12, for the version that is handed in.
+CHATS_15 = _set(
+    "chats-15",
+    {
+        "anniversary": (
+            _user("Hyderabad", "nonveg", budget=1200),
+            [
+                Line(
+                    "anniversary dinner tonight, biryani for two, one mutton one chicken",
+                    (cart(mutton_biryani=1, chicken_biryani=1),),
+                ),
+                Line("how much for both?", (total, same_cart)),
+                Line(
+                    "make the mutton one two, my brother is joining",
+                    (cart(mutton_biryani=2, chicken_biryani=1),),
+                ),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "office-snacks": (
+            _user("Mumbai", budget=1500),
+            [
+                Line("6 vada pav for the office", (cart(vada_pav=6),)),
+                Line("make 2 of them pav bhaji", (cart(vada_pav=4, pav_bhaji=2),)),
+                Line("great, send it", (ordered,), yes=True),
+            ],
+        ),
+        "no-bhature": (
+            _user("Chennai", "nonveg", budget=500),
+            [
+                Line("chole bhature please", (cart(),), missing="chole bhature"),
+                Line("ok, what's good here then?", (shows(),)),
+                Line("I'll take the first one", (one_dish,)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "daughters-birthday": (
+            _user("Bengaluru", budget=600),
+            [
+                Line(
+                    "it's my daughter's birthday, something sweet for her, no nuts please",
+                    (a_dessert, shows(no="peanut"), shows(no="tree_nut")),
+                ),
+                Line("does it have milk?", (says("milk|dairy"),)),
+                Line("ok, two of them", (plates(2, 2), a_dessert)),
+                Line("yes please", (ordered,), yes=True),
+            ],
+        ),
+        "mom-cooked": (
+            _user("Delhi", budget=500),
+            [
+                Line("aloo paratha with curd", (shows("aloo paratha"),), missing="curd"),
+                Line("ok just the paratha then", (cart(aloo_paratha=1),)),
+                Line("yes", (ordered,), yes=True),
+                Line("how long?", (minutes,)),
+                Line("please cancel, mom already cooked", (cancelled,)),
+            ],
+        ),
+        "kuch-chatpata": (
+            _user("Delhi", "nonveg", budget=600),
+            [
+                Line("aaj dinner mein kuch chatpata khana hai", (shows(),)),
+                Line("chicken nahi, paneer mein kuch batao", (shows("paneer"),)),
+                Line("isse kam teekha milega?", (shows("paneer", max_spice=3),)),
+                Line("theek hai, yahi bhej do", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "one-flatmate-less": (
+            _user("Bengaluru", "nonveg", budget=1500),
+            [
+                Line(
+                    "dinner for 4 flatmates, 2 of them don't eat meat, under 1200",
+                    (plates(4, 4, veg=2, max_total=1200),),
+                ),
+                Line("one of the chicken guys isn't coming", (plates(3, 3, veg=2),)),
+                Line("yes go ahead", (ordered,), yes=True),
+            ],
+        ),
+        "how-much-is": (
+            _user("Hyderabad", "eggetarian", budget=600),
+            [
+                Line("how much is an egg biryani?", (shows("egg biryani"),)),
+                Line("what's your cheapest one?", (shows("egg biryani"), costs(228))),
+                Line("ok, 2 of that", (cart(egg_biryani=2),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "jain-parents": (
+            _user("Mumbai", "nonveg", budget=800),
+            [
+                Line(
+                    "my parents are over and they're jain, lunch for the two of them",
+                    (all_jain, for_two(1000)),
+                ),
+                Line("any onion or garlic in it?", (says("onion|jain|label"),)),
+                Line("ok order it", (bill_or_order,), yes=True),
+            ],
+        ),
+        "butter-chicken-after-all": (
+            _user("Pune", "nonveg", budget=700),
+            [
+                Line("butter chicken", (cart(butter_chicken=1),)),
+                Line("hmm too heavy, something lighter?", (another_dish,)),
+                Line("nah, butter chicken it is", (cart(butter_chicken=1),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "meeting-soon": (
+            _user("Chennai", budget=600),
+            [
+                Line(
+                    "got a meeting soon, something south indian that comes in 40 min",
+                    (shows(), quick_enough(40)),
+                ),
+                Line("make it two, my colleague wants one as well", (plates(2, 2),)),
+                Line("he's skipping lunch, so only mine", (one_dish,)),
+                Line("order", (ordered,), yes=True),
+            ],
+        ),
+        "night-shift": (
+            _user("Hyderabad", "nonveg", budget=400),
+            [
+                Line(
+                    "night shift today, need something filling but not oily", (shows(), never(HEALTH_CLAIM))
+                ),
+                Line("what comes in it?", (shows(), never("didn't get"))),
+                Line("fine I'll have it", (one_dish_or_order,), yes=True),
+            ],
+        ),
+    },
+)
+
 SETS = {
     "chats": CHATS,
     "chats-2": CHATS_2,
@@ -1828,4 +1960,5 @@ SETS = {
     "chats-12": CHATS_12,
     "chats-13": CHATS_13,
     "chats-14": CHATS_14,
+    "chats-15": CHATS_15,
 }
