@@ -72,6 +72,24 @@ INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_t
 
 
 @pytest.mark.parametrize(
+    ("message", "after"),
+    [
+        ("oh i meant two dal makhani", [("Dal Makhani", 2)]),  # the model set it to one
+        ("i said 2 dal makhani", [("Dal Makhani", 2)]),
+        ("i mean 3 rice", [("Jeera Rice", 3)]),
+        ("i meant dal tadka", None),
+    ],
+)
+def test_what_they_meant(message, after):
+    lines = [
+        {"dish_id": "a", "name": "Dal Makhani", "quantity": 1, "unit_price": 184},
+        {"dish_id": "b", "name": "Jeera Rice", "quantity": 1, "unit_price": 231},
+    ]
+    changes = amounts(message, lines)
+    assert (changes and [(line["name"], many) for line, many in changes]) == after
+
+
+@pytest.mark.parametrize(
     ("message", "many"),
     [
         ("kids are hungry, 3 of them, nothing spicy", 3),

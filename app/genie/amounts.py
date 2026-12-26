@@ -134,7 +134,7 @@ _HOW_MANY = [
         # but "one of them can't eat gluten" is no amount
         rf"\b{COUNT}\s+(?:plates?|portions?|servings?|of (?:it|this|these|those|that|each|both|the (?:first|second|third|last))|of them(?=\W*$|\W*(?:please|then|and)\b))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans", "order 100 biryanis"
-        r"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please|ok|okay|then|yes|haan)\s+)"
+        r"(?:^|\b(?:order|get|add|want|need|mean|meant|said|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please|ok|okay|then|yes|haan)\s+)"
         rf"({COUNT[1:-1]}|\d{{3}}(?! (?:k[aei]|wal[aei]|mein|me|tak|se|worth|gm|grams?|ml|k?cal\w*|or|under)\b))"
         r"\s+(?!min|rupee|rs\b|hour|km\b|star|(?:to|more|for|of|is|are|with|without|options?|choices|ideas|dishes)\b)[a-z]",
     )

@@ -59,6 +59,7 @@ _KNOWN = set(
         said increase reduce decrease bump up down extra get rid away plus minus triple dena dalna bhejna mat dono
         nobody want wants need needs needed scrap ditch about mind changed also check was were right correct better
         first 1st second 2nd third 3rd last without don t dont forget anymore any hold little cut slightly some amount
+        mean meant said say saying
         """
     )
 ) | {
