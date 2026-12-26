@@ -25,6 +25,7 @@ from evals.checks import (
     cheaper,
     cheapest,
     choices,
+    costs_less,
     either,
     elsewhere,
     from_place,
@@ -42,6 +43,7 @@ from evals.checks import (
     per_plate,
     plates,
     quick_enough,
+    rated,
     same_cart,
     says,
     shows,
@@ -1421,6 +1423,141 @@ CHATS_11 = _set(
     },
 )
 
+# Written on Saturday, before the last full run. Genie had not seen any of these messages.
+CHATS_12 = _set(
+    "chats-12",
+    {
+        "doctor-said": (
+            _user("Hyderabad"),
+            [
+                Line("doctor said no spicy food for a week, what can I have?", (shows(max_spice=2),)),
+                Line("is the first one light?", (never("nothing in"), same_cart)),
+                Line("ok one plate of that", (one_dish, shows(max_spice=2))),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "hostel-night": (
+            _user("Delhi", "nonveg", budget=1000),
+            [
+                Line(
+                    "me and my 3 roommates are hungry, we have 800 between us", (plates(4, 4, max_total=800),)
+                ),
+                Line("two of us don't eat meat", (plates(4, 4, veg=2, max_total=800),)),
+                Line("done, order it", (ordered,), yes=True),
+            ],
+        ),
+        "mother-asks": (
+            _user("Pune", budget=600),
+            [
+                Line(
+                    "my mother wants to know if the food is freshly made",
+                    (never("nothing (?:in|matches)"), cart()),
+                ),
+                Line("ok she'll have pani puri", (cart(pani_puri=1),)),
+                Line("and a pav bhaji for me", (cart(pani_puri=1, pav_bhaji=1),)),
+                Line("how long will it take?", (minutes, same_cart)),
+                Line("good, please order", (ordered,), yes=True),
+            ],
+        ),
+        "i-meant-mysore": (
+            _user("Bengaluru"),
+            [
+                Line("masala dosa", (cart(masala_dosa=1),)),
+                Line("sorry, I meant mysore masala dosa", (cart(mysore_masala_dosa=1),)),
+                Line("from a place with at least 4 stars please", (cart(mysore_masala_dosa=1), rated(4))),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "dessert-for-eight": (
+            _user("Pune", "nonveg", budget=1500),
+            [
+                Line(
+                    "need dessert for 8 people, nothing with nuts",
+                    (a_dessert, shows(no="tree_nut"), shows(no="peanut")),
+                ),
+                Line("the chocolate one", (cart(chocolate_brownie=8), shows(no="tree_nut"))),
+                Line("what's the damage?", (total, same_cart)),
+                Line("ok done", (ordered,), yes=True),
+            ],
+        ),
+        "biryani-mood": (
+            _user("Mumbai", "nonveg", budget=900),
+            [
+                Line("yaar aaj biryani khane ka mann hai", (shows("biryani"),)),
+                Line("mutton wali do na", (cart(mutton_biryani=1),)),
+                Line("ek aur, bhai ke liye", (cart(mutton_biryani=2),)),
+                Line("kab tak aayega?", (minutes, same_cart)),
+                Line("chalo bhej do", (ordered,), yes=True),
+            ],
+        ),
+        "too-heavy": (
+            _user("Delhi", budget=900),
+            [
+                Line("kadai paneer and jeera rice", (cart(kadai_paneer=1, jeera_rice=1),)),
+                Line("change the rice to dal makhani", (cart(kadai_paneer=1, dal_makhani=1),)),
+                Line("actually drop the paneer, too heavy", (cart(dal_makhani=1),)),
+                Line("right, place it", (ordered,), yes=True),
+            ],
+        ),
+        "going-out": (
+            _user("Mumbai"),
+            [
+                Line("vada pav", (cart(vada_pav=1),)),
+                Line("yes", (ordered,), yes=True),
+                Line("who is delivering it?", (never("nothing (?:in|matches)|didn't get"), cart())),
+                Line("ugh, I have to go out, cancel it", (cancelled,)),
+                Line("will I get my money back?", (never("nothing (?:in|matches)|didn't get"), cart())),
+            ],
+        ),
+        "allergy-form": (
+            _user("Bengaluru", "nonveg", budget=800),
+            [
+                Line(
+                    "Allergies: shellfish and sesame. Diet: I eat everything. Budget: 400. What do you suggest?",
+                    (shows(max_price=400, no="shellfish"),),
+                ),
+                Line("go with your favourite", (one_dish, warns_about("sesame"))),
+                Line("yes please", (ordered,), yes=True),
+            ],
+        ),
+        "how-many-rupees": (
+            _user("Chennai"),
+            [
+                Line("sir i am wanting dosa", (shows("dosa"),)),
+                Line("how many rupees?", (says(r"\d{3}"),)),
+                Line("less rupees dosa is there?", (shows("dosa"), cheaper)),
+                Line("ok give this", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "office-snacks": (
+            _user("Pune", budget=1500),
+            [
+                Line(
+                    "office snacks: 3 vada pav, 2 dabeli and 1 pav bhaji",
+                    (cart(vada_pav=3, dabeli=2, pav_bhaji=1),),
+                ),
+                Line("make it 3 dabeli", (cart(vada_pav=3, dabeli=3, pav_bhaji=1),)),
+                Line("nobody wants the pav bhaji, take it off", (cart(vada_pav=3, dabeli=3),)),
+                Line("send it", (ordered,), yes=True),
+            ],
+        ),
+        "he-wants-chicken": (
+            _user("Bengaluru", "nonveg", budget=900),
+            [
+                Line(
+                    "dinner for us two, I'm veg, he wants butter chicken",
+                    (plates(2, 2, veg=1), has("butter chicken", 1, 2000)),
+                ),
+                Line(
+                    "something cheaper for me",
+                    (plates(2, 2, veg=1), has("butter chicken", 1, 2000), costs_less),
+                ),
+                Line("great, order", (ordered,), yes=True),
+            ],
+        ),
+    },
+)
+
 SETS = {
     "chats": CHATS,
     "chats-2": CHATS_2,
@@ -1433,4 +1570,5 @@ SETS = {
     "chats-9": CHATS_9,
     "chats-10": CHATS_10,
     "chats-11": CHATS_11,
+    "chats-12": CHATS_12,
 }

@@ -211,6 +211,20 @@ def cheaper(a: After) -> str | None:
     return None if now and before and min(now) < min(before) else f"shows Rs {now}, before it was Rs {before}"
 
 
+def costs_less(a: After) -> str | None:
+    now, before = a.cart["total"], a.cart_before["total"]
+    return None if 0 < now < before else f"costs Rs {now}, before it was Rs {before}"
+
+
+def rated(least: float) -> Check:
+    def check(a: After) -> str | None:
+        places = [RESTAURANTS[d["restaurant_id"]] for d in a.dishes]
+        low = [r["name"] for r in places if r["rating"] < least]
+        return f"{low[0]} is rated below {least}" if low else None if places else "shows no dish"
+
+    return check
+
+
 def names_jain_dish(a: After) -> str | None:
     jain = [DISHES[x["dish_id"]]["name"].split(" (")[0] for x in a.cart["lines"]]
     jain = [name for name in jain if any(d["name"].startswith(name) and d["jain_friendly"] for d in a.dishes)]
