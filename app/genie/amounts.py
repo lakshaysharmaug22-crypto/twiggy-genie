@@ -346,6 +346,11 @@ _THEY_GO = re.compile(
 _SHE_IS = re.compile(r"\b(?:s?he|who)(?:'s| is| eats)(?: (?:only|a|pure))* (vegetarian|vegan|veg|jain)\b")
 
 
+def one_of_two(message: str) -> bool:
+    """ "Me and my husband, he is vegetarian"."""
+    return people(message) == 2 and bool(_SHE_IS.search(message.lower().replace("’", "'")))
+
+
 def joined(message: str, before: Party) -> Party | None:
     """'8 now, two more vegetarians joined', after a meal for 6 with 2 vegetarians -> 8 people, 4 of them vegetarian."""
     text = message.lower().replace("’", "'")

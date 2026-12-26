@@ -559,13 +559,21 @@ _NOT_A_YES = re.compile(
 )
 
 
+_PLAINER = (  # "check out", "ok order it for her", "good, order"
+    (r"\bcheck out\b", "checkout"),
+    (r"\b(order|send|book|place)( it)? for (?:her|him|them|us|everyone)\b", r"\1\2"),
+    (r"^\W*(?:good|cool|nice)(?:[,.!]+| then| so| now) ?(?=(?:order|send|place it|book|ship|go)\b)", "ok "),
+)
+
+
 def is_yes(message: str) -> bool:
     """True only for a plain yes. "Yes but make it two" is an edit, so it is not a yes to the old preview.
 
     Every word has to be known here. A missed yes costs one more message; a wrong one would place an order.
     """
-    text = re.sub(r"\bcheck out\b", "checkout", message.lower())
-    text = re.sub(r"\b(order|send|book|place)( it)? for (?:her|him|them|us|everyone)\b", r"\1\2", text)
+    text = message.lower()
+    for said, plainer in _PLAINER:
+        text = re.sub(said, plainer, text)
     words = re.findall(r"[a-z']+|\d+", text)
     if not words or "?" in text or _NOT_A_YES.search(" ".join(words)):
         return False

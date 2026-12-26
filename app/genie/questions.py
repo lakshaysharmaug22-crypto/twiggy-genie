@@ -333,11 +333,14 @@ _NONE = re.compile(
 
 
 def goes_without(message: str, last_reply: str) -> str:
-    """ "No coffee? Fine, order", after "nothing matches 'coffee'": that question has its answer, so the rest counts."""
+    """ "No coffee? Fine, order", after "nothing matches 'coffee'": that question has its answer, so the rest counts.
+    So does the rice in "no naan? then rice"."""
     asks = _NONE.match(message.lower())
     rest = message[asks.end() :].strip() if asks else ""
     says_order = is_yes(rest) and re.search(r"\b(?:order|place|send|ship|book|go)\b", rest.lower())
     known = asks and asks[1] in last_reply.lower() and listen(asks[0]) == Heard()  # "no nuts?" is a rule
+    if known and (instead := food_words(rest)) and not not_wanted(rest):
+        return f"add {' and '.join(instead)}"
     return rest if says_order and known else message
 
 

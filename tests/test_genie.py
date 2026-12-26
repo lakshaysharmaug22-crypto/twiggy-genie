@@ -1090,6 +1090,47 @@ def test_something_lighter_where_nothing_is_called_healthy(talk):
     assert "no healthy" not in lighter.text and lighter.options
 
 
+def test_butter_chicken_and_naan(talk):
+    """Nobody has naan. The model showed a card, and "no naan? then rice" got the same "no" once more."""
+    in_delhi = EVERYTHING | {"city": "Delhi", "budget": 900}
+    butter, rice = talk(in_delhi, "butter chicken and naan", "no naan? then rice")
+    assert "matches 'naan'" in butter.text and butter.preview
+    assert ["Butter" in rice.cart["lines"][0]["name"], "Rice" in rice.cart["lines"][1]["name"]] == [
+        True,
+        True,
+    ]
+
+
+def test_me_and_my_husband_he_is_vegetarian(talk):
+    """Both of them got the vegetarian dish."""
+    [two] = talk(EVERYTHING | {"city": "Bengaluru", "budget": 900}, "me and my husband, he is vegetarian")
+    assert sorted(line["veg_type"] for line in two.cart["lines"]) == ["nonveg", "veg"]
+
+
+def test_the_best_rated_and_no_spice_at_all(talk):
+    """The model named a dish from one place, above a bill from another, and gave up on "no spice at all"."""
+    in_chennai = EVERYTHING | {"city": "Chennai", "budget": 500}
+    _, best = talk(in_chennai, "something under 250", "sabse accha rating wala")
+    assert best.cart["lines"][0]["unit_price"] <= 250
+    _, mild = talk(VEG | {"allergens": []}, "something spicy", "no spice at all")
+    assert mild.cart["lines"][0]["spice_level"] <= 1
+
+
+@pytest.mark.parametrize("yes", ["good, order", "cool, place it", "good. send it"])
+def test_good_and_then_an_order(talk, yes):
+    *_, order = talk(VEG | {"allergens": []}, "masala dosa", yes)
+    assert order.order
+
+
+def test_a_cart_that_is_already_set_to_two(site, make_user, run):
+    """ "Your cart is already set to two", the model wrote, with one in it."""
+    user = make_user()
+    run(carts.add, user, "D0005")
+    wrong = Step("Your cart is already set to two Idli Sambars, ready when you are.", [])
+    reply, *_ = turn(site, user, "ok get those for the two dogs", wrong, wrong)
+    assert "set to two" not in reply
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview

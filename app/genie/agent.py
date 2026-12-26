@@ -36,6 +36,7 @@ from app.genie.claims import (
     claims_to_add,
     dishes_claimed,
     is_supported,
+    miscounts,
     names_a_dish,
     names_another_place,
     says_two,
@@ -704,6 +705,7 @@ def _checked(desk: Desk, say: str, message: str) -> str:
         or (claims_removal(say) and not _something_left(hands))
         or (desk.edits and not dishes_claimed(say, hands.dishes_seen) <= in_cart)
         or (desk.edits and len(hands.cart["lines"]) == 1 and says_two(say))
+        or (len(hands.cart["lines"]) == 1 and miscounts(say, hands.cart["lines"][0]["quantity"]))
         or (not desk.edits and claims_to_add(say) and not names_a_dish(say, in_cart))
         or (desk.edits and names_another_place(say, hands.cart.get("restaurant_name"), hands.places_seen))
     )

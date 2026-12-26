@@ -159,6 +159,19 @@ def says_two(text: str) -> bool:
     return bool(_BESIDE.search(text))
 
 
+_CART_HAS = re.compile(
+    r"\bcart (?:(?:is|has|now|already|currently|set|to|at|with|contains|includes) )+(one|two|three|four|five|six|\d+)\b",
+    re.IGNORECASE,
+)
+
+
+def miscounts(text: str, plates: int) -> bool:
+    """ "Your cart is already set to two Vada Pavs", it once wrote, with one in it."""
+    said = _CART_HAS.search(text)
+    numbers = ("", "one", "two", "three", "four", "five", "six")
+    return bool(said) and (numbers.index(said[1].lower()) if said[1].isalpha() else int(said[1])) != plates
+
+
 def names_a_dish(text: str, dishes: Iterable[str]) -> bool:
     """Whether a reply says which dish it is about. One word of the name is enough: "two hot dosas"."""
     return any(set(split_words(base_name(dish))) & set(split_words(text)) for dish in dishes)

@@ -18,6 +18,7 @@ from app.genie.amounts import (
     each_their_own,
     is_number,
     joined,
+    one_of_two,
     party,
     people,
     quantity,
@@ -37,7 +38,7 @@ from app.genie.edits import (
     understood,
     without_people,
 )
-from app.genie.foods import DIET_WORDS, dishes_named, food_words, is_a_place, not_wanted
+from app.genie.foods import DIET_WORDS, NOT_HERE, dishes_named, food_words, is_a_place, not_wanted
 from app.genie.questions import Scene, asked_about, something_else
 from app.genie.tools import Outcome, different_dishes
 from app.genie.words import (
@@ -103,13 +104,15 @@ _WISHES: list[tuple[str, re.Pattern, Callable[[dict, dict], bool]]] = [
     (
         "milder",
         re.compile(
-            r"\b(?:less (?:spic[ey]|chill[iy]|mirch|masaled?ar)|milder|mild (?:version|one)|kam teekha|kam tikha|(?:not (?:so |too )?|too )spicy)\b"
+            r"\b(?:less (?:spic[ey]|chill[iy]|mirch|masaled?ar)|(?:no|zero|without(?: any)?) (?:spice|mirch)|milder|mild (?:version|one)|kam teekha|kam tikha|(?:not (?:so |too )?|too )spicy)\b"
         ),
         lambda new, old: new["spice_level"] < old["spice_level"],
     ),
     (
         "spicier",
-        re.compile(r"\b(?:spicier|more spicy|(?:aur|zyada) (?:teekha|tikha))\b"),
+        re.compile(
+            r"\b(?:spicier|more spicy|(?:aur|zyada) (?:teekha|tikha)|make (?:mine|hers|his|theirs) (?:very |extra )?(?:spicy|hot))\b"
+        ),
         lambda new, old: new["spice_level"] > old["spice_level"],
     ),
     (
@@ -127,7 +130,8 @@ _ORDER_BY = {
     ),
     "eta": re.compile(r"\b(?:fastest|quick(?:est)?|asap|jaldi|hurry|rush|near(?:est|by| me)|closest)\b"),
     "rating": re.compile(
-        r"\b(?:top|best|better|highest|higher) rat(?:ed|ing)\b|\bbetter one\b|\bbest (?:one|thing|dish|food)\b|\bmost popular\b"
+        r"\b(?:top|best|better|highest|higher) rat(?:ed|ing)\b|\bbetter one\b|\bbest (?:one|thing|dish|food)\b|\bmost popular\b|"
+        r"\bsabse (?:acc?h?ha|acc?h?hi|badhiya|best|top)\b"
     ),
 }
 
@@ -198,7 +202,7 @@ def group(message: str) -> Party | None:
 def two_diets(message: str) -> Party | None:
     """ "I'm vegetarian, my husband eats meat". When two people name a dish, `_order` finds one for the other."""
     many = max(people(message) or 2, 2)
-    if not eat_differently(message) or (many == 2 and food_words(message)):
+    if not (eat_differently(message) or one_of_two(message)) or (many == 2 and food_words(message)):
         return None
     return Party(many, {_the_diet(message): 1})
 
@@ -253,6 +257,15 @@ def in_code(desk: Desk, message: str) -> bool:
         return True  # "she wants noodles i want chicken". A model looked for a noodle chicken
     if desk.hands.cart["lines"] and one_for_them(message) and not food_words(message):
         return True
+    foods, lines = dishes_named(message), desk.hands.cart["lines"]
+    if not lines and len(foods) > 1 and any(set(split_words(food)) & NOT_HERE for food, _ in foods):
+        return True  # "butter chicken and naan": the butter chicken, and that nobody has naan
+    genies_pick = len(lines) == 1 and not foods and not desk.asked_for(lines[0]["name"])
+    says_how = sort_by(message.lower()) == "rating" or "milder" in _wishes(message.lower())
+    if genies_pick and says_how and understood(message) and "?" not in message:
+        return (
+            True  # "the best rated one", "no spice at all". A model once named one and left the other there
+        )
     text, table = message.lower(), desk.memory.table or {}
     if table.get("diets") and _SWAP.search(text) and (WHOSE.search(text) or THEIR_PLATE.search(text)):
         return True  # "swap mine", at a table with a Jain. A model once gave that plate chicken
@@ -383,8 +396,10 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
         # "the mutton one, less spicy" is no paneer
         choices = [dish for dish in choices if meat <= set(split_words(dish["name"]))]
         wanted = "" if choices else f"{' '.join(_wishes(text))} {' '.join(meat)}"
-    wait = desk.heard.max_eta or math.inf
+    wait, least, most = desk.heard.max_eta or math.inf, desk.heard.min_spice or 0, desk.heard.max_spice
     choices = [dish for dish in choices if dish["eta_minutes"] <= wait] or choices
+    if {"milder", "spicier"} & set(_wishes(text)):  # "no spice at all" is not just one less
+        choices = [d for d in choices if least <= d["spice_level"] <= (5 if most is None else most)]
     same = desk.on_bill(wanted) if wanted else None
     if not choices and same and same is not line:  # "swap the paneer one for another veg biryani"
         plates = same["quantity"] + line["quantity"]
@@ -414,7 +429,9 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
         return said
     want = {"max_price": line["unit_price"] - 1, "sort_by": "price"}
     same_kind = want | {"cuisine": menu.data["restaurant"]["cuisine"]}  # a cheaper dessert is a dessert
-    return await _offer_elsewhere(desk, heard, [same_kind, want] if less else [], line, sorry)
+    # nothing without spice at the biryani place either: the search knows how mild it has to be
+    other = [{"query": ""}] if "milder" in _wishes(text) and desk.heard.max_spice is not None else []
+    return await _offer_elsewhere(desk, heard, [same_kind, want] if less else other, line, sorry)
 
 
 async def exchange(desk: Desk, change: dict, message: str) -> Outcome:
