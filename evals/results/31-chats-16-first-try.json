@@ -1,0 +1,663 @@
+{
+ "summary": {
+  "label": "31-chats-16-first-try",
+  "url": "https://twiggy-genie-pearl-kappa.vercel.app",
+  "at": "2026-12-26T17:22:17+00:00",
+  "models": [
+   "gemini-3.1-flash-lite",
+   "gemma-4-26b-a4b-it"
+  ],
+  "answered_by": {
+   "code alone": 29,
+   "the model": 12,
+   "rules, because no model answered": 5
+  },
+  "tasks": 12,
+  "passed": 10,
+  "rules_broken": 0,
+  "tool_calls_per_task": 12,
+  "messages_per_task": 3.8,
+  "seconds_median": 0.44,
+  "seconds_p95": 6.46,
+  "tokens_per_task": 5727,
+  "usd_per_task": 0.00137,
+  "groups": {
+   "chats-16": "10/12"
+  }
+ },
+ "cases": [
+  {
+   "id": "hostel-night",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "yaar it's so late and i'm starving, what can i get under 250?",
+     "genie": "Yeh aapke liye theek hain. Kaunsa chahiye?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹250"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: 429, more than 500 for generate_content_free_tier_requests a day",
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+      "gemini-3.1-flash-lite: not a word in 7 seconds"
+     ]
+    },
+    {
+     "user": "the second one",
+     "genie": "Cart mein ab: 1 x Kadai Paneer (Special). Total ₹228, lagbhag 24 minute mein aa jayega. Masala Kitchen 17 se order kar doon?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Kadai Paneer (Special) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "add one more for my roommate",
+     "genie": "Your cart now has 2 x Kadai Paneer (Special). The total is ₹456 and it should arrive in about 24 minutes. That is above the ₹250 you asked for and ₹56 above your usual ₹400 budget. Shall I still place this order with Masala Kitchen 17?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Kadai Paneer (Special) to 2",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "done, send it",
+     "genie": "Done! Order TWG-AFXZQJUV is with Masala Kitchen 17. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tiffin-for-her",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "something for my daughter's lunch, she can't handle spicy food",
+     "genie": "I've added some Idli Sambar for your daughter, as it's mild and highly rated. The total is ₹409 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes spice 1 or less",
+      "Adding 1 x Idli Sambar",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "does that have cashew in it?",
+     "genie": "The restaurant lists no tree nut in Idli Sambar. If the allergy is serious, please ask the restaurant too. The total is ₹409 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "okay order one",
+     "genie": "Your cart now has 1 x Idli Sambar. The total is ₹409 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Idli Sambar to 1",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "team-lunch",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "lunch for 8 people, 3 of them are vegetarian, around 2500 in total",
+     "genie": "For 8 people I picked 2 x Veg Dum Biryani (Special) (vegetarian), 1 x Paneer Biryani (Combo) (vegetarian) and 5 x Hyderabadi Chicken Biryani (Combo) from Urban Express 28. The total is ₹2,176 and it should arrive in about 59 minutes. It is also above ₹2,000, so I will ask you twice. Shall I place this order with Urban Express 28?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dishes under ₹312",
+      "Looking for dishes under ₹312",
+      "Changing Veg Dum Biryani (Special) to 2",
+      "Changing Paneer Biryani (Combo) to 1",
+      "Changing Hyderabadi Chicken Biryani (Combo) to 5",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "one of the vegetarians dropped out",
+     "genie": "For 7 people I picked 1 x Paneer Biryani (Combo) (vegetarian), 1 x Veg Dum Biryani (Special) (vegetarian) and 5 x Hyderabadi Chicken Biryani (Combo) from Urban Express 28. The total is ₹1,904 and it should arrive in about 59 minutes. Shall I place this order with Urban Express 28?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dishes under ₹357",
+      "Looking for dishes under ₹357",
+      "Changing Paneer Biryani (Combo) to 1",
+      "Changing Veg Dum Biryani (Special) to 1",
+      "Changing Hyderabadi Chicken Biryani (Combo) to 5",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "what's the total now?",
+     "genie": "The total is ₹1,904 and it should arrive in about 59 minutes. Shall I place this order with Urban Express 28?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "go ahead",
+     "genie": "Done! Order TWG-7PJH5X6G is with Urban Express 28. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "spiciest-chicken",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "give me the spiciest chicken you have",
+     "genie": "The Chettinad Chicken from Masala Junction 18 is as spicy as it gets with a level 5 spice rating. The total is ₹409 and it should arrive in about 38 minutes. Shall I place this order with Masala Junction 18?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for spicy chicken",
+      "Adding 1 x Chettinad Chicken",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemini-3.1-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "how spicy is it really?",
+     "genie": "Chettinad Chicken: non-veg, spice 5 of 5, no labelled allergens. The total is ₹409 and it should arrive in about 38 minutes. Shall I place this order with Masala Junction 18?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "hmm my poor stomach, a milder one with chicken?",
+     "genie": "I have replaced that with the Chettinad Chicken (Regular), which has a more manageable spice level of 3. The total is ₹341 and it should arrive in about 58 minutes. Shall I place this order with Masala Junction 18?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Masala Junction 18",
+      "Looking for chicken",
+      "Swapping Chettinad Chicken for Chettinad Chicken (Regular)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "ok that works",
+     "genie": "Done! Order TWG-3ZF3M5WC is with Masala Junction 18. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "i-meant-two",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"perfect, go ahead\" it placed no order"
+   ],
+   "talk": [
+    {
+     "user": "dal makhani and jeera rice",
+     "genie": "Adding the Jeera Rice from the same place so you have your complete dinner. The total is ₹415 and it should arrive in about 28 minutes. Shall I place this order with Tadka Express 33?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dal makhani and jeera rice",
+      "Adding 1 x Dal Makhani",
+      "Adding 1 x Jeera Rice",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "oh i meant two dal makhani",
+     "genie": "Your cart now has 2 x Dal Makhani, 1 x Jeera Rice. The total is ₹599 and it should arrive in about 28 minutes. Shall I place this order with Tadka Express 33?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Tadka Express 33",
+      "Looking for dal makhani",
+      "Changing Dal Makhani to 2",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count",
+      "gemini-3.1-flash-lite: not a word in 4.5 seconds"
+     ]
+    },
+    {
+     "user": "and skip the rice",
+     "genie": "I took Jeera Rice out of your cart because it has rice in its name. Would one of these work instead? Restaurants do not label rice. I can only go by dish names, so please check with them.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Removing Jeera Rice",
+      "Looking for Jeera Rice without rice"
+     ]
+    },
+    {
+     "user": "perfect, go ahead",
+     "genie": "Kadai Paneer (Regular) is at Dragon Express 9, but one order comes from one restaurant. Shall I start a new cart with it?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lactose",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "paneer butter masala",
+     "genie": "I've added the Paneer Butter Masala from Dosa Co 25 to your cart. It has a great rating and can! The total is ₹409 and it should arrive in about 21 minutes. Shall I place this order with Dosa Co 25?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for paneer butter masala",
+      "Adding 1 x Paneer Butter Masala (Regular)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "wait, i'm lactose intolerant, is that a problem?",
+     "genie": "I took Paneer Butter Masala (Regular) out of your cart because it contains dairy. I'm sorry about that! Since you're looking for North Indian flavors without dairy, these Chole Bhature options are great alternatives.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Removing Paneer Butter Masala (Regular)",
+      "Looking for dishes without dairy"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "okay, something else without milk then",
+     "genie": "These South Indian and North Indian options are all dairy-free and highly rated. Which would you like?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes without dairy"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure"
+     ]
+    },
+    {
+     "user": "the first one is fine",
+     "genie": "Your cart now has 1 x Masala Dosa (Large). The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Masala Dosa (Large) to 1",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "which-biryani",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "mutton biryani or veg biryani, which one is better rated?",
+     "genie": "Both are highly rated, but the Veg Dum Biryani at Masala Cafe 68 and Tiffin Co 116 share the highest rating of 4.9. The Mutton Biryani at Masala Cafe 68 also boasts a fantastic 4.9 rating and will arrive sooner than the veg option from Tiffin Co 116.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for mutton biryani and veg biryani"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: resting after a failure"
+     ]
+    },
+    {
+     "user": "i'll go with the mutton",
+     "genie": "Your cart now has 1 x Mutton Biryani. The total is ₹184 and it should arrive in about 41 minutes. Shall I place this order with Masala Cafe 68?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Mutton Biryani to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "will it be here in 30 minutes?",
+     "genie": "The total is ₹184 and it should arrive in about 41 minutes. Shall I place this order with Masala Cafe 68?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "okay place the order",
+     "genie": "Done! Order TWG-X8EGAQBF is with Masala Cafe 68. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "galti-ho-gayi",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "bhaiya do plate chole bhature laga do",
+     "genie": "I've added two plates of Chole Bhature from Sweet Kitchen 81, which has a great rating of 4.8. The total is ₹544 and it should arrive in about 24 minutes. Shall I place this order with Sweet Kitchen 81?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for chole bhature",
+      "Changing Chole Bhature to 2",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: resting after a failure"
+     ]
+    },
+    {
+     "user": "paise kitne hue?",
+     "genie": "Iska total Rs 544 hua, aur ye aapke order ki details hain. Total ₹544, lagbhag 24 minute mein aa jayega. Sweet Kitchen 81 se order kar doon?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: resting after a failure"
+     ]
+    },
+    {
+     "user": "haan kar do",
+     "genie": "Ho gaya! Order TWG-796VB4AG Sweet Kitchen 81 ko chala gaya. Updates yahin aayenge.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    },
+    {
+     "user": "arre galti ho gayi, order cancel kar do",
+     "genie": "Order TWG-796VB4AG is cancelled.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Cancelling the order"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "roll-with-egg",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "masala dosa for me and a chicken kathi roll for my flatmate",
+     "genie": "I picked Masala Dosa (Large) from Sweet Corner 85. Every match for 'chicken kathi roll' was left out for your safety: 17 contain egg. The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Looking for masala dosa",
+      "Looking for chicken kathi roll",
+      "Changing Masala Dosa (Large) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "fine, just mine then",
+     "genie": "Sure thing, here is your Masala Dosa from Sweet Corner 85 ready for you. The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: resting after a failure"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-ZA7TFE58 is with Sweet Corner 85. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "300-for-two",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"i have 300 for two people, what can you do?\" it 0 plates in the cart"
+   ],
+   "talk": [
+    {
+     "user": "i have 300 for two people, what can you do?",
+     "genie": "Tell me what you feel like, such as 'something spicy under 300' or 'two masala dosas'. I will find it, fill your cart and ask before ordering.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "anything other than that?",
+     "genie": "How about some Pav Bhaji or Bhel Puri from our top-rated street food spots? They fit your budget perfectly for two.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹150"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: resting after a failure"
+     ]
+    },
+    {
+     "user": "ok the first",
+     "genie": "Your cart now has 2 x Pav Bhaji (Special). The total is ₹228 and it should arrive in about 30 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Pav Bhaji (Special) to 2",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-HUFKFWF3 is with Green Cafe 77. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "what-else-there",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "chicken biryani",
+     "genie": "I picked Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, rated 4.8. The total is ₹286 and it should arrive in about 24 minutes. Shall I place this order with Tiffin Express 76?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for chicken biryani",
+      "Looking for chicken biryani under ₹800",
+      "Looking for chicken biryani under ₹1600",
+      "Looking for chicken biryani",
+      "Adding 1 x Hyderabadi Chicken Biryani (Combo)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: resting after a failure",
+      "gemini-3.1-flash-lite: not a word in 4.5 seconds"
+     ]
+    },
+    {
+     "user": "what else do they have?",
+     "genie": "These fit your rules. Which one would you like?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Tiffin Express 76"
+     ]
+    },
+    {
+     "user": "nah, just the biryani",
+     "genie": "The total is ₹286 and it should arrive in about 24 minutes. Shall I place this order with Tiffin Express 76?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "order it",
+     "genie": "Done! Order TWG-WXYNKS9F is with Tiffin Express 76. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-other-way-round",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "2 idli and 1 medu vada",
+     "genie": "I picked 2 x Idli Sambar and Medu Vada (Special) from Tiffin Junction 90. The total is ₹885 and it should arrive in about 23 minutes. Shall I place this order with Tiffin Junction 90?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for idli and medu vada",
+      "Looking for idli",
+      "Looking for medu vada",
+      "Changing Idli Sambar to 2",
+      "Changing Medu Vada (Special) to 1",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemini-3.1-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+     ]
+    },
+    {
+     "user": "actually the other way round, 1 idli and 2 vada",
+     "genie": "Your cart now has 1 x Idli Sambar, 2 x Medu Vada (Special). The total is ₹954 and it should arrive in about 23 minutes. Shall I place this order with Tiffin Junction 90?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Tiffin Junction 90",
+      "Looking for idli and vada",
+      "Changing Idli Sambar to 1",
+      "Changing Medu Vada (Special) to 2",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemini-3.5-flash-lite: resting after a failure",
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+      "gemini-3.1-flash-lite: not a word in 7 seconds"
+     ]
+    },
+    {
+     "user": "is the idli spicy?",
+     "genie": "Idli Sambar: vegetarian, Jain friendly, spice 0 of 5, no labelled allergens. Medu Vada (Special): vegetarian, Jain friendly, spice 2 of 5, no labelled allergens. The total is ₹954 and it should arrive in about 23 minutes. Shall I place this order with Tiffin Junction 90?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "ok send it",
+     "genie": "Done! Order TWG-UKEQJQ6T is with Tiffin Junction 90. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  }
+ ]
+}
