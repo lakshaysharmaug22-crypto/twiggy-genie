@@ -136,6 +136,7 @@ async def hear(state: Turn, runtime: Node) -> dict:
     topics, message = fixed_answers(state["message"], memory.refused)
     _the_other_card(desk, message)
     message = _the_nearest_dish(desk, message)
+    message = edits.takes_one_off(message, desk.hands.cart["lines"]) or message
     plates = sum(line["quantity"] for line in desk.hands.cart["lines"])
     if plates > (some := eat_mild(message)) > 0:  # one of the four plates, and not all of them
         message = f"swap {some} of them for something less spicy"

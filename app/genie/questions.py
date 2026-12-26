@@ -26,6 +26,8 @@ from app.genie.words import (
 from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, read_allergens, unrecorded
 from app.services.catalog import CUISINE_WORDS, base_name, split_words
 
+_FREE_ONES = re.compile(r"\b[a-z]+[ -]free (?:ones?|options?|versions?|things?)\b")  # "gluten free ones?"
+
 
 @dataclass
 class Scene:
@@ -59,7 +61,8 @@ class Scene:
         if place is not None:
             return self.offered[place:][:1]
         if not named:  # with a bill on screen, "is it spicy?" is about that
-            return self.offered if not self.lines and asks_about_it(self.text) else []
+            about_all = asks_about_it(self.text) or _FREE_ONES.search(self.text)
+            return self.offered if not self.lines and about_all else []
         words = {word for food in named for word in split_words(food)}
         cards = [card for card in self.offered if words <= set(split_words(card["name"]))]
         return cards if len(cards) == 1 else []
@@ -419,7 +422,7 @@ _TOTAL = re.compile(
 )
 _BILL = re.compile(  # the total and the time are on it
     r"\btotal\b|^(?:the |my )?(?:(?:final|full|whole|exact) )?(?:bill|amount)\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
-    r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|k[aei] (?:hai|h|hain)\b|ka hai|paisa|paise|rupaye|time|der)\b|^how (?:much|many rupees)\W*$|\bhow (?:long|many min\w*)\b|"
+    r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|k[aei] (?:hai|h|hain)\b|ka hai|paisa|paise|rupaye|time|der)\b|^(?:(?:so|ok|okay|and)\W+)*how (?:much|many rupees)(?: now| then| in all| in total| altogether| so far)*\W*$|\bhow (?:long|many min\w*)\b|"
     r"\bkab (?:tak )?(?:aa\w+|pahunch\w*|mil\w+|deliver\w*)\b|\bin time\b|\b(?:within|in|over|above|under) (?:my|the) budget\b|"
     r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come(?! with)|arrive|get here|be here)\b|"
     r"\bhow much (?:did you say|was (?:it|that))\b"

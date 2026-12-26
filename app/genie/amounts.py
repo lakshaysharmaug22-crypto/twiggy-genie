@@ -25,7 +25,7 @@ def _number(word: str) -> int:
 SOMEONE = (
     r"(?:wife|husband|partner|girlfriend|boyfriend|gf|bf|mom|mum|mummy|mother|dad|papa|father|son|daughter|kid|child|"
     r"brother|sister|friend|roommate|flatmate|colleague|cousin|grandma|grandpa|grandmother|grandfather|neighbou?r|boss|"
-    r"uncle|aunt|guest)"
+    r"uncle|aunt|guest|toddler|nephew|niece|spouse|teammate|classmate)"
 )
 _COMPANY = (
     r"(?:friends|guests|cousins|colleagues|roommates|others|buddies)"  # the one who writes eats with them
@@ -46,6 +46,11 @@ _ALL_OF_US = re.compile(
 )
 
 
+_KIDS_TOO = re.compile(  # "2 adults and a toddler"
+    rf"\badults?\b.*?\b(?:{COUNT}|an?) (?:kids?|child(?:ren)?|toddlers?|bab(?:y|ies)|teens?|teenagers?)\b"
+)
+
+
 _WANTS = r"(?:wants?|gets?|eats?|likes?|has|have|(?:will|'ll|would|'d) (?:have|like|take))"
 _EACH_THEIR_OWN = re.compile(
     rf"\bfor (?:me|my)\b.* for (?:me|my|her|him)\b|\b(?:she|he|{SOMEONE}) ?{_WANTS} .*\b(?:i|she|he|{SOMEONE}) ?{_WANTS} |"
@@ -57,6 +62,16 @@ _SHARE = re.compile(rf"\b{COUNT} for (?:me|my|her|him|them|mom|mum|dad|papa)\b")
 def each_their_own(message: str) -> bool:
     """ "She wants idli and I want dosa": one of each, and not two."""
     return bool(_EACH_THEIR_OWN.search(message.lower().replace("’", "'")))
+
+
+def theirs_first(message: str) -> bool:
+    """ "My wife wants pani puri and I want vada pav" names her dish first."""
+    text = message.lower().replace("’", "'")
+    mine = re.search(
+        r"\bfor me\b|\bmine\b|\bi(?:'ll have|'d like| (?:want|would like|like|will have|take|need))\b", text
+    )
+    theirs = re.search(rf"\bfor (?:my|her|him)\b|\b(?:s?he|{SOMEONE}) ?{_WANTS}", text)
+    return bool(mine and theirs and theirs.start() < mine.start())
 
 
 _WHOSE_DAY = re.compile(  # "my kid's birthday, 8 kids" are eight, and the kid is one of them
@@ -120,7 +135,8 @@ def people(message: str) -> int | None:
     """How many eat together: "dinner for 4", "me and 2 friends". Not "3 plates"."""
     text = message.lower().replace("’", "'")
     if everybody := _ALL_OF_US.search(text):
-        return _number(next(filter(None, everybody.groups())))
+        kids = _KIDS_TOO.search(text)
+        return _number(next(filter(None, everybody.groups()))) + (_number(kids[1] or "one") if kids else 0)
     return 2 if re.search(r"\b(?:we|us) both\b|\bboth of us\b", text) else _company(text)
 
 
@@ -177,10 +193,17 @@ _EAT_MILD = re.compile(
 )
 
 
+_ONE_EATS_MILD = re.compile(  # "the toddler can't have spicy", "she doesn't like it too spicy"
+    rf"\b(?:(?:the|my|our|his|her) {SOMEONE}|s?he) (?:\w+n't|does not|cannot|can not) (?:eat|like|have|handle|take|do|want)"
+    r"(?: (?:it|that|this|too|very|any|so|much|anything|food))* spic[ey]\b"
+)
+
+
 def eat_mild(message: str) -> int:
     """'one of us can't eat spicy' -> 1"""
-    found = _EAT_MILD.search(message.lower().replace("’", "'"))
-    return _number(found[1]) if found else 0
+    text = message.lower().replace("’", "'")
+    found = _EAT_MILD.search(text)
+    return _number(found[1]) if found else 1 if _ONE_EATS_MILD.search(text) else 0
 
 
 def is_number(text: str) -> bool:

@@ -17,6 +17,8 @@ _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 _UNKNOWN = re.compile(  # health, how it is cooked, and money that goes back
     r"\b(?:diabet\w*|(?:low|no|less|little|free)\b[^.!?]{0,12}\bsugar|sugar[- ]?free|protein|calori\w*|carbs?|nutriti\w*|low[- ]fat|cholesterol|blood pressure|stomach|digest\w*|"
     r"fever|immunity|healthy (?:for|choice)|(?:is|are|it's|completely|perfectly) safe|fresh(?:ly)? (?:made|cooked|prepar\w+)|(?:made|cooked|prepar\w+) (?:it )?fresh(?:ly)?|"
+    r"request (?:its|that|this|it|them|the (?:kitchen|restaurant|chef))|(?:billing|checkout) (?:stage|step)|special instructions?|customi[sz]\w*|"
+    r"(?:let|tell|ask|inform) (?:them|the (?:kitchen|restaurant|chef)) (?:know|to)|"
     r"hygien\w*|preservatives?|halal|refund\w*|payment method|most people|crowd[- ]pleaser|best ?sell\w*|(?:customer|everyone's) favou?rite)\b",
     re.IGNORECASE,
 )
@@ -148,7 +150,7 @@ def claims_to_add(text: str) -> bool:
     return bool(_ADDED.search(text.replace("’", "'")))
 
 
-_BESIDE = re.compile(r"\b(?:alongside|along with|on top of|next to) (?:your|the)\b", re.IGNORECASE)
+_BESIDE = re.compile(r"\b(?:alongside|along with|on top of|next to|to go with) (?:your|the)\b", re.IGNORECASE)
 
 
 def says_two(text: str) -> bool:

@@ -69,6 +69,12 @@ _MAKE_IT_TWO = re.compile(  # "cute. two of those"
 )
 
 
+_FINE_WITH = re.compile(  # "I'm ok with nuts", about a dish that has them
+    r"^\W*(?:(?:no|ok|yes|yeah)\W+)*(?:i'm|i am|we're|we are) (?:ok|okay|fine|good|cool) with (?!\d)[a-z ]{2,20}\W*$|"
+    r"^\W*(?:that's|it's|nuts are|milk is) (?:ok|okay|fine|alright)(?: with (?:me|us))?\W*$"
+)
+
+
 def takes_it(message: str) -> bool:
     return bool(_TAKE_IT.search(message.lower()))
 
@@ -87,6 +93,7 @@ def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     return (
         takes_it(text)
         or any_will_do(text)
+        or bool(_FINE_WITH.search(text) and not named)
         or bool(len(lines) == 1 and which_option(text) in (0, -1) and not quantity(text))  # "the first one"
         or bool(names_it and not asks_for_more and not says_more(text, lines))
     )

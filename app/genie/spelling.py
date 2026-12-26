@@ -162,7 +162,8 @@ _BOTH_KINDS = re.compile(
     rf"\b{_MANY}{_KIND},?(?: and| &| aur| plus)? {_MANY}{_KIND} {_NOUN}\b", re.IGNORECASE
 )
 _KINDS_AFTER = re.compile(
-    rf"\b(?:[a-z0-9]+ )?{_NOUN}\W+{_MANY}{_KIND},?(?: and| &| aur)? {_MANY}{_KIND}\b", re.IGNORECASE
+    rf"\b(?:[a-z0-9]+ )?{_NOUN}(?: for [a-z0-9]+(?: people| of us)?)?\W+{_MANY}{_KIND},?(?: and| &| aur)? {_MANY}{_KIND}\b",
+    re.IGNORECASE,
 )
 
 

@@ -128,6 +128,20 @@ _TOO_DEAR = re.compile(
 )
 
 
+_NO_DISH = re.compile(  # "actually no rice"
+    r"^\W*(?:(?:actually|ok|okay|no|wait|sorry|oh|and|but|also|hmm+)\W+)*no (?:more |need (?:for|of) )?(?:the )?"
+    r"(rice|paneer|fish|chicken|mutton|aloo)\W*(?:please|then|thanks|today|now)?\W*$"
+)
+
+
+def takes_one_off(message: str, lines: list[dict]) -> str | None:
+    """ "Actually no rice", after a rogan josh with rice, is about that rice and no rule for the rest of the chat."""
+    if not (dish := _NO_DISH.search(message.lower())):
+        return None
+    named = [line for line in lines if dish[1] in split_words(line["name"])]
+    return f"remove the {dish[1]}" if len(named) == 1 < len(lines) else None
+
+
 def fewer_instead(complaint: str, rest: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
     """ "Too costly, one is fine", with two on the bill, asks for one of them and not for another dish."""
     if not _TOO_DEAR.search(complaint) or not (changes := amounts(rest, lines)):

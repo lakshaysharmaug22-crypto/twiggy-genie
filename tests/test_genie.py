@@ -521,6 +521,70 @@ def test_everyone_eats_chicken_after_all(talk):
     assert sum(line["quantity"] for line in same.cart["lines"]) == 3
 
 
+def test_actually_no_rice_takes_only_the_rice_off(talk):
+    """It became a rule for the whole chat, and the "yes" after it ordered another dish."""
+    in_delhi = EVERYTHING | {"city": "Delhi"}
+    _, less = talk(in_delhi, "rogan josh with rice", "actually no rice")
+    [line] = less.cart["lines"]
+    assert "Rogan Josh" in line["name"] and not less.options and less.preview
+
+
+def test_the_toddler_gets_a_mild_plate(talk):
+    """It counted two adults and a toddler as two people, and then changed every plate."""
+    dinner, mild = talk(
+        EVERYTHING | {"city": "Bengaluru"},
+        "cook's night off, what should I get for 2 adults and a toddler?",
+        "the toddler can't have spicy",
+    )
+    assert sum(line["quantity"] for line in dinner.cart["lines"]) == 3
+    before, now = dinner.cart["lines"][0], mild.cart["lines"]
+    assert sorted(line["quantity"] for line in now) == [1, 2]
+    assert min(line["spice_level"] for line in now) < before["spice_level"]
+
+
+def test_biryani_for_four_two_of_each(talk):
+    """It counted "for 4" and "two" and "two", and put five plates in the cart."""
+    [four] = talk(EVERYTHING | {"budget": 1500}, "biryani for 4, two chicken two mutton")
+    assert {line["name"].split()[0]: line["quantity"] for line in four.cart["lines"]} == {
+        "Hyderabadi": 2,
+        "Mutton": 2,
+    }
+
+
+def test_she_changed_her_mind(talk):
+    """Each has a dish of their own, so it is hers that changes."""
+    for first in ("my wife wants pani puri and I want vada pav", "vada pav for me and pani puri for my wife"):
+        _, other, mine = talk(
+            VEG | {"city": "Mumbai", "allergens": []},
+            first,
+            "she changed her mind, she wants bhel",
+            "make mine two",
+        )
+        assert [line["name"].split(" (")[0] for line in other.cart["lines"]] == ["Vada Pav", "Bhel Puri"]
+        assert [line["quantity"] for line in mine.cart["lines"]] == [2, 1]
+
+
+def test_the_dish_they_named_goes_before_a_cheaper_cousin(talk):
+    """ "2 masala dosas" with ₹400 brought two Mysore Masala Dosas, because those fit the usual budget."""
+    [two] = talk({"diet": "veg", "allergens": [], "city": "Chennai", "budget": 400}, "2 masala dosas")
+    assert two.cart["lines"][0]["name"].startswith("Masala Dosa")
+
+
+def test_the_usual_budget_counts_for_one_dish_too(talk):
+    """ "Something quick" brought the fastest dish of all, ₹59 above the usual budget."""
+    [quick] = talk(
+        {"diet": "jain", "allergens": [], "city": "Bengaluru", "budget": 350}, "something jain and quick"
+    )
+    assert quick.preview["total"] <= 350
+
+
+def test_a_size_that_it_has_already(talk):
+    _, same = talk(EVERYTHING, "egg biryani under 300", "regular size")
+    assert (
+        same.text.startswith("Egg Biryani fits that already") or "(Regular)" in same.cart["lines"][0]["name"]
+    )
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview

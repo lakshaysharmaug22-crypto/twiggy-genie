@@ -1056,6 +1056,8 @@ def test_which_dish_on_screen_is_meant(message, picked):
         ("Since you're managing diabetes, I picked a dal.", ""),
         ("I can't say how much sugar is in it.", "I can't say how much sugar is in it."),
         ("Every order is freshly prepared. It has paneer.", "It has paneer."),
+        ("It has potato, but you can request its removal at the billing stage. It is crisp.", "It is crisp."),
+        ("A mild dosa. Just let the kitchen know if you want it plain.", "A mild dosa."),
         ("Refunds go back to your original payment method.", ""),
         ("Most people start with a biryani.", ""),
         ("Here are some popular dishes.", "Here are some dishes."),
