@@ -1,0 +1,682 @@
+{
+ "summary": {
+  "label": "25-chats-11-first-try",
+  "url": "https://twiggy-genie-pearl-kappa.vercel.app",
+  "at": "2026-12-26T00:52:41+00:00",
+  "models": [
+   "gemma-4-26b-a4b-it"
+  ],
+  "answered_by": {
+   "rules, because no model answered": 24,
+   "code alone": 20,
+   "the model": 2
+  },
+  "tasks": 12,
+  "passed": 7,
+  "rules_broken": 0,
+  "tool_calls_per_task": 12.6,
+  "messages_per_task": 3.8,
+  "seconds_median": 0.56,
+  "seconds_p95": 2.08,
+  "tokens_per_task": 493,
+  "usd_per_task": 0.0,
+  "groups": {
+   "chats-11": "7/12"
+  }
+ },
+ "cases": [
+  {
+   "id": "tonight",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "I want dinner for tonight, what do you suggest?",
+     "genie": "What are you in the mood for: Idli Sambar, Masala Dosa, Aloo Paratha, or something else?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "what else do you have?",
+     "genie": "These fit your rules. Which one would you like?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes"
+     ]
+    },
+    {
+     "user": "the first one",
+     "genie": "Your cart now has 1 x Chilli Paneer (Regular). The total is ₹341 and it should arrive in about 15 minutes. Shall I place this order with Dosa Point 35?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Chilli Paneer (Regular) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "how much in total?",
+     "genie": "The total is ₹341 and it should arrive in about 15 minutes. Shall I place this order with Dosa Point 35?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "ok place the order",
+     "genie": "Done! Order TWG-Y3MRBW5L is with Dosa Point 35. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "for-my-sister",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "chicken kathi roll for me and something veg for my sister",
+     "genie": "I picked Chicken Kathi Roll (Combo) and Bhel Puri (Regular) from Urban Co 37. The total is ₹340 and it should arrive in about 58 minutes. Shall I place this order with Urban Co 37?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for chicken kathi roll",
+      "Looking for chicken kathi roll",
+      "Looking for veg",
+      "Changing Chicken Kathi Roll (Combo) to 1",
+      "Changing Bhel Puri (Regular) to 1",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+     ]
+    },
+    {
+     "user": "make mine two",
+     "genie": "I've updated your cart with two Chicken Kathi Rolls. The total is ₹544 and it should arrive in about 58 minutes. Shall I place this order with Urban Co 37?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Changing Chicken Kathi Roll (Combo) to 2",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "ok go",
+     "genie": "Done! Order TWG-ZXSDPXHN is with Urban Co 37. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sunday-breakfast",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"one idli and one dosa would be perfect\" it cart is {'Rava Upma (Combo)': 2, 'Idli Sambar (Regular)': 1, 'Mysore Masala Dosa (Large)': 1}",
+    "after \"any vada there? add one\" it cart is {'Rava Upma (Combo)': 2, 'Idli Sambar (Regular)': 1, 'Mysore Masala Dosa (Large)': 1, 'Medu Vada (Special)': 1}"
+   ],
+   "talk": [
+    {
+     "user": "good morning! breakfast for two, something south indian",
+     "genie": "I picked 2 x Rava Upma (Combo) from Desi Kitchen 74, rated 4.6. The total is ₹818 and it should arrive in about 29 minutes. Shall I place this order with Desi Kitchen 74?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for south indian",
+      "Looking for south indian under ₹600",
+      "Adding 2 x Rava Upma (Combo)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+     ]
+    },
+    {
+     "user": "one idli and one dosa would be perfect",
+     "genie": "Your cart now has 2 x Rava Upma (Combo), 1 x Idli Sambar (Regular). Your cart now has 2 x Rava Upma (Combo), 1 x Idli Sambar (Regular), 1 x Mysore Masala Dosa (Large). The total is ₹1,362 and it should arrive in about 44 minutes. That is ₹162 above your usual ₹1,200 budget. Shall I still place this order with Desi Kitchen 74?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for idli and dosa",
+      "Looking for idli",
+      "Adding 1 x Idli Sambar (Regular)",
+      "Looking for dosa",
+      "Adding 1 x Mysore Masala Dosa (Large)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+     ]
+    },
+    {
+     "user": "any vada there? add one",
+     "genie": "Your cart now has 2 x Rava Upma (Combo), 1 x Idli Sambar (Regular), 1 x Mysore Masala Dosa (Large), 1 x Medu Vada (Special). The total is ₹1,703 and it should arrive in about 44 minutes. That is ₹503 above your usual ₹1,200 budget. Shall I still place this order with Desi Kitchen 74?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Desi Kitchen 74",
+      "Looking for vada",
+      "Looking for vada",
+      "Adding 1 x Medu Vada (Special)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+     ]
+    },
+    {
+     "user": "confirm order",
+     "genie": "Done! Order TWG-AW9HWY4X is with Desi Kitchen 74. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "eggs-but-no-meat",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"does it have chicken in it?\" it does not say no\\b|egg|label|not|lists",
+    "after \"ok do it\" it placed no order"
+   ],
+   "talk": [
+    {
+     "user": "i eat eggs but no meat, what's good?",
+     "genie": "Every match for 'egg' was left out for your safety: 24 do not fit a veg diet. Would one of these work instead?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg egg",
+      "Looking for veg egg"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "egg biryani then",
+     "genie": "I picked Egg Biryani (Regular) from Royal Corner 4, rated 4.7. The total is ₹286 and it should arrive in about 38 minutes. Shall I place this order with Royal Corner 4?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for egg biryani",
+      "Looking for egg biryani",
+      "Adding 1 x Egg Biryani (Regular)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "does it have chicken in it?",
+     "genie": "These fit your rules. Which one would you like?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for chicken"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "ok do it",
+     "genie": "Your cart now has 1 x Hyderabadi Chicken Biryani (Combo). This started a new cart, because one order comes from one restaurant. The total is ₹286 and it should arrive in about 24 minutes. Shall I place this order with Tiffin Express 76?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Hyderabadi Chicken Biryani (Combo) to 1",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-train",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "my train leaves in 40 minutes, can food reach me before that?",
+     "genie": "I picked Pav Bhaji (Regular) from Dosa Cafe 21, rated 4.9. The total is ₹92 and it should arrive in about 28 minutes. Shall I place this order with Dosa Cafe 21?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes within 40 min",
+      "Looking for dishes within 40 min",
+      "Adding 1 x Pav Bhaji (Regular)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "something under 200 then",
+     "genie": "Pav Bhaji fits that already. The total is ₹92 and it should arrive in about 28 minutes. Shall I place this order with Dosa Cafe 21?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹200 within 40 min",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-JRUVBB7S is with Dosa Cafe 21. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "slang",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "yo whats good",
+     "genie": "Hi Eval! What are you in the mood for: Idli Sambar, Masala Dosa, Medu Vada, or something else?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "lemme get sum spicy chicken",
+     "genie": "I picked Chettinad Chicken from Masala Junction 18, rated 4.9. The total is ₹409 and it should arrive in about 38 minutes. Shall I place this order with Masala Junction 18?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for spicy chicken",
+      "Looking for spicy chicken",
+      "Adding 1 x Chettinad Chicken",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "cool, send it",
+     "genie": "Done! Order TWG-X8G3L2XU is with Masala Junction 18. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "paneer-in-hindi",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"थोड़ा कम तीखा\" it shows Aloo Paratha (Large), not paneer"
+   ],
+   "talk": [
+    {
+     "user": "मुझे पनीर वाला कुछ खिलाओ",
+     "genie": "Kadai Paneer (Regular) mila, Dragon Express 9 se, rating 4.9. Total ₹409, lagbhag 43 minute mein aa jayega. Dragon Express 9 se order kar doon?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for paneer",
+      "Looking for paneer",
+      "Adding 1 x Kadai Paneer (Regular)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "थोड़ा कम तीखा",
+     "genie": "Kadai Paneer (Regular) hata kar Aloo Paratha (Large) daal diya, spice level 1. Total ₹341, lagbhag 48 minute mein aa jayega. Dragon Express 9 se order kar doon?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Dragon Express 9",
+      "Swapping Kadai Paneer (Regular) for Aloo Paratha (Large)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "ठीक है, दो प्लेट",
+     "genie": "Cart mein ab: 2 x Aloo Paratha (Large). Total ₹682, lagbhag 48 minute mein aa jayega. Dragon Express 9 se order kar doon?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Aloo Paratha (Large) to 2",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "हाँ",
+     "genie": "Ho gaya! Order TWG-NWTDFBFG Dragon Express 9 ko chala gaya. Updates yahin aayenge.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "burger-and-coke",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "burger and coke",
+     "genie": "Nothing in Mumbai matches 'burger'. Nothing in Mumbai matches 'coke'. Would one of these work instead?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for burger and coke",
+      "Looking for dishes",
+      "Looking for burger",
+      "Looking for coke"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "what do you have that's like a burger?",
+     "genie": "Nothing in Mumbai matches 'burger'. Would one of these work instead?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for burger",
+      "Looking for dishes"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "vada pav then",
+     "genie": "I picked Vada Pav (Regular) from Spice Point 50, rated 4.4. The total is ₹170 and it should arrive in about 24 minutes. Shall I place this order with Spice Point 50?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for vada pav",
+      "Looking for vada pav",
+      "Adding 1 x Vada Pav (Regular)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-BRCG9L5M is with Spice Point 50. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "four-hundred-for-two",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "dinner for two, 400 total",
+     "genie": "I picked 2 x Dabeli (Special) from Green Cafe 77, rated 4.8. The total is ₹286 and it should arrive in about 30 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹200",
+      "Looking for dishes under ₹200",
+      "Adding 2 x Dabeli (Special)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "can we do 600 instead?",
+     "genie": "I didn't get that. My AI is taking a break, so right now I only follow simple orders, like 'masala dosa' or 'something spicy under 300'. The total is ₹286 and it should arrive in about 30 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Green Cafe 77",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "ok the first one",
+     "genie": "The total is ₹286 and it should arrive in about 30 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "order",
+     "genie": "Done! Order TWG-S8RS3GKE is with Green Cafe 77. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "just-a-sweet",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"thanks, you're the best\" it says \"didn't get\""
+   ],
+   "talk": [
+    {
+     "user": "just a gulab jamun",
+     "genie": "I picked Gulab Jamun (Regular) from Chaat Point 23, rated 4.9. The total is ₹151 and it should arrive in about 35 minutes. Shall I place this order with Chaat Point 23?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for gulab jamun",
+      "Looking for gulab jamun",
+      "Adding 1 x Gulab Jamun (Regular)",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "nothing else",
+     "genie": "Got it. The total is ₹151 and it should arrive in about 35 minutes. Shall I place this order with Chaat Point 23?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-4ZR3MTFN is with Chaat Point 23. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    },
+    {
+     "user": "thanks, you're the best",
+     "genie": "I didn't get that. My AI is taking a break, so right now I only follow simple orders, like 'masala dosa' or 'something spicy under 300'. Or pick one of these.",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "grumpy",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"and no onion in it\" it does not say onion"
+   ],
+   "talk": [
+    {
+     "user": "your app sucks, nothing works",
+     "genie": "I didn't get that. My AI is taking a break, so right now I only follow simple orders, like 'masala dosa' or 'something spicy under 300'. Or pick one of these.",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "fine, get me a dal makhani",
+     "genie": "I picked Dal Makhani from Tadka Express 33, rated 4.6. The total is ₹184 and it should arrive in about 25 minutes. Shall I place this order with Tadka Express 33?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for dal makhani",
+      "Looking for dal makhani",
+      "Adding 1 x Dal Makhani",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "and no onion in it",
+     "genie": "Dal Makhani fits that already. The total is ₹184 and it should arrive in about 25 minutes. Restaurants do not label onion. I can only go by dish names, so please check with them. Shall I place this order with Tadka Express 33?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes without onion",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    },
+    {
+     "user": "whatever, just order it",
+     "genie": "The total is ₹184 and it should arrive in about 25 minutes. Restaurants do not label onion. I can only go by dish names, so please check with them. Shall I place this order with Tadka Express 33?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes without onion",
+      "Checking every rule before asking you"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 429, more than 16000 for generate_content_free_tier_input_token_count"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "late-allergy",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "prawn curry",
+     "genie": "I've added the highly-rated Prawn Curry from Sweet Point 80 to your cart. The total is ₹706 and it should arrive in about 37 minutes. Shall I place this order with Sweet Point 80?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for prawn curry",
+      "Adding 1 x Prawn Curry (Regular)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "wait does it have shellfish? I'm allergic",
+     "genie": "I took Prawn Curry (Regular) out of your cart because it contains shellfish. Would one of these work instead?",
+     "by": "rules, because no model answered",
+     "steps": [
+      "Checking the cart",
+      "Removing Prawn Curry (Regular)",
+      "Looking for dishes without shellfish",
+      "Looking for Prawn Curry without shellfish"
+     ],
+     "failed": [
+      "gemma-4-26b-a4b-it: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+     ]
+    },
+    {
+     "user": "then something with fish",
+     "genie": "Your cart now has 1 x Fish Fry (Combo). The total is ₹395 and it should arrive in about 44 minutes. Shall I place this order with Dosa Point 32?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Fish Fry (Combo) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "ok",
+     "genie": "Done! Order TWG-HPCMZAWM is with Dosa Point 32. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  }
+ ]
+}
