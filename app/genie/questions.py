@@ -46,7 +46,10 @@ class Scene:
     @property
     def about_cart(self) -> bool:
         """Every dish it names is in the cart: "is the dosa spicy?" with a dosa in it, "does it have nuts?"."""
-        return bool(self.lines) and all(line_meant(food, self.lines) for food in self._dishes)
+        there = [set(split_words(line["name"])) for line in self.lines]
+        return bool(there) and all(
+            any(set(split_words(food)) <= name for name in there) for food in self._dishes
+        )
 
     @property
     def cards(self) -> list[dict]:
@@ -235,14 +238,15 @@ _AROUND_ELSE = (
         no nah nope nahi hmm ok okay actually yaar lol ugh sorry but i don't dont do not like want this that it these those them
         any of one show give find get me something anything some choice choices option options dish dishes what are there have
         without skip forget except than i've had tried already before yesterday last week recently
-        you got is please plz then can see kuch dikhao batao chahiye they the a
+        you got is please plz then can see kuch dikhao batao chahiye they the a feeling really into craving meh ye yeh wo woh
         """.split()
     )
     | ELSE
 )
 _DISLIKE = re.compile(
     r"^\W*(?:(?:no|nah|nope)\W+)*not (?:this|that|these|those|them|it)(?: ones?)?\W*$|"
-    r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|\b(?:had|tried) (?:this|that|it|these|them)\b"
+    r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|\b(?:had|tried) (?:this|that|it|these|them)\b|"
+    r"\bnot (?:really )?(?:feeling|into|craving) (?:it|this|that|these|those)\b|^\W*(?:hmm+\W+)?meh\W*$|\b(?:yeh?|woh?) nahi\b"
 )
 
 
@@ -382,7 +386,8 @@ _BILL = re.compile(  # the total and the time are on it
     r"\bhow much (?:did you say|was (?:it|that))\b"
 )
 _SOONER = re.compile(
-    r"\b(?:faster|quicker|sooner)\b|\b(?:fastest|quickest) you\b|\b(?:too|so) (?:long|slow)\b|\bcan't wait (?:that|so|this) long\b"
+    r"\b(?:faster|quicker|sooner)\b|\b(?:fastest|quickest) you\b|\b(?:too|so) (?:long|slow)\b|\bcan't wait (?:that|so|this) long\b|"
+    r"^\W*(?:fast|quick(?:ly)?|asap|jaldi|hurry(?: up)?)\W*$"
 )
 _PER_HEAD = re.compile(
     r"\bper (?:head|person|kid|child|plate|guest|friend)\b|\bsplit\b|\b(?:pay|owe|cost|much)\b.*\beach\b|\bek (?:ka|bande ka) kitna\b"
@@ -400,7 +405,8 @@ _IN_IT = re.compile(
     r"can (?:i|he|she|they|my \w+) (?:eat|have))\b"
 )
 _FACT = re.compile(
-    r"\b(?:(?:ok|okay|fine|good|alright|safe) for|spic\w+|teekha|tikha|veg|vegetarian|vegan|jain|meat|in it|inside|ingredients?)\b"
+    r"\b(?:(?:ok|okay|fine|good|alright|safe) for|spic\w+|teekha|tikha|veg|vegetarian|vegan|jain|meat|in it|inside|ingredients?|"
+    r"kya hai (?:yeh?|woh?)|(?:yeh?|woh?) kya hai)\b"
 )
 _ELSEWHERE = re.compile(
     r"\b(?:different|another|other|not (?:from )?(?:this|that)) (?:restaurants?|places?|kitchens?)\b"

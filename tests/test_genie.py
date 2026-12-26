@@ -226,6 +226,23 @@ def test_a_meal_for_a_group_keeps_to_the_usual_budget_if_it_can(talk):
     assert meal.preview["total"] <= 1500
 
 
+def test_who_joins_a_meal_gets_what_they_eat(talk):
+    """ "One more person, she's vegan" added a third chicken roll."""
+    everything = {"diet": "nonveg", "allergens": [], "city": "Delhi", "budget": 1500}
+    *_, five = talk(everything, "we are 4, two don't eat meat", "add one more person, she's vegetarian")
+    plates = Counter()
+    for line in five.cart["lines"]:
+        plates[line["veg_type"]] += line["quantity"]
+    assert plates == {"veg": 3, "nonveg": 2}
+
+
+def test_only_dishes_it_names_are_meant(talk):
+    """ "Is quinoa salad ok?" got the labels of the paneer salad on the bill. The quinoa one has nuts."""
+    no_nuts = {"diet": "veg", "allergens": ["tree_nut"], "city": "Mumbai", "budget": 500}
+    _, quinoa = talk(no_nuts, "paneer tikka salad", "is quinoa salad ok?")
+    assert "tree nut" in quinoa.text
+
+
 def test_the_last_change_can_be_undone(talk):
     _, gone, back, three, undone = talk(
         VEG, "a dosa and a vada", "remove the vada", "actually add it back", "make the dosa 3", "undo"

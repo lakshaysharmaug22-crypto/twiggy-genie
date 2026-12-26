@@ -115,7 +115,8 @@ def dishes_named(message: str) -> list[tuple[str, int | None]]:
             name = " ".join(dict.fromkeys([*foods, *places])).replace("icecream", "ice cream")
             last = _AMOUNT_LAST.search(_PLACE.sub(" ", part))
             dishes.append((name, quantity(part.strip()) or (int(last[1]) if last else None)))
-    return dishes
+    # "Grilled chicken, high protein" is one dish. "A dosa and a dessert" is two
+    return [dish for dish in dishes if len(dishes) == 1 or dish[0] not in ("healthy", "light", "halka")]
 
 
 def food_words(message: str) -> list[str]:

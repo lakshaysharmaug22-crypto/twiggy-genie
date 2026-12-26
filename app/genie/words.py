@@ -355,6 +355,9 @@ _UNDERSTOOD = (
     *(_AVOID_BEFORE, _AVOID_AFTER, _HAS_ALLERGY, _MILD, _LIMIT_BEFORE, _LIMIT_AFTER, _ANY_MONEY, _NO_MEAT),
     *(_MINUTES, _HALF_HOUR, _ONE_HOUR, _BY_CLOCK, _BAJE_TAK, _RATED),
     re.compile(r"\bfor (?:the )?(?:office|family|friends|us|me)\b"),
+    re.compile(
+        r"\bi (?:do |also )?eat (?:eggs?|chicken|meat|everything)\b"
+    ),  # says what they eat, and orders nothing
 )
 
 
@@ -394,7 +397,7 @@ def only_names_rules(message: str) -> bool:
 YES = set(
     """
     yes yess y yeah yea yep yup ya sure ok okay okey k confirm confirmed perfect done proceed great cool
-    fine alright absolutely definitely correct haan han haa ji bilkul pakka awesome kk okk okie yass
+    fine alright absolutely definitely correct haan han haa ji bilkul pakka awesome kk okk okie yass sold deal
     """.split()
 )
 _YES_PHRASES = re.compile(
@@ -414,7 +417,7 @@ _NO = re.compile(
     r"^(?:(?:actually|ok(?:ay)?|oh|hmm+|sorry|no|wait|then)\W+)*"
     r"(?:no|nope|nah|nahi|nahin|cancel(?: it| that| this| the order| karo| kar ?do)?|stop|wait|not now|never ?mind|nvm|"
     r"(?:don't|do not)(?: (?:order|place|do|send)(?: (?:it|this|that|anything|the order))?)?|nahi chahiye|(?:i(?:'ve| have)? )?changed my mind|"
-    r"(?:leave|forget|skip|scrap) (?:it|this|that)|nothing|no way|kuch nahi|mat karo|rehne do|chhodo|chodo)"
+    r"(?:leave|forget|skip|scrap) (?:it|this|that)|(?:fine|good) without (?:it|that)|nothing|no way|kuch nahi|mat karo|rehne do|chhodo|chodo)"
     r"[\s.!]*(?:please|thanks|thank you)?[\s.!]*$"
 )
 
@@ -460,7 +463,7 @@ _ASKS = re.compile(
     r"(?:(?:is|are) (?:[a-z']+ ){1,4}?|how )(?:spicy|mild|hot|sweet|veg|vegetarian|vegan|jain|safe|ok|okay|good|big|enough|fresh|oily)\b|"
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
     r"how [a-z]+ is (?:the|my)\b|what(?:'s| is) in (?:the|my)\b|"
-    r"(?:kitn[aei]|kab)\b|kya (?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\b(?:kya|kitn[aei])\b|"
+    r"(?:kitn[aei]|kab)\b|kya (?:hai )?(?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\b(?:kya|kitn[aei])\b|"
     r"(?:it|that|this)(?:'s| is) (?:still |so |too |very |really )*(?:spicy|mild|veg|vegetarian|jain|healthy|good|fresh|big|enough|safe)\W*\?)"
 )
 _ANYTHING_LIKE_IT = re.compile(r"\b(?:there|anything|something|(?:do|have) you|you (?:have|got))\b")

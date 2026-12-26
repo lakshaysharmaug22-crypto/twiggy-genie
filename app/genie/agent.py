@@ -229,7 +229,8 @@ async def _take_first(desk: Desk, message: str) -> dict | None:
 async def _change_amounts(desk: Desk, message: str) -> dict:
     """ "Make it 2 and add a vada": the first part is done at once, the rest goes on. Nobody has to choose anything."""
     if (before := desk.memory.before) and edits.PUT_BACK.search(message.lower()):
-        back = await edits.change_amounts(desk, [(line, line["quantity"]) for line in before])
+        many = quantity(message) if len(before) == 1 else None  # "add it back, but only one"
+        back = await edits.change_amounts(desk, [(line, many or line["quantity"]) for line in before])
         return {"message": "", "note": back}
     said, rest = "", re.sub(r"^(?:(?:oh|no|wait|sorry|actually)\W+)+(?=\w+ \w+)", "", message.lower())
     while rest:

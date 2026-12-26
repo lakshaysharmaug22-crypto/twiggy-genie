@@ -127,6 +127,7 @@ NOTES = Topic(
         rf"\b(?:with |add |put )?extra (?:[a-z]+ )?(?:cheese|chutney|gravy|raita|sauce|ketchup|salt|coriander|cutlery|ghee|butter){_END}",
         r"\bmake (?:it|them) (?:a (?:bit|little) )?(?:less |not (?:too )?|extra |more )?(?:oily|salty|crispy|crunchy|hot)\b|\bless (?:oil|salt)\b",
         r"\b(?:no|without) (?:oil|salt|coriander|cutlery|ice|spoons?|napkins?|tissues?)\b",
+        r"\b(?:extra |zyada |kam |thoda )?(?:spicy|teekha|tikha|masala|crispy|namak) (?:kar|bana|daal|dal)(?: ?ke| ?kar| ?na| ?do)?(?: (?:bhej\w*|dena|do))?\b",
         rf"\b(?:tell|ask) (?:the |your )?(?:{_RIDER})\b{_REST}",
         rf"\bleave (?:it|the (?:food|order|bag|parcel)) (?:at|with|outside|near|by)\b{_REST}",
         rf"\b(?:don't|do not) ring\b{_REST}|\bcall me (?:when|before|on)\b{_REST}",

@@ -136,7 +136,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 1,106 tests against a real Postgres, all 124 orders and 126 conversations without a model, 12 browser
+Checked on every push: 1,113 tests against a real Postgres, all 124 orders and 126 conversations without a model, 12 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)). Google's PageSpeed Insights gives the live site 100 of 100 for
@@ -211,7 +211,8 @@ Every run is kept in [`evals/results`](evals/results), with each conversation in
   peanuts in the dishes on screen, under the words "These fit your rules". They could not have been ordered, because the
   tools check again. Nobody had tried those two messages in a row. A run of random conversations did, and it is a test now
   (`tests/test_random_chats.py`): eight messages picked at random, and after each one the raw dataset says whether every
-  dish on screen is safe. A longer run after the fix, 8,480 messages with 521 orders, found nothing more.
+  dish on screen is safe, and only a message that is a yes may have ordered. A longer run after the fix, 8,480 messages
+  with 521 orders, found nothing more.
 - **Better models did not help either.** Three stronger ones give 20 free answers a day. I let them take the hard messages
   and tried six: not one said a word within 7 seconds. They are out again.
 - **"No dairy", then Paneer Butter Masala on screen.** The third set of chats found that one. The dish could not have been

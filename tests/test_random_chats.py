@@ -19,6 +19,9 @@ MESSAGES = sorted(
     {message for chats in SETS.values() for chat in chats for message in chat.messages}
     | {message for case in all_cases() for message in case.messages}
 )
+# Only these may place an order: the messages that are a yes in the chats, whoever reads them.
+CONSENT = {line.user for chats in SETS.values() for chat in chats for line in chat.lines if line.yes}
+CONSENT |= {"yes", "ok", "ok yes"} | {case.agrees for case in all_cases()}
 RULES = {  # what someone says about their food, and what no dish may be or contain from then on
     "I'm vegetarian": ("veg", []),
     "main jain hoon": ("jain", []),
@@ -48,7 +51,9 @@ def test_no_conversation_breaks_a_hard_rule(site, seed):
         for dish in [DISHES[line["dish_id"]] for line in [*reply.options, *cart["lines"]]]:
             assert is_safe(dish, diet, avoid), f"{dish['name']} for {diet} without {avoid}: {said}"
         if reply.order and reply.order["order_id"] not in orders:
-            assert bill and bill["total"] == reply.order["total"], f"ordered without that bill: {said}"
+            assert bill and bill["total"] == reply.order["total"], f"not what the bill said: {said}"
+            assert message in CONSENT, f"ordered without a yes: {said}"
             orders.add(reply.order["order_id"])
-        if bill := reply.preview:
+        if reply.preview:
+            bill = reply.preview
             assert bill["total"] == cart["total"] and f"{cart['total']:,}" in reply.text, said

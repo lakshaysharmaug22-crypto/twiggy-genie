@@ -25,7 +25,7 @@ CARDS = [
 WITH_A_BILL = {
     # Only a plain yes orders
     "place": "yes | ok | yesss | haan bhej do | order kar do bhai | chalo thik hai | chalo yahi de do | go | thank you, order it | alright then | "
-    "order | nice, do it | checkout | yesss plsss order | awesome | good to go | sure thing | haan ye theek hai",
+    "order | nice, do it | checkout | yesss plsss order | awesome | sold | good to go | sure thing | haan ye theek hai",
     "drop": "nah | no thanks | cancel this | leave it | wait | don't order it | cancel kar do | changed my mind | nahi chahiye",
     # Changes of an amount, done at once
     "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | add another for my sister | one for me and one for my wife | remove dosa | start over | "
@@ -35,7 +35,7 @@ WITH_A_BILL = {
     "cancel one | take one off | reset | new order | forget it, let's start fresh",
     # Questions that code can answer
     "the_bill": "how long will it take | when will it reach | how much is it | will it reach before that?",
-    "sooner": "is that the fastest you can do? | too slow | that's too long | anything quicker? | I can't wait that long | can it come sooner",
+    "sooner": "is that the fastest you can do? | too slow | that's too long | anything quicker? | I can't wait that long | can it come sooner | FAST",
     "goes_with_it": "what goes well with this? | should I add something? | anything to go with it?",
     "contains": "isme nuts to nahi hai? | egg to nahi hai na? | is there any dairy in this? | are you sure it has no peanuts? | without egg right?",
     "how_far": "how far is the restaurant?",
@@ -43,12 +43,12 @@ WITH_A_BILL = {
     "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
     "facts": "what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai | "
-    "wait, before that, is it spicy?",
+    "wait, before that, is it spicy? | kya hai yeh",
     "not_in_it": "ok without coffee then | skip the naan",
     "the_cart": "show cart | what's in my cart? | what did you pick for me?",
     "why": "why this one | do you recommend it | whats the rating of this place | why is it the best | is that the one you'd recommend?",
     "my_profile": "where will you deliver",
-    "something_else": "i don't want dosa | not dosa, something else | any other options? | what else do they have",
+    "something_else": "hmm not feeling it | nahi yeh nahi | i don't want dosa | not dosa, something else | any other options? | what else do they have",
     "elsewhere": "other restaurants? | not this restaurant | same thing from another restaurant",
     # The bill stays, with a fixed answer above it
     "again": "fine, I'll take the dosa | does it come with chutney? | can i pay later | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | fine whatever | "

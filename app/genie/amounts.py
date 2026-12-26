@@ -220,6 +220,9 @@ _THEY_GO = re.compile(
 )
 
 
+_SHE_IS = re.compile(r"\b(?:s?he|who)(?:'s| is| eats)(?: (?:only|a|pure))* (vegetarian|vegan|veg|jain)\b")
+
+
 def joined(message: str, before: Party) -> Party | None:
     """'8 now, two more vegetarians joined', after a meal for 6 with 2 vegetarians -> 8 people, 4 of them vegetarian."""
     text = message.lower().replace("’", "'")
@@ -230,6 +233,9 @@ def joined(message: str, before: Party) -> Party | None:
             kind = who[2].replace("vegetarian", "veg")
             diets[kind] = diets.get(kind, 0) + _number(who[1])
     diets |= _some_eat(_THEY_COME.sub(" ", text))  # "one of them is jain"
+    if people == before.people + 1 and (new := _SHE_IS.search(text)):  # "one more person, she's vegan"
+        kind = new[1].replace("vegetarian", "veg").replace("vegan", "veg")
+        diets[kind] = before.diets.get(kind, 0) + 1
     people -= sum(_number(who[1]) for who in _THEY_GO.finditer(text))
     for part in (_THEY_COME, _THEY_GO, _SOME_EAT):
         text = part.sub(" ", text)
