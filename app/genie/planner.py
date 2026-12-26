@@ -97,7 +97,7 @@ _WISHES: list[tuple[str, re.Pattern, Callable[[dict, dict], bool]]] = [
 ]
 _ORDER_BY = {
     "price": re.compile(
-        r"\b(?:cheap|cheapest|lowest price|sast[aei]|affordable|(?:budget|pocket)[- ]friendly|on a (?:tight )?budget)\b"
+        r"\b(?:cheap|cheapest|lowest price|(?:least|minimum) i (?:can|could) (?:spend|pay)|sast[aei]|affordable|(?:budget|pocket)[- ]friendly|on a (?:tight )?budget)\b"
     ),
     "eta": re.compile(r"\b(?:fastest|quick(?:est)?|asap|jaldi|hurry|rush|near(?:est|by| me)|closest)\b"),
     "rating": re.compile(
@@ -395,7 +395,8 @@ async def _order(desk: Desk, text: str, many: int | None) -> str:
     if named:
         if eat_differently(text):  # "he's vegetarian, I want chicken": one of each
             named, many = [(food, amount or 1) for food, amount in named], None
-            desk.memory.table = asdict(Party(2, {_the_diet(text): 1}))
+            if sum(amount for _, amount in named) <= 2:
+                desk.memory.table = asdict(Party(2, {_the_diet(text): 1}))
             if all(is_meat(food) for food, _ in named):  # and no "paneer for him"
                 # The first dish is for the one who writes, so "something cheaper for me" is about that one
                 named.insert(0 if i_am_veg(text) else len(named), (_the_diet(text), 1))

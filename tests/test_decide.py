@@ -27,11 +27,12 @@ WITH_A_BILL = {
     # Only a plain yes orders
     "place": "yes | ok | yesss | haan bhej do | order kar do bhai | chalo thik hai | chalo yahi de do | go | thank you, order it | alright then | "
     "order | nice, do it | checkout | yesss plsss order | awesome | sold | sari | good to go | sure thing | haan ye theek hai | "
-    "good, please order | ok give this",
+    "good, please order | ok give this | "
+    "great, I'll take it | good choice, order it",
     "drop": "ok skip it | ok leave it | my mom is cooking after all, cancel it | nah | no thanks | cancel this | leave it | wait | don't order it | cancel kar do | changed my mind | nahi chahiye",
     # Changes of an amount, done at once
     "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | add another for my sister | one for me and one for my wife | remove dosa | start over | "
-    "make the dosa 2 | 2 masala dosas | ek aur | ek aur, bhai ke liye | take it out | nahi ek hi | ok get two | 3 is too much, 2 | skip the dosa | "
+    "make the dosa 2 | 2 masala dosas | ek aur | ek aur, bhai ke liye | take it out | too many, 5 | sounds nice, 1 pls | confirm 3 | nahi ek hi | ok get two | 3 is too much, 2 | skip the dosa | "
     "cancel the dosa | one for me one for mom | hmm that's a lot, one less | "
     "and 2 for my parents | remove everything except dosa | ok let's do one | double it | I want 3 | reduce it to 1 | go with 2 | "
     "cancel one | take one off | reset | new order | forget it, let's start fresh",
@@ -46,7 +47,7 @@ WITH_A_BILL = {
     "per_head": "how much is that per person?",
     "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
-    "facts": "isme kya hai? | what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai | "
+    "facts": "spicy level? | isme kya hai? | what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai | "
     "wait, before that, is it spicy? | kya hai yeh | that sounds good but is it spicy?",
     "not_in_it": "ok without coffee then | skip the naan | not biryani please",
     "the_cart": "show cart | what's in my cart? | what did you pick for me?",
@@ -56,7 +57,7 @@ WITH_A_BILL = {
     "something_else": "hmm not feeling it | nahi yeh nahi | i don't want dosa | not dosa, something else | any other options? | what else do they have",
     "elsewhere": "other restaurants? | not this restaurant | same thing from another restaurant",
     # The bill stays, with a fixed answer above it
-    "again": "fine, I'll take the dosa | does it come with chutney? | can i pay later | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | fine whatever | "
+    "again": "I'll have it | fine, I'll take the dosa | does it come with chutney? | can i pay later | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | fine whatever | "
     "how big is it? | is this enough for two people? | is it freshly made? | can i get my money back? | who is delivering it? | what's in the combo? | is it filling?",
     # Somebody has to choose, or to understand more
     "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | still too much | nope, too spicy | "

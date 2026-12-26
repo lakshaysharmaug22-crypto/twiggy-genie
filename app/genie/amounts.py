@@ -91,10 +91,11 @@ _HOW_MANY = [
         rf"\b(?:quantity |x ?){COUNT}\b",
         rf"\b(?:only|just) {COUNT}\W*$",
         r"^(?:(?:actually|but|no|nahi|wait|sorry|oh|ok|okay|hmm+|i|we|said|want|need|have|should|be|let's|do|can|could|make|get|give|me|"
-        r"take|order|send|go|with|increase|reduce|decrease|bump|it|up|down|to|then|sirf|bas|arre|yaar)\W+)+"
+        r"take|order|send|go|with|increase|reduce|decrease|bump|it|up|down|to|then|sirf|bas|arre|yaar|confirm)\W+)+"
         rf"{COUNT}(?: only| hi| please| plz| then)*\W*$",
         rf"\b{COUNT} (?:is|are|was|were) (?:enough|fine|ok|okay|right|correct|good|better|perfect)\b",
         rf"\b{COUNT} ?x\b",
+        rf"[a-z][,.!] ?{COUNT}(?: (?:only|please|pls|plz|then|will do))*\W*$",  # "too many, 5", "sounds nice, 1 pls"
         # but "one of them can't eat gluten" is no amount
         rf"\b{COUNT}\s+(?:plates?|portions?|servings?|of (?:it|this|these|those|that|each|both|the (?:first|second|third|last))|of them(?=\W*$|\W*(?:please|then|and)\b))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans", "order 100 biryanis"

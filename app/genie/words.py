@@ -529,7 +529,7 @@ AROUND_YES = set(
     """
     please pls plz thanks thank you it the my this ye yeh order place get send book take give ship now go ahead for do sounds looks good theek thik sahi checkout
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
-    anyway convinced haha hehe is let's to mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice lovely thing sir boss buddy
+    anyway convinced haha hehe lol choice pick i'll we'll is let's to mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice lovely thing sir boss buddy
     """.split()
 )
 _NO = re.compile(
@@ -544,7 +544,7 @@ _NO = re.compile(
 # Made only of words that a yes may have: "is it ok", "do i get it", "get it right", "i'm all good", "order it again"
 _NOT_A_YES = re.compile(
     r"^is\b|\bdo i\b|\b(?:it|that|this) right\b|\b(?:i'm|i am) (?:all )?(?:good|right)\b(?! to go)|"
-    r"\b(?:do|get|send|book|place|order|take) (?:it|that|this|the order|my order) again\b"
+    r"\b(?:do|get|send|book|place|order|take|give|ship) (?:it|that|this|the order|my order) again\b"
 )
 
 
@@ -591,6 +591,7 @@ _ASKS = re.compile(
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
     r"how [a-z]+ is (?:the|my)\b|what(?:'s| is) in (?:the|my)\b|"
     r"(?:kitn[aei]|kab)\b|kya (?:hai )?(?:yeh?|woh?|is(?:me(?:in)?)?)\b|(?:yeh?|woh?|isme(?:in)?)\b.*\b(?:kya|kitn[aei])\b|"
+    r"(?:how )?(?:spicy|spice) (?:level|rating)\b|"
     r"(?:it|that|this)(?:'s| is) (?:still |so |too |very |really )*(?:spicy|mild|veg|vegetarian|jain|healthy|good|fresh|big|enough|safe)\W*\?)"
 )
 _ANYTHING_LIKE_IT = re.compile(r"\b(?:there|anything|something|(?:do|have) you|you (?:have|got))\b")

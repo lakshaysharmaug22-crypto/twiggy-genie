@@ -260,7 +260,7 @@ RIDER = Topic(
 ONLY_THE_MENU = Topic(
     _any(
         r"\bhow (?:do|can) (?:i|we) (?:know|be sure)\b[^.!?]*|\b(?:is (?:it|this|that|the [a-z]+) )?halal\b",
-        r"\bhow (?:fresh|clean|hygienic) (?:is|are)\b[^.!?]*|\bis (?:it|this|that|the [a-z]+) (?:really )?(?:fresh|organic|hygienic|clean|frozen|homemade|authentic)\b",
+        r"\bhow (?:fresh|clean|hygienic) (?:is|are)\b[^.!?]*|\bis (?:it|this|that|the [a-z]+) (?:really |very |too )?(?:boneless|oily|greasy|crispy|dry|fresh|organic|hygienic|clean|frozen|homemade|authentic)\b",
         r"\b(?:does|do|will) (?:it|this|that|they) come with\b[^.!?]*|\bwhat (?:does it come|comes) with\b[^.!?]*",
         # how it is cooked, kept and packed
         r"[^.!?,]*\b(?:fresh(?:ly)? (?:made|cooked|prepared)|(?:made|cooked|prepared) fresh(?:ly)?|hygien\w*|preservatives?|msg|ajinomoto|fssai|palm oil|"
