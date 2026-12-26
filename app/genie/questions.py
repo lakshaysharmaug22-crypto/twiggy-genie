@@ -480,7 +480,8 @@ _PER_HEAD = re.compile(
 )
 _ONE_PLATE = re.compile(  # "how much is one?", with ten of them on the bill
     r"\bhow much (?:is|for) (?:just )?(?:one|a|1)(?: plate| piece)?\W*$|\b(?:price|cost) (?:of|for) (?:one|1)\W*$|\bper (?:plate|piece)\b|"
-    r"\bek (?:plate )?(?:ka|ke|kitne) (?:kitna|kitne|ka)\W*$"
+    r"\bek (?:plate )?(?:ka|ke|kitne) (?:kitna|kitne|ka)\W*$|"
+    r"\bwhich (?:one |dish )?(?:is |costs? )?(?:the )?(?:more |most )?(?:costl\w+|expensive|pric(?:ey|ier|iest))\b"
 )
 _WHOSE = re.compile(  # "which one is the jain one?"
     r"\b(?:which\b.*|what\b.*\bfor the )\b(jain|veg|vegetarian|non[ -]?veg)\b"

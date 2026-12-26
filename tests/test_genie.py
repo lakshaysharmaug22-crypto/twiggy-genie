@@ -856,6 +856,19 @@ def test_two_pieces_are_two_plates(talk):
     assert line["quantity"] == 2 and "Fish Fry" in line["name"]
 
 
+def test_which_one_is_costly(talk):
+    """The question was heard as "too costly"."""
+    _, prices = talk(EVERYTHING | {"city": "Delhi"}, "butter chicken and jeera rice", "which one is costly")
+    assert prices.text.startswith("One plate: ") and "nothing cheaper" not in prices.text
+
+
+def test_biryani_for_both(talk):
+    _, two = talk(
+        VEG | {"city": "Hyderabad", "budget": 800}, "veg thali for my parents", "ok then biryani for both"
+    )
+    assert sum(line["quantity"] for line in two.cart["lines"]) == 2
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview

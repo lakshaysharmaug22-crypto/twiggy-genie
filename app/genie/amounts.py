@@ -110,7 +110,12 @@ _SAME_AS = [
         " ",
     ),
     (re.compile(rf"\b{COUNT} (?:is|are) too (?:much|many)\b\W*"), "make it "),  # "3 is too much, 2"
-    (re.compile(r"\b(?:for )?(?:both|the two) of (?:us|them)\b|\b(?:hum|un) dono\b"), "for 2"),
+    (
+        re.compile(
+            r"\b(?:for )?(?:both|the two) of (?:us|them)\b|\b(?:hum|un) dono\b|\bfor both\b(?! (?:the|these|those|dishes))"
+        ),
+        "for 2",
+    ),
 ]
 _HOW_MANY = [
     re.compile(pattern)
