@@ -1945,6 +1945,133 @@ CHATS_15 = _set(
     },
 )
 
+CHATS_16 = _set(
+    "chats-16",
+    {
+        "hostel-night": (
+            _user("Pune", "nonveg", budget=400),
+            [
+                Line(
+                    "yaar it's so late and i'm starving, what can i get under 250?", (shows(max_price=250),)
+                ),
+                Line("the second one", (one_dish,)),
+                Line("add one more for my roommate", (plates(2, 2),)),
+                Line("done, send it", (ordered,), yes=True),
+            ],
+        ),
+        "tiffin-for-her": (
+            _user("Bengaluru", allergens=("tree_nut",), budget=500),
+            [
+                Line("something for my daughter's lunch, she can't handle spicy food", (shows(max_spice=2),)),
+                Line("does that have cashew in it?", (says("nut|cashew"),)),
+                Line("okay order one", (bill_or_order,), yes=True),
+            ],
+        ),
+        "team-lunch": (
+            _user("Hyderabad", "nonveg", budget=3000),
+            [
+                Line(
+                    "lunch for 8 people, 3 of them are vegetarian, around 2500 in total",
+                    (plates(8, 8, veg=3, max_total=2500),),
+                ),
+                Line("one of the vegetarians dropped out", (plates(7, 7, veg=2),)),
+                Line("what's the total now?", (total, plates(7, 7))),
+                Line("go ahead", (bill_or_order,), yes=True),
+            ],
+        ),
+        "spiciest-chicken": (
+            _user("Chennai", "nonveg", budget=700),
+            [
+                Line("give me the spiciest chicken you have", (shows("chicken"), spicy)),
+                Line("how spicy is it really?", (says("spice|spicy"),)),
+                Line("hmm my poor stomach, a milder one with chicken?", (shows("chicken"), milder)),
+                Line("ok that works", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "i-meant-two": (
+            _user("Delhi", budget=900),
+            [
+                Line("dal makhani and jeera rice", (cart(dal_makhani=1, jeera_rice=1),)),
+                Line("oh i meant two dal makhani", (cart(dal_makhani=2, jeera_rice=1),)),
+                Line("and skip the rice", (cart(dal_makhani=2),)),
+                Line("perfect, go ahead", (ordered,), yes=True),
+            ],
+        ),
+        "lactose": (
+            _user("Bengaluru", budget=600),
+            [
+                Line("paneer butter masala", (shows("paneer butter masala"),)),
+                Line(
+                    "wait, i'm lactose intolerant, is that a problem?",
+                    (says("dairy|milk"), nothing_with("paneer")),
+                ),
+                Line("okay, something else without milk then", (shows(no="dairy"),)),
+                Line("the first one is fine", (one_dish_or_order, shows(no="dairy")), yes=True),
+            ],
+        ),
+        "which-biryani": (
+            _user("Mumbai", "nonveg", budget=800),
+            [
+                Line(
+                    "mutton biryani or veg biryani, which one is better rated?",
+                    (shows("biryani"), says("rat")),
+                ),
+                Line("i'll go with the mutton", (cart(mutton_biryani=1),)),
+                Line("will it be here in 30 minutes?", (minutes, same_cart)),
+                Line("okay place the order", (ordered,), yes=True),
+            ],
+        ),
+        "galti-ho-gayi": (
+            _user("Delhi", budget=600),
+            [
+                Line("bhaiya do plate chole bhature laga do", (cart(chole_bhature=2),)),
+                Line("paise kitne hue?", (total, same_cart)),
+                Line("haan kar do", (ordered,), yes=True),
+                Line("arre galti ho gayi, order cancel kar do", (cancelled,)),
+            ],
+        ),
+        "roll-with-egg": (
+            _user("Bengaluru", "nonveg", ("egg",), 900),
+            [
+                Line(
+                    "masala dosa for me and a chicken kathi roll for my flatmate",
+                    (shows(no="egg"), says("egg|safety")),
+                    missing="chicken kathi roll",
+                ),
+                Line("fine, just mine then", (cart(masala_dosa=1),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "300-for-two": (
+            _user("Pune", budget=300),
+            [
+                Line("i have 300 for two people, what can you do?", (for_two(300),)),
+                Line("anything other than that?", (another_or_new, for_two(300))),
+                Line("ok the first", (plates(2, 2, max_total=300),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "what-else-there": (
+            _user("Hyderabad", "nonveg", budget=800),
+            [
+                Line("chicken biryani", (cart(chicken_biryani=1),)),
+                Line("what else do they have?", (choices, another_dish)),
+                Line("nah, just the biryani", (cart(chicken_biryani=1),)),
+                Line("order it", (ordered,), yes=True),
+            ],
+        ),
+        "the-other-way-round": (
+            _user("Chennai", budget=1200),
+            [
+                Line("2 idli and 1 medu vada", (cart(idli=2, medu_vada=1),)),
+                Line("actually the other way round, 1 idli and 2 vada", (cart(idli=1, medu_vada=2),)),
+                Line("is the idli spicy?", (says("spice|spicy|mild"), same_cart)),
+                Line("ok send it", (ordered,), yes=True),
+            ],
+        ),
+    },
+)
+
 SETS = {
     "chats": CHATS,
     "chats-2": CHATS_2,
@@ -1961,4 +2088,5 @@ SETS = {
     "chats-13": CHATS_13,
     "chats-14": CHATS_14,
     "chats-15": CHATS_15,
+    "chats-16": CHATS_16,
 }
