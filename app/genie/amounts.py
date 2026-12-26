@@ -22,7 +22,7 @@ def _number(word: str) -> int:
 
 # ------------------------------------------------------------ people
 
-_ONE_MORE = (
+SOMEONE = (
     r"(?:wife|husband|partner|girlfriend|boyfriend|gf|bf|mom|mum|mummy|mother|dad|papa|father|son|daughter|kid|child|"
     r"brother|sister|friend|roommate|flatmate|colleague|cousin|grandma|grandpa|grandmother|grandfather|neighbou?r|boss|"
     r"uncle|aunt|guest)"
@@ -31,12 +31,12 @@ _COMPANY = (
     r"(?:friends|guests|cousins|colleagues|roommates|others|buddies)"  # the one who writes eats with them
 )
 _SOMEBODY = re.compile(
-    rf"(?:\b(?:my|and|a|for) |, ?|^){_ONE_MORE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
+    rf"(?:\b(?:my|and|a|for) |, ?|^){SOMEONE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
     rf"(?P<for_them>\bfor (?:my )?)?\b{COUNT} (?:[a-z]+ ){{0,2}}(?P<many>{_COMPANY}|kids|children|brothers|sisters|sons|daughters)\b"
 )
 _AND_ME = re.compile(
     r"\b(?:me|i|us|we|myself)\s*(?:,|&|\+|\band\b|\baur\b)|(?:,|&|\+|\band|\baur) (?:me|i)\b(?=\W*(?:$|for\b|under\b))|"
-    rf"\b{_ONE_MORE} (?:and|&|aur) (?:i|me)\b(?!')|\bwith (?=(?:my |a )?(?:{COUNT} )?(?:[a-z]+ )?(?:{_ONE_MORE}|{_COMPANY})\b)|"
+    rf"\b{SOMEONE} (?:and|&|aur) (?:i|me)\b(?!')|\bwith (?=(?:my |a )?(?:{COUNT} )?(?:[a-z]+ )?(?:{SOMEONE}|{_COMPANY})\b)|"
     r"\b(?:coming|visiting|joining|over|dropping|staying)\b"
 )
 _ALL_OF_US = re.compile(
@@ -137,7 +137,7 @@ _SOME_OF_THEM = re.compile(rf"\b{COUNT} of (?:them|these|those|it)\b")
 def some_of_them(message: str) -> int | None:
     """'swap one of them for something mild' -> 1"""
     found = _SOME_OF_THEM.search(message.lower())
-    return _number(found[1]) if found else None
+    return _number(found[1]) if found else 1 if re.search(r"\b(?:mine|his|hers)\b", message.lower()) else None
 
 
 _FEWER = re.compile(
@@ -179,7 +179,7 @@ class Party:
 _KIND = r"(vegetarian|veg|jain|eggetarian)s?\b"  # a vegan needs more than a diet, so that counts for all
 _SOME_EAT = re.compile(
     rf"\b{COUNT}(?: (?:of|us|them|my|the|friends?|guests?|people|log|colleagues?|guys?|kids?|cousins?|roommates?))*"
-    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}| (?:\w+n't|do(?:es)? not) eat (?:meat|non ?-?veg)\b| (?=vegetarian){_KIND}|(?<=\d) {_KIND}(?=(?: (?:meals?|plates?|people|food|wal[ei]|log))?(?: ?(?:$|[,.;!?&]|and\b|aur\b|\d))))"
+    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}| (?:\w+n't|do(?:es)? not) eat (?:meat|non ?-?veg)\b| (?=vegetarian){_KIND}| {_KIND}(?= (?:meals?|people|persons?)\b)|(?<=\d) {_KIND}(?=(?: (?:meals?|plates?|people|food|wal[ei]|log))?(?: ?(?:$|[,.;!?&]|and\b|aur\b|\d))))"
 )
 
 

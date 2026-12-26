@@ -390,7 +390,11 @@ _SOONER = re.compile(
     r"^\W*(?:fast|quick(?:ly)?|asap|jaldi|hurry(?: up)?)\W*$"
 )
 _PER_HEAD = re.compile(
-    r"\bper (?:head|person|kid|child|plate|guest|friend)\b|\bsplit\b|\b(?:pay|owe|cost|much)\b.*\beach\b|\bek (?:ka|bande ka) kitna\b"
+    r"\bper (?:head|person|kid|child|guest|friend)\b|\bsplit\b|\b(?:pay|owe|cost|much)\b.*\beach\b|\bek (?:ka|bande ka) kitna\b"
+)
+_ONE_PLATE = re.compile(  # "how much is one?", with ten of them on the bill
+    r"\bhow much (?:is|for) (?:just )?(?:one|a|1)(?: plate| piece)?\W*$|\b(?:price|cost) (?:of|for) (?:one|1)\W*$|\bper (?:plate|piece)\b|"
+    r"\bek (?:plate )?(?:ka|ke|kitne) (?:kitna|kitne|ka)\W*$"
 )
 _WHOSE = re.compile(r"\bwhich\b.*\b(jain|veg|vegetarian|non[ -]?veg)\b")  # "which one is the jain one?"
 _WHY = re.compile(
@@ -398,7 +402,8 @@ _WHY = re.compile(
     r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bis (?:this|that|it) (?:the one|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
 )
 _HOW_FAR = re.compile(
-    r"\bhow (?:far|close|near)\b|\bdistance\b|\bwho (?:makes|made|cooks|sells) (?:it|this)\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b"
+    r"\bhow (?:far|close|near)\b|\bdistance\b|\bwho (?:makes|made|cooks|sells) (?:it|this)\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b|"
+    r"\b(?:which|what) (?:restaurant|place|kitchen) (?:is|makes) (?:it|this|that)\b"
 )
 _IN_IT = re.compile(
     r"\b(?:it|this|that|these|they|first one|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|toh? nahi|(?:ok|okay|fine) for|right(?=\W*$)|"
@@ -412,6 +417,11 @@ _ELSEWHERE = re.compile(
     r"\b(?:different|another|other|not (?:from )?(?:this|that)) (?:restaurants?|places?|kitchens?)\b"
     r"|\b(?:kisi aur|dusre|doosre|dusri|doosri) (?:restaurant|jagah)\b"
 )
+
+
+@_when(lambda s: s.lines and _ONE_PLATE.search(s.text))
+async def one_plate(desk: Desk, scene: Scene) -> str:
+    return phrases.one_plate(scene.lines, desk.memory.hinglish)
 
 
 @_when(lambda s: s.lines and _PER_HEAD.search(s.text))
@@ -462,10 +472,46 @@ async def how_far(desk: Desk, scene: Scene) -> str:
     return phrases.how_far(menu.data["restaurant"], desk.memory.hinglish)
 
 
+_HAS_MEAT = re.compile(  # "does it have chicken in it?", with an egg biryani on the bill
+    r"\b(?:does|has|is) (?:it|this|that)\b.*\b(?:meat|chicken|mutton|fish|beef|pork)\b|"
+    r"\b(?:meat|chicken|mutton|fish|beef|pork) in (?:it|this|that|there)\b"
+)
+
+
+@_when(lambda s: s.lines and _HAS_MEAT.search(s.text))
+async def has_meat(desk: Desk, scene: Scene) -> str:
+    return phrases.labels(scene.lines)
+
+
+_HOURS = re.compile(
+    r"\b(?:opening |closing )?(?:hours|timings?)\b|\b(?:open|closed|close|closing)\b.*\b(?:till|until|late|now|when)\b|"
+    r"\b(?:when|till|until|still|kab)\b.*\b(?:open|close|closes|closing|khul\w*|band)\b"
+)
+
+
+@_when(lambda s: s.lines and ASKS.search(s.text) and _HOURS.search(s.text))
+async def hours(desk: Desk, scene: Scene) -> str:
+    menu = await desk.hands.use("get_menu", {"restaurant_id": desk.hands.cart_restaurant}, desk.heard)
+    return phrases.hours(menu.data["restaurant"], desk.memory.hinglish)
+
+
+_IT = re.compile(
+    r"\b(?:does|has|is) (?:it|this|that)\b|\bin (?:it|this|that)\b|\bis ?me(?:in)?\b|\bhai (?:kya|na)\b"
+)
+_NOT_FOR_JAINS = {"onion", "garlic", "aloo"}
+
+
 @_when(
-    lambda s: (s.about_cart or s.offered) and ASKS.search(s.text) and _IN_IT.search(s.text) and s.not_labelled
+    lambda s: (
+        s.not_labelled
+        and ASKS.search(s.text)
+        and ((s.lines and _IT.search(s.text)) or ((s.about_cart or s.offered) and _IN_IT.search(s.text)))
+    )
 )
 async def nobody_labels_that(desk: Desk, scene: Scene) -> str:
+    jain = scene.lines and all(line["jain_friendly"] for line in scene.lines)
+    if jain and set(scene.not_labelled) <= _NOT_FOR_JAINS:
+        return phrases.jain_friendly(len(scene.lines), desk.memory.hinglish)
     return phrases.not_labelled(scene.not_labelled, desk.memory.hinglish)
 
 
@@ -521,18 +567,7 @@ async def contains(desk: Desk, scene: Scene) -> str:
     return f"{said} {phrases.without_it(len(menu[:2]), desk.memory.hinglish)}"
 
 
-_HAS_MEAT = re.compile(  # "does it have chicken in it?", with an egg biryani on the bill
-    r"\b(?:does|has|is) (?:it|this|that)\b.*\b(?:meat|chicken|mutton|fish|beef|pork)\b|"
-    r"\b(?:meat|chicken|mutton|fish|beef|pork) in (?:it|this|that|there)\b"
-)
-
-
-@_when(
-    lambda s: (
-        (s.about_cart and asks_about_it(s.text) and _FACT.search(s.text))
-        or (s.lines and _HAS_MEAT.search(s.text))
-    )
-)
+@_when(lambda s: s.about_cart and asks_about_it(s.text) and _FACT.search(s.text))
 async def facts(desk: Desk, scene: Scene) -> str:
     return phrases.labels(scene.lines)
 

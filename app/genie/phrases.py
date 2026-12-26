@@ -184,6 +184,21 @@ def kitchens(cuisines: set[str], city: str, hinglish: bool) -> str:
     return f"In {city} you can order {names} right now. Which one would you like?"
 
 
+def hours(place: dict, hinglish: bool) -> str:
+    now = (
+        "khula"
+        if place["is_open"] and hinglish
+        else "open"
+        if place["is_open"]
+        else "band"
+        if hinglish
+        else "closed"
+    )
+    if hinglish:
+        return f"{place['name']} abhi {now} hai. Timing: {place['open_hours']}."
+    return f"{place['name']} is {now} now. Its hours are {place['open_hours']}."
+
+
 def open_now(count: int, city: str, hinglish: bool) -> str:
     if hinglish:
         return f"{city} mein abhi {count} restaurant khule hain jahan aapke liye kuch hai. Kaunsa chahiye?"
@@ -313,6 +328,13 @@ def not_labelled(foods: list[str], hinglish: bool) -> str:
     return f"Restaurants do not label {names}, so I can't say. Please check with them."
 
 
+def jain_friendly(dishes: int, hinglish: bool) -> str:
+    """ "Does it have potato?" about dishes that are all Jain friendly."""
+    if hinglish:
+        return f"Restaurant {'ise' if dishes == 1 else 'inhe'} Jain friendly batata hai, yaani bina pyaaz, lehsun aur aloo ke."
+    return f"The restaurant calls {'it' if dishes == 1 else 'them'} Jain friendly, so no onion, garlic or potato."
+
+
 def last_order(order: dict, hinglish: bool) -> str:
     """ "What did I order?" with the dishes in the answer, because an order number tells nobody anything."""
     place, total = order["restaurant_name"], rupees(order["total"])
@@ -340,6 +362,11 @@ def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str
         else []
     )
     return f"{' '.join(said)} If the allergy is serious, please ask the restaurant too."
+
+
+def one_plate(lines: list[dict], hinglish: bool) -> str:
+    prices = ", ".join(f"{line['name']} {rupees(line['unit_price'])}" for line in lines)
+    return f"Ek plate: {prices}." if hinglish else f"One plate: {prices}."
 
 
 def per_head(cart: dict, people: int, hinglish: bool) -> str:

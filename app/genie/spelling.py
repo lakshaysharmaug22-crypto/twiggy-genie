@@ -8,6 +8,8 @@ import difflib
 import re
 import unicodedata
 
+from app.genie.foods import end_the_rule
+
 _PICTURES = {
     "🍕": "pizza", "🍔": "burger", "🍜": "noodles", "🍝": "pasta", "🍚": "rice", "🥗": "salad", "🍗": "chicken", "🍤": "prawns",
     "🦐": "prawns", "🐟": "fish", "🦀": "crab", "🍰": "dessert", "🍨": "dessert", "🍮": "dessert", "🌶": "spicy", "☕": "coffee",
@@ -120,10 +122,12 @@ def tidy(message: str) -> str:
     text = re.sub(r"([A-Za-z])\1{2,}", r"\1", text)  # "yesss plsss"
     for said, meant in _SAME_AS:
         text = said.sub(meant, text)
-    return text
+    return end_the_rule(text)
 
 
 def _without_pictures(message: str) -> str:
+    message = re.sub(r"(?<=\w)\s*\n\s*", ". ", message.strip())
+    message = re.sub(r"(?<=[^\W\d]) +[-–—]+ +(?=\w)", ", ", message)  # "no nuts - egg biryani"
     for picture, word in _PICTURES.items():
         message = message.replace(picture, f" {word} ")
     return " ".join(re.sub(r"[\ufe0f\u200d\U0001f3fb-\U0001f3ff()\[\]\"“”*]", " ", message).split())

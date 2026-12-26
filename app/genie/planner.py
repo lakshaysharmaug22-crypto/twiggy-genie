@@ -27,6 +27,7 @@ from app.genie.words import (
     clauses,
     cuisine_named,
     eat_differently,
+    is_meat,
     is_vague,
     listen,
     points_back,
@@ -208,8 +209,8 @@ async def _edit(desk: Desk, text: str) -> str | None:
         return await _swap(desk, swap[1], swap[2], text)
     if new and food_words(new[1] or new[2]):
         return await _swap(desk, "", new[1] or new[2], text)
-    if _wishes(text) and not food_words(text):
-        return await _swap(desk, "", text, text)
+    if _wishes(text) and all(map(desk.on_bill, foods)):  # "too expensive", "the crab is too expensive"
+        return await _swap(desk, " ".join(foods), "" if foods else text, text)
     rather = rather and not any(map(desk.on_bill, foods))  # "I mean idli and dosa both"
     if (rather or _ANOTHER.search(text)) and foods and not adds(text):
         return await _swap(desk, "", " ".join(foods), text)  # "not that one, another paneer"
@@ -231,6 +232,10 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     if not wanted and desk.asked_for(line["name"]):
         # "paneer", and then "less spicy": still paneer, if they have a milder one
         choices = [dish for dish in choices if desk.asked_for(dish["name"])] or choices
+    same = desk.on_bill(wanted) if wanted else None
+    if not choices and same and same is not line:  # "swap the paneer one for another veg biryani"
+        plates = same["quantity"] + line["quantity"]
+        return await change_amounts(desk, [(line, 0), (same, plates)])
     if choices:
         best = _closest_to(line, choices, less)
         change = {
@@ -331,7 +336,9 @@ async def _order(desk: Desk, text: str, many: int | None) -> str:
     if named:
         if eat_differently(text):  # "he's vegetarian, I want chicken": one of each
             theirs = "jain" if "jain" in split_words(text) else "veg"
-            named, many = [*((food, amount or 1) for food, amount in named), (theirs, 1)], None
+            named, many = [(food, amount or 1) for food, amount in named], None
+            if all(is_meat(food) for food, _ in named):  # and no "paneer for him"
+                named.append((theirs, 1))
         return await _get(desk, text, named, many)
     if unwanted := not_wanted(text):
         return await _anything_but(desk, unwanted, many or 1)
@@ -432,6 +439,11 @@ async def _refine(desk: Desk, text: str) -> str:
         # "ok leave that, place the order" is no plain yes, so the bill once more
         desk.hands.cart_changed = True
         return ""
+    if listen(text) != Heard() and len(lines) == 1 and desk.asked_for(name := base_name(lines[0]["name"])):
+        found = (await desk.hands.use("search_restaurants", {"query": name}, desk.heard)).data
+        if found["exact_match"] and found["restaurants"]:
+            # "butter chicken", and then "from a place rated 4+": still butter chicken
+            return await _get(desk, text, [(name.lower(), None)], None)
     found = (await desk.hands.use("search_restaurants", {"sort_by": sort_by(text)}, desk.heard)).data
     have = {base_name(line["name"]) for line in lines}
     others = [d for d in different_dishes(found["restaurants"], 6) if base_name(d["name"]) not in have]

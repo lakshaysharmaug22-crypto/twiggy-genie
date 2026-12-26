@@ -2,6 +2,7 @@
 
 import json
 from datetime import datetime
+from itertools import permutations, product
 from pathlib import Path
 
 import pytest
@@ -370,6 +371,8 @@ def test_only_food_is_searched_for(message, dishes):
         ("2 dosa 1 medu vada 1 filter coffee", [("dosa", 2), ("medu vada", 1), ("coffee", 1)]),
         ("gulab jamun 4", [("gulab jamun", 4)]),
         ("dosa from Sweet Corner 85", [("dosa sweet corner 85", None)]),
+        ("gulab jamun and rasmalai, 2 each", [("gulab jamun", 2), ("rasmalai", 2)]),
+        ("order for 3: two veg biryanis and one paneer biryani", [("veg biryani", 2), ("paneer biryani", 1)]),
     ],
 )
 def test_each_dish_has_its_own_amount(message, dishes):
@@ -547,6 +550,7 @@ def test_yes_and_no_in_devanagari():
         ("second one but less spicy", None),
         ("2", 1),
         ("option 3", 2),
+        ("I'll go with 3", 2),
         ("two dosas", None),
         ("yes", None),
     ],
@@ -767,6 +771,7 @@ def test_some_questions_have_a_fixed_answer(message, topic, rest):
         ("4 people, 1 jain", 4, {"jain": 1}),
         ("dinner for four with one vegetarian", 4, {"veg": 1}),
         ("3 veg meals and 1 chicken", 4, {"veg": 3}),
+        ("one non veg meal and one jain meal", 2, {"jain": 1}),
         ("one veg biryani and one chicken biryani", None, None),
         ("two biryanis, both veg and non veg", 2, {"veg": 1}),
         ("my wife is vegetarian, dinner for two", None, None),  # then both get something vegetarian
@@ -786,6 +791,69 @@ def test_a_party_where_some_eat_differently(message, people, diets):
 )
 def test_typing_mistakes_in_words_that_matter(typed, meant):
     assert tidy(typed) == meant
+
+
+@pytest.mark.parametrize(
+    ("message", "avoid", "dishes"),
+    [
+        ("no nuts, egg biryani please", ["peanut", "tree_nut"], ["egg biryani"]),
+        ("I'm allergic to eggs: 2 butter chicken", ["egg"], ["butter chicken"]),
+        ("no peanuts and paneer biryani", ["peanut"], ["paneer biryani"]),
+        ("allergic to peanuts - dal makhani", ["peanut"], ["dal makhani"]),
+        ("allergic to peanuts paneer butter masala", ["peanut"], ["paneer butter masala"]),
+        ("I'm allergic to peanuts, dal and milk", ["peanut", "dal", "dairy"], []),
+        ("allergic to kiwi, egg or custard please", ["kiwi", "egg", "custard"], []),
+        ("no nuts, peanut butter", ["peanut", "tree_nut"], []),
+    ],
+)
+def test_where_a_rule_ends_and_a_dish_begins(message, avoid, dishes):
+    assert sorted(listen(tidy(message)).avoid) == sorted(avoid)
+    assert food_words(tidy(message)) == dishes
+
+
+def test_every_way_to_put_a_rule_and_a_dish_in_one_message():
+    rules = {
+        "no peanuts": ["peanut"],
+        "I can't have dairy": ["dairy"],
+        "I don't eat egg": ["egg"],
+        "I'm allergic to gluten": ["gluten"],
+        "my son is allergic to shellfish and soy": ["shellfish", "soy"],
+        "mujhe peanut se allergy hai": ["peanut"],
+        "I have a nut allergy": ["peanut", "tree_nut"],
+    }
+    joined = [
+        ", ",
+        ". ",
+        "; ",
+        ": ",
+        " - ",
+        "\n",
+        " and ",
+        " so ",
+        ", give me ",
+        ", can i get ",
+        " but i want ",
+        ", maybe ",
+    ]
+    dishes = [
+        "egg biryani",
+        "paneer biryani",
+        "butter chicken",
+        "masala dosa",
+        "kung pao chicken",
+        "fish fry",
+        "idli",
+    ]
+    for (rule, avoid), joint, dish in product(rules.items(), joined, dishes):
+        message = tidy(f"{rule}{joint}{dish}")
+        assert (sorted(listen(message).avoid), food_words(message)) == (avoid, [dish]), message
+
+
+def test_a_list_of_allergies_never_loses_one():
+    foods = "peanuts milk eggs prawns soy wheat cashews fish dal kiwi chocolate paneer rice".split()
+    for one, two, three in permutations(foods, 3):
+        for message in (f"I'm allergic to {one}, {two} and {three}", f"no {one}, {two} or {three} please"):
+            assert set(listen(message).avoid) <= set(listen(tidy(message)).avoid), message
 
 
 DOSA = {"dish_id": "D1", "name": "Masala Dosa (Large)", "quantity": 1}

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-from app.genie.amounts import NUMBER_WORDS, party, quantity, without_people
+from app.genie.amounts import NUMBER_WORDS, SOMEONE, party, quantity, without_people
 from app.places import INDIA
 from app.rules.food import ALLERGEN_WORDS, KNOWN_ALLERGENS, OTHER_FOODS, Diet, read_allergens, stricter
 from app.services.catalog import CUISINE_WORDS, FILLER, SPICY, SPICY_WORDS, split_words
@@ -144,36 +144,36 @@ def _any_of(*lists) -> str:
 
 _AND = r"\s*(?:,|and|or|&|aur|ya)\s*"
 _THING = rf"(?:any |the |tree[ -])?(?:{_any_of(*ALLERGEN_WORDS.values(), OTHER_FOODS)})s?"
-_LIST = rf"{_THING}(?:{_AND}(?:no |any )?{_THING})*"
+FOOD_LIST = rf"{_THING}(?:{_AND}(?:no |any )?{_THING})*"
 # "Peanut and egg allergy". But "butter chicken, egg allergy" wants the chicken, so only what restaurants label counts.
 _LIST_BEFORE = rf"(?:(?:{_any_of(*ALLERGEN_WORDS.values())})s?{_AND})*{_THING}"
-_AVOID_BEFORE = re.compile(
-    rf"\b(?:no(?: traces? of)?|neither|nor|without|avoid|skip|bina|minus|zero|hold|leave out|away from|free (?:of|from)|"
-    rf"cut(?:ting)? out|g[ai]ve(?:n)? up|(?:sensitive|reacts?(?: badly)?|anaphylactic) to|(?:i'm|i am|he's|she's|is) off|"
-    rf"(?:nothing|none|not)(?: that| which)? (?:with|ha[sv]e?|contain\w*|include\w*)|"
-    rf"(?:\w+n't|cannot|not|never)(?: ever| really)? (?:eats?|have|contain|include|like|want|do|digest|tolerate|take|put|add|use))"
-    rf"\s+({_LIST})\b"
+AVOIDS = (
+    r"\b(?:no(?: traces? of)?|neither|nor|without|avoid|skip|bina|minus|zero|hold|leave out|away from|free (?:of|from)|"
+    r"cut(?:ting)? out|g[ai]ve(?:n)? up|(?:sensitive|reacts?(?: badly)?|anaphylactic) to|(?:i'm|i am|he's|she's|is) off|"
+    r"(?:nothing|none|not)(?: that| which)? (?:with|ha[sv]e?|contain\w*|include\w*)|"
+    r"(?:\w+n't|cannot|not|never)(?: ever| really)? (?:eats?|have|contain|include|like|want|do|digest|tolerate|take|put|add|use))"
 )
+_AVOID_BEFORE = re.compile(rf"{AVOIDS}\s+({FOOD_LIST})\b")
 _AVOID_AFTER = re.compile(
     rf"\b({_LIST_BEFORE})\s*-?\s*(?:free|(?:wal[aei] )?(?:nahi|nahin|mat)|(?:is|are) (?:a )?(?:no|problem|off limits|(?:bad|not good) for)|"
     rf"(?:makes?|gives?) (?:me|him|her)|(?:can|could|will|would|might) kill me|upsets? my \w+|(?:doesn't|don't) (?:suit|agree))\b"
 )
 # "Does it have soy? I can't have that", "if it has soy, change it": a question that says no as well.
 _ASKED_AND_REFUSED = re.compile(
-    rf"\b(?:have|has|got|contains?|there|any|isme(?:in)?) ({_LIST})\b[^?]*\?\W*(?:[\w']+,? ){{0,3}}"
+    rf"\b(?:have|has|got|contains?|there|any|isme(?:in)?) ({FOOD_LIST})\b[^?]*\?\W*(?:[\w']+,? ){{0,3}}"
     rf"(?:(?:can't|cannot|don't|doesn't|won't)(?: \w+)? (?:it|that|them|those|any)|rather not|(?:hope|then) (?:no|not)|avoids?|"
     rf"nahi (?:kha|chal)\w*|something else|without (?:it|that|them))\b|"
-    rf"\bif (?:it|this|that|there)(?: \w+){{0,2}} (?:has|have|is|contains?) (?:any )?({_LIST})\b"
+    rf"\bif (?:it|this|that|there)(?: \w+){{0,2}} (?:has|have|is|contains?) (?:any )?({FOOD_LIST})\b"
 )
-SOMETHING_IN_IT = re.compile(rf"\b(?:have|has|contains?|there) {_LIST}(?=\W*\?|\W*$| in\b)")
+SOMETHING_IN_IT = re.compile(rf"\b(?:have|has|contains?|there) {FOOD_LIST}(?=\W*\?|\W*$| in\b)")
 _HAS_ALLERGY = re.compile(
     rf"\b({_LIST_BEFORE})\s*-?\s*(?:to my (?:allerg(?:y|ies)|profile)|allergy|allergies|allergic|intolerant|intolerance|"
     rf"se allergy)\b|\b(?=(co?eliac)\b)"
 )
 _ALLERGIC = re.compile(r"(?<!not )(?<!no )\ballerg(?:ic|y)\b")  # "does it have nuts? I'm allergic"
-_ALLERGIC_TO = re.compile(r"\b(?:allergic to|allergy to|allergy of|intolerant to)\b")
+ALLERGIC_TO = re.compile(r"\b(?:allergic to|allergy to|allergy of|intolerant to)\b")
 _JOINERS = {",", "&", "and", "or", "aur", "ya"}
-_JOINED = re.compile(r",|&|\band\b|\bor\b|\baur\b|\bya\b")
+JOINED = re.compile(r",|&|\band\b|\bor\b|\baur\b|\bya\b")
 _SENTENCE_GOES_ON = set(
     """
     . ! ? ; get give order i im me want need please find show make suggest so but can could would today
@@ -189,7 +189,7 @@ def _allergic_to(text: str) -> tuple[list[str], str]:
     'i am allergic to mustard and sesame, get me a dosa' -> ['mustard', 'sesame'], 'i am , , get me a dosa'
     """
     foods: list[str] = []
-    while found := _ALLERGIC_TO.search(text):
+    while found := ALLERGIC_TO.search(text):
         items: list[list[str]] = [[]]
         end = found.end()
         for token in re.finditer(r"[a-z]+|[,&.!?;]", text[found.end() :]):
@@ -271,20 +271,36 @@ _MEAT = re.compile(
     r"\b(?:meat|chicken|mutton|(?:sea ?)?fish|seafood|prawns?|crab|eggs?|rogan josh|non ?-?veg)\b"
 )
 _FOR_SOMEONE_ELSE = re.compile(
-    r"\b(?:she|he|they|wife|husband|mom|mum|mother|dad|father|friends?|kids?|son|daughter|brother|sister|girlfriend|"
-    r"boyfriend|roommate|colleague|(?:one|two|some|\d) of (?:us|them))"
-    r"(?:(?:'s| is| are| eats?)? (?:a |an |pure |only )*(?:veg|vegetarian|vegan|jain|eggetarian)\b|"
+    rf"\b(?:she|he|they|parents|family|{SOMEONE}s?|(?:one|two|some|\d) of (?:us|them))"
+    r"(?:(?:'s|'ll| will| only)?(?: is| are| eats?| wants?| needs?| prefers?| gets?| have| takes?)? (?:a |an |pure |only |something |anything )*(?:veg|vegetarian|vegan|jain|eggetarian)\b|"
     rf" (?:doesn't|does not|don't|do not|can't|won't) (?:eat|like|have|want) (?:any )?{_MEAT.pattern})|"
-    r"\b(?:veg|vegetarian|vegan|jain)(?: [a-z]+){0,2} for (?:her|him|them|my [a-z]+)\b|"
+    r"(?<!non )(?<!non-)\b(?:veg|vegetarian|vegan|jain)(?: [a-z]+){0,2} for (?:me|her|him|them|my [a-z]+)\b|"
     r"\b(?:and|aur|plus) (?:something|anything|one|1|ek|kuch) (?:pure )?(?:veg|vegetarian|vegan|jain)"
     r"(?= (?:dish|thing|item|one|too|also|please|for)\b|\W*$)"
 )
 
 
+# "Not even eggs", "she can't stand chicken", "is there egg in it?" and "chicken nahi khata" wish for no meat.
+_NO_WISH_FOR_MEAT = re.compile(
+    rf"\b(?:not even|never|hates?|dislikes?|\w+n't(?! mind)|(?:is|are) there|does (?:it|this|that))\b[^.,;!?]*?{_MEAT.pattern}|"
+    rf"{_MEAT.pattern}\W*(?:free|nahi|nahin|mat)\b|\bavoid\W+(?:and|or|nor|aur|ya) {_MEAT.pattern}(?! for\b)"
+)
+
+
+def only_foods_to_avoid(text: str) -> bool:
+    """ "Milk", "eggs please": what may follow in "I'm allergic to nuts, milk ...", and no "make it quick"."""
+    return any(food in KNOWN_ALLERGENS or food in OTHER_FOODS for food in read_allergens([text]))
+
+
 def eat_differently(message: str) -> bool:
     # "so no chicken" is not a wish for chicken
-    text = _AVOID_BEFORE.sub(" ", message.lower().replace("’", "'"))
-    return bool(_FOR_SOMEONE_ELSE.search(text) and _MEAT.search(_FOR_SOMEONE_ELSE.sub(" ", text)))
+    text = _AVOID_BEFORE.sub(" avoid ", message.lower().replace("’", "'"))
+    rest = _NO_WISH_FOR_MEAT.sub(" ", _FOR_SOMEONE_ELSE.sub(" ", text))
+    return bool(_FOR_SOMEONE_ELSE.search(text) and _MEAT.search(rest))
+
+
+def is_meat(food: str) -> bool:
+    return bool(_MEAT.search(food))
 
 
 def _wants_veg(text: str) -> bool:
@@ -322,7 +338,7 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
         diet = "eggetarian"
     named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(wishes)]
     named += [m[1] or m[2] for p in (_HAS_ALLERGY, _ASKED_AND_REFUSED) for m in p.finditer(everything)]
-    things = [re.sub(r"^(?:any|the|no)\s+", "", t.strip()) for n in named for t in _JOINED.split(n)]
+    things = [re.sub(r"^(?:any|the|no)\s+", "", t.strip()) for n in named for t in JOINED.split(n)]
     avoid.extend(read_allergens([*things, *_allergic_to(everything)[0]]))
     if not avoid and _ALLERGIC.search(everything):
         avoid = [a for a in read_allergens([everything]) if a in KNOWN_ALLERGENS]
@@ -576,11 +592,14 @@ _ORDINALS = {
 _AROUND_CHOICE = set(
     "the one ones option number wala wali dish plate plates portion portions x ll with instead add cart".split()
 )
-_BY_NUMBER = re.compile(r"\W*(?:(?:option|number|no) ?)?([1-3])\W*")  # "2", under three dishes to choose from
+# "2" or "I'll go with 3", under three dishes to choose from
+_BY_NUMBER = re.compile(r"\W*(?:(?:ok|i'll|go with|pick|choose)\W+)*(?:(?:option|number|no) ?)?([1-3])\W*")
 
 
 def ordinal(message: str) -> int | None:
     """'does the first one have milk?' -> 0, 'and the last one?' -> -1. None when it names none or several."""
+    if number := re.search(r"\b(?:number|option) ?([1-3])\b", message.lower()):
+        return int(number[1]) - 1
     places = {_ORDINALS[w] for w in re.findall(r"[a-z]+|\d+(?:st|nd|rd)", message.lower()) if w in _ORDINALS}
     return places.pop() if len(places) == 1 else None
 

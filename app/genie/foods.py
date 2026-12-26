@@ -7,8 +7,17 @@ every unknown word counted as a dish.
 import re
 from collections.abc import Iterator
 
-from app.genie.amounts import NUMBER_WORDS, party, quantity
-from app.genie.words import SOMETHING_IN_IT, without_rules
+from app.genie.amounts import COUNT, NUMBER_WORDS, party, quantity, without_people
+from app.genie.words import (
+    ALLERGIC_TO,
+    AVOIDS,
+    FOOD_LIST,
+    JOINED,
+    SOMETHING_IN_IT,
+    only_foods_to_avoid,
+    without_rules,
+)
+from app.rules.food import ALLERGEN_WORDS, OTHER_FOODS
 from app.services.catalog import CUISINE_WORDS, SIZES, closest_spelling, split_words
 
 # Every word in a dish name on Twiggy's menus, and the cuisines. A test compares this with the dataset.
@@ -49,11 +58,12 @@ _PLACE = re.compile(  # "Dosa Junction 7", with or without its number, and cuisi
     r"\b(?:north|south) indian\b|\bstreet food\b|\b(?:biryani|chaat|coastal|desi|dosa|dragon|green|grill|masala|royal|spice|sweet|tadka|tiffin|urban) "
     r"(?:cafe|co|corner|darbar|express|house|hub|junction|kitchen|point)\b(?: \d+)?"
 )
-_AND = re.compile(r",|\+|&|\band\b|\baur\b|\bwith\b|\bor\b")
+_AND = re.compile(r"[.!?](?=\s)|,|\+|&|\band\b|\baur\b|\bwith\b|\bor\b")
 _NEXT_ONE = re.compile(  # "2 dosas 1 filter coffee"
     rf"(?<=[a-z])\s+(?=(?:\d{{1,2}}|{'|'.join(NUMBER_WORDS)})\s+(?:plates? (?:of )?)?([a-z]+)(?: ([a-z]+))?)"
 )
 _AMOUNT_LAST = re.compile(r"[a-z] (\d{1,2})\W*$")  # "gulab jamun 4"
+_EACH = re.compile(rf"\b{COUNT} (?:plates? )?(?:of )?each\b")  # "gulab jamun and rasmalai, 2 each"
 
 
 def as_food(word: str) -> str | None:
@@ -64,6 +74,46 @@ def as_food(word: str) -> str | None:
         return plain if plain in known else None
     close = closest_spelling([plain], ON_MENUS)
     return " ".join(close) if set(close) <= ON_MENUS else None
+
+
+# What somebody may be allergic to. On the menus are also dal, fruit and the like, which nobody labels.
+_AVOIDED = {word for words in ALLERGEN_WORDS.values() for word in words} | set(OTHER_FOODS)
+_AVOIDED_TOO = set("dal fruit chocolate lemon custard millet quinoa chilli masala sprout chole salad".split())
+_ONE_PLEASE = re.compile(r"\b(?:please|pls|plz|chahiye|an?|one|two|ek|do|\d+)\b")
+_RULE = re.compile(rf"(?P<no>{AVOIDS})\s+|{ALLERGIC_TO.pattern}\s+")
+_GAP = re.compile(r"\s*(?P<joiner>[,:&]|\band\b|\baur\b)\s*|\s+")
+
+
+def _names_a_dish(text: str, after_a_comma: bool = True) -> bool:
+    """ "Egg biryani", "butter chicken", "idli" and "dal please" are dishes. "Egg", "dal" and "peanut butter" may be
+    one more thing that somebody can't eat."""
+    words = split_words(text)
+    if not words or words[0] in _AVOIDED - ON_MENUS or re.search(r"\b(?:no|not|without|bina)\b|n't\b", text):
+        return False  # "garlic masala dosa"
+    foods = {word for word in words if word in ON_MENUS | DIET_WORDS}
+    if foods - _AVOIDED - _AVOIDED_TOO or "butter masala" in text:  # nobody is allergic to a "biryani"
+        return True
+    if not after_a_comma or not foods - _AVOIDED:
+        return (
+            after_a_comma and "butter" in foods and len(foods) > 1 and "peanut" not in foods
+        )  # butter chicken
+    return len(foods) > 1 or bool(_ONE_PLEASE.search(text))
+
+
+def end_the_rule(message: str) -> str:
+    """ "No nuts, egg biryani please": the biryani is no part of what they avoid, so a full stop goes in between."""
+    text = message.lower().replace("’", "'")
+    for rule in _RULE.finditer(text):
+        sentence = re.split(r"[.!?;]", text[rule.end() :])[0]
+        for gap in _GAP.finditer(sentence):
+            avoided, (dish, *more) = sentence[: gap.start()], JOINED.split(sentence[gap.end() :])
+            if rule["no"] and not (gap["joiner"] and re.fullmatch(FOOD_LIST, avoided)):
+                continue
+            goes_on = any(only_foods_to_avoid(item) and not _names_a_dish(item) for item in more)
+            if _names_a_dish(dish, bool(gap["joiner"])) and not goes_on:
+                start = rule.end()
+                return f"{message[: start + gap.start()]}. {message[start + gap.end() :]}"
+    return message
 
 
 def _one_by_one(text: str) -> Iterator[str]:
@@ -114,7 +164,12 @@ def dishes_named(message: str) -> list[tuple[str, int | None]]:
         if foods or places:
             name = " ".join(dict.fromkeys([*foods, *places])).replace("icecream", "ice cream")
             last = _AMOUNT_LAST.search(_PLACE.sub(" ", part))
-            dishes.append((name, quantity(part.strip()) or (int(last[1]) if last else None)))
+            # "For 3: two biryanis" is two biryanis
+            alone = [quantity(piece) for piece in re.split(r"[;:]", without_people(part))]
+            many = next(filter(None, alone), None) or quantity(part.strip())
+            dishes.append((name, many or (int(last[1]) if last else None)))
+    if each := _EACH.search(text):
+        dishes = [(name, NUMBER_WORDS.get(each[1]) or int(each[1])) for name, _ in dishes]
     # "Grilled chicken, high protein" is one dish. "A dosa and a dessert" is two
     return [dish for dish in dishes if len(dishes) == 1 or dish[0] not in ("healthy", "light", "halka")]
 

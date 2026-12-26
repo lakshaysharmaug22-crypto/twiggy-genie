@@ -124,9 +124,9 @@ HEALTH = Topic(
 )
 NOTES = Topic(
     _any(
-        rf"\b(?:with |add |put )?extra (?:[a-z]+ )?(?:cheese|chutney|gravy|raita|sauce|ketchup|salt|coriander|cutlery|ghee|butter){_END}",
-        r"\bmake (?:it|them) (?:a (?:bit|little) )?(?:less |not (?:too )?|extra |more )?(?:oily|salty|crispy|crunchy|hot)\b|\bless (?:oil|salt)\b",
-        r"\b(?:no|without) (?:oil|salt|coriander|cutlery|ice|spoons?|napkins?|tissues?)\b",
+        rf"\b(?:with |add |put )?extra (?:[a-z]+ )?(?:cheese|chutney|sambar|gravy|raita|sauce|ketchup|salt|coriander|cutlery|ghee|butter){_END}",
+        r"\bmake (?:it|them) (?:a (?:bit|little) )?(?:less |not (?:too )?|extra |more )?(?:oily|salty|crispy|crunchy|hot)\b|\bless (?:oil|salt)y?\b",
+        r"\b(?:no|without) (?:oil|salt|coriander|cutlery|ice|spoons?|napkins?|tissues?)\b|\bone (?:[a-z]+ ){1,3}extra (?:spicy|crispy)\b",
         r"\b(?:extra |zyada |kam |thoda )?(?:spicy|teekha|tikha|masala|crispy|namak) (?:kar|bana|daal|dal)(?: ?ke| ?kar| ?na| ?do)?(?: (?:bhej\w*|dena|do))?\b",
         rf"\b(?:tell|ask) (?:the |your )?(?:{_RIDER})\b{_REST}",
         rf"\bleave (?:it|the (?:food|order|bag|parcel)) (?:at|with|outside|near|by)\b{_REST}",
@@ -177,7 +177,7 @@ FRIENDS = Topic(
         rf"\b(?:share|send)(?: [a-z]+){{0,3}}? (?:cart|link)\b(?: (?:with|to) (?:my )?(?:{_FRIENDS}))?|"
         rf"\b(?:give me |send me |get )?(?:an? |the )?link (?:for|to) (?:my )?(?:{_FRIENDS})\b",
         rf"\b(?:can|could|let|how (?:do|can)) (?:my |our )?(?:{_FRIENDS})\b[^.!?]*\b(?:add|join|pick|choose)\b[^.!?]*",
-        rf"\border together\b|\border with (?:my )?friends\b|\binvite (?:my )?(?:{_FRIENDS})\b",
+        rf"\border together\b|\border with (?:my )?friends\b|\b(?:invite|add) (?:my |a )?(?:{_FRIENDS})\b(?: to (?:the|my|this) [a-z]+)?",
     ),
     "To order together, put one dish in your cart and tap 'Order with friends', the people icon at the top. They add theirs from their own phones.",
     "Saath order karne ke liye ek dish cart mein daaliye aur upar logon wale icon, 'Order with friends', par tap kijiye. Sab apne phone se jod sakte hain.",
@@ -202,7 +202,8 @@ VOICE = Topic(
 LANGUAGES = Topic(
     _any(
         r"\b(?:which|what|how many) languages?\b[^.!?]*|\b(?:do|can) you (?:speak|understand|know|reply in|talk in) "
-        r"(?:hindi|english|hinglish|tamil|telugu|kannada|marathi|bengali|gujarati|punjabi|malayalam)\b",
+        r"(?:hindi|english|hinglish|tamil|telugu|kannada|marathi|bengali|gujarati|punjabi|malayalam)\b|"
+        r"\b(?:kya )?(?:aap |tum |aapko |tumko |tumhe )?hindi (?:samajh|bol|aati)\w*(?: (?:ho|hain?|hai|sakt\w+))*",
     ),
     "Write the way you talk: English, Hindi or a mix of both. Other languages often work too.",
     "Jaise bolte hain waise likhiye: English, Hindi ya dono. Doosri bhashayein bhi aksar chalti hain.",

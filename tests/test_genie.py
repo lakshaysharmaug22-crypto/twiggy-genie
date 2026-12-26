@@ -274,6 +274,56 @@ def test_a_diet_with_eggs_is_kept(talk):
     assert not chicken.preview and "eggetarian" in chicken.text
 
 
+@pytest.mark.parametrize(
+    "message",
+    [
+        "veg biryani for my wife and chicken biryani for me",
+        "I want chicken biryani and my wife wants something veg",
+        "something veg for me and chicken biryani for my friend",
+        "my friend is vegetarian, I'd like chicken biryani",
+    ],
+)
+def test_one_dish_for_each_of_two_people(talk, message):
+    """ "Veg biryani for my wife and chicken biryani for me" put two veg biryanis next to the chicken one."""
+    [both] = talk({"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 900}, message)
+    assert sorted(line["veg_type"] for line in both.preview["cart"]["lines"]) == ["nonveg", "veg"]
+
+
+@pytest.mark.parametrize(
+    ("message", "dish"),
+    [
+        ("no nuts, egg biryani please", "Egg Biryani"),
+        ("I don't eat fish, chicken biryani please", "Hyderabadi Chicken Biryani"),
+        ("I'm allergic to peanuts, paneer biryani", "Paneer Biryani"),
+    ],
+)
+def test_a_rule_and_then_a_dish(talk, message, dish):
+    """ "No nuts, egg biryani please" was read as two things to avoid, and a chicken biryani came."""
+    [reply] = talk({"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 900}, message)
+    assert [catalog.base_name(line["name"]) for line in reply.preview["cart"]["lines"]] == [dish]
+
+
+def test_a_wish_about_the_place_or_the_price_keeps_the_dish(talk):
+    """ "Butter chicken", and then "from a place rated 4+": it showed pav bhaji."""
+    mumbai = {"diet": "nonveg", "allergens": [], "city": "Mumbai", "budget": 900}
+    _, rated = talk(VEG, "idli sambar", "from a place rated 4+")
+    assert ["Idli" in line["name"] for line in rated.cart["lines"]] == [True]
+    both, less = talk(mumbai, "fish fry and crab masala", "the crab is too expensive")
+    [fish, crab], [same, cheaper] = both.cart["lines"], less.cart["lines"]
+    assert same["dish_id"] == fish["dish_id"] and "Crab" in cheaper["name"]
+    assert cheaper["unit_price"] < crab["unit_price"]
+
+
+def test_what_one_plate_costs_and_how_long_a_kitchen_is_open(talk):
+    _, one, late, potato = talk(
+        VEG, "3 idli sambar", "how much is one?", "is it open till late?", "does it have potato?"
+    )
+    assert one.text.startswith("One plate: Idli Sambar") and "is open now. Its hours are" in late.text
+    assert "Jain friendly, so no onion, garlic or potato" in potato.text and all(
+        reply.preview for reply in (one, late, potato)
+    )
+
+
 def test_what_they_name_takes_the_place_of_what_genie_chose(talk):
     chosen, named = talk(VEG, "surprise me", "one idli and one dosa would be perfect")
     assert len(chosen.cart["lines"]) == 1
