@@ -585,6 +585,95 @@ def test_a_size_that_it_has_already(talk):
     )
 
 
+def test_ok_add_that_too(talk):
+    """A judge asks what else there is, asks about the second one, and wants it as well. It "didn't get that"."""
+    _, cards, about, both = talk(
+        VEG, FIRST, "hmm what else is there", "tell me more about the second", "ok add that too"
+    )
+    assert cards.options[1]["name"] in about.text
+    assert [line["quantity"] for line in both.cart["lines"]] == [1, 1]
+    assert cards.options[1]["dish_id"] in {line["dish_id"] for line in both.cart["lines"]}
+    assert "above the ₹300 you asked for" in both.text
+
+
+def test_a_mere_yes_does_not_throw_nine_plates_out(talk):
+    """ "Anything sweet with it?" showed sweets from another restaurant, and "yes" left one dessert in the cart."""
+    eight, _, asks, stays = talk(
+        {"diet": "jain", "allergens": [], "city": "Bengaluru", "budget": 500},
+        "guests are here, 8 people, 2000 max",
+        "show me desserts",
+        "yes",
+        "no",
+    )
+    assert "Shall I start a new cart with it?" in asks.text
+    for reply in (asks, stays):
+        assert reply.cart is None or reply.cart["lines"] == eight.cart["lines"]
+
+
+def test_mine_is_not_the_plate_of_the_jain(talk):
+    """A model gave the Jain's plate chicken, and left one plate for three people."""
+    in_chennai = EVERYTHING | {"city": "Chennai", "budget": 900}
+    lunch, mine, theirs = talk(
+        in_chennai,
+        "order lunch for me and two colleagues, one is jain",
+        "swap mine for quinoa salad",
+        "swap the jain one for millet khichdi",
+    )
+    jain = lunch.cart["lines"][0]
+    assert jain["jain_friendly"] and jain["quantity"] == 1
+    assert jain in mine.cart["lines"]
+    assert jain not in theirs.cart["lines"]
+    assert sum(line["quantity"] for line in theirs.cart["lines"]) == 3
+
+
+def test_the_best_rated_one_of_the_same_dish(talk):
+    """ "I'd rather have the best rated", after a mutton biryani, brought idlis on screen."""
+    _, rating, best = talk(
+        EVERYTHING,
+        "mutton biryani under 300",
+        "is that the best rated one?",
+        "I'd rather have the best rated",
+    )
+    assert "is rated" in rating.text
+    assert all("Mutton Biryani" in line["name"] for line in best.cart["lines"]) and best.preview
+
+
+def test_five_pieces_are_not_five_plates(talk):
+    five, one = talk(EVERYTHING, "5 idlis", "oh I meant 5 pieces not 5 plates")
+    assert [reply.cart["lines"][0]["quantity"] for reply in (five, one)] == [5, 1]
+
+
+def test_remove_the_vada_too_much(talk):
+    """It took the vada off, and then looked for something cheaper than the idlis."""
+    _, less = talk(EVERYTHING | {"city": "Chennai"}, "2 idli and a vada", "remove the vada, too much")
+    [line] = less.cart["lines"]
+    assert line["quantity"] == 2 and "cheaper" not in less.text and less.preview
+
+
+def test_my_mom_is_eating_too(talk):
+    _, two = talk(VEG, FIRST, "wait, my mom is eating too")
+    [line] = two.cart["lines"]
+    assert line["quantity"] == 2
+
+
+def test_sure_repeats_what_is_known(talk):
+    _, no_egg, sure = talk(
+        EVERYTHING | {"allergens": ["egg"]}, "chicken biryani for two", "does it have egg in it?", "sure?"
+    )
+    assert "lists no egg" in no_egg.text and sure.text.startswith("Yes. The restaurant lists no egg")
+
+
+def test_too_boring_shows_something_else(talk):
+    first, other = talk(VEG, FIRST, "nope, too boring")
+    assert other.options and first.cart["lines"][0]["name"] not in {dish["name"] for dish in other.options}
+
+
+def test_something_with_it_comes_from_the_same_kitchen(talk):
+    """It put a second jeera rice in the cart."""
+    _, cards = talk(VEG, "jeera rice", "jeera rice and something with it")
+    assert cards.options and len({dish["restaurant_id"] for dish in cards.options}) == 1
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview

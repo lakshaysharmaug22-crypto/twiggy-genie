@@ -219,6 +219,7 @@ _OTHER_NAMES = [
         (r"\bpao bhaji\b", "pav bhaji"),
         (r"\b(?:white|steamed|boiled|basmati) rice\b", "plain rice"),
         (r"\bcottage cheese\b", "paneer"),
+        (r"\b(?:plain|normal|simple) (?=masala dosa|idli|vada|pav bhaji|fried rice|(?:\w+ )?biryani)", ""),
     )
 ]
 

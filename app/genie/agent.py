@@ -29,7 +29,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from app.genie import choices, edits, phrases
-from app.genie.amounts import eat_mild, more, quantity
+from app.genie.amounts import eat_mild, more, one_joins, quantity
 from app.genie.claims import (
     amounts_in,
     claims_removal,
@@ -49,11 +49,12 @@ from app.genie.faq import ONLY_THE_MENU, fixed_answers
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.loop import ask_model
 from app.genie.planner import group, in_code, meal_for, new_dish, plan, sort_by
-from app.genie.questions import question
-from app.genie.spelling import tidy
+from app.genie.questions import Scene, asked_about, question
+from app.genie.spelling import in_latin, tidy
 from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
 from app.genie.words import (
     Heard,
+    adds,
     diet_for_now,
     in_hinglish,
     is_greeting,
@@ -137,6 +138,8 @@ async def hear(state: Turn, runtime: Node) -> dict:
     _the_other_card(desk, message)
     message = _the_nearest_dish(desk, message)
     message = edits.takes_one_off(message, desk.hands.cart["lines"]) or message
+    if desk.hands.cart["lines"] and one_joins(message):
+        message = "one more person" if memory.table else "one more plate"
     plates = sum(line["quantity"] for line in desk.hands.cart["lines"])
     if plates > (some := eat_mild(message)) > 0:  # one of the four plates, and not all of them
         message = f"swap {some} of them for something less spicy"
@@ -175,6 +178,7 @@ def _the_nearest_dish(desk: Desk, message: str) -> str:
         return message
     memory.heard |= {"max_total": None, "max_price": None, "max_eta": None, "min_rating": None}
     says_more = set(food_words(message)) - words
+    desk.takes_nearest = not says_more
     return message if says_more else f"{quantity(message) or ''} {nearest}".strip()
 
 
@@ -184,7 +188,8 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     if lifts_diet(as_typed) or (memory.diet_for_now and wants_meat(message)):
         memory.heard["diet"] = None
     new = listen(message, first=not hands.cart["lines"] and not memory.offered)
-    if meal_for(desk, message) or (hands.cart["lines"] and one_for_them(message)):
+    one_plate = one_for_them(message) or (memory.table and edits.THEIR_PLATE.search(message.lower()))
+    if meal_for(desk, message) or (hands.cart["lines"] and one_plate):
         new = replace(new, diet=None)  # "one of them is jain" is about one plate
     limit = desk.heard.max_total or desk.heard.max_price or desk.user.default_budget
     desk.may_cost_more = bool(limit) and (new.max_total or new.max_price or 0) > limit
@@ -255,8 +260,12 @@ async def _change_amounts(desk: Desk, message: str) -> dict:
             changes, after = edits.amounts(rest, desk.hands.cart["lines"]), ""
         if changes is None:
             break
-        if all(many == 0 for _, many in changes) and edits.takes_it_off(after):
-            after = ""  # "nobody wants the vada, take it off" is about one dish
+        if all(many == 0 for _, many in changes) and (
+            edits.takes_it_off(after) or edits.only_complains(after)
+        ):
+            after = (
+                ""  # "nobody wants the vada, take it off" is about one dish, and so is "no vada, too much"
+            )
         said, rest = await edits.change_amounts(desk, changes), after
     return {"message": rest, "note": said} if said else {"message": message}
 
@@ -333,9 +342,19 @@ async def drop(state: Turn, runtime: Node) -> dict:
 async def accept(state: Turn, runtime: Node) -> dict:
     """The dish that was tapped or named ("the second one") goes in the cart, and yes means the first one.
     The order itself still needs its own yes."""
-    memory = runtime.context.memory
-    place = choices.choice(state["message"], memory.offered) or 0
-    return {"say": await _put_in_cart(runtime.context, state.get("pick") or memory.offered[place]["dish_id"])}
+    desk, memory = runtime.context, runtime.context.memory
+    if state.get("pick"):
+        return {"say": await _put_in_cart(desk, state["pick"])}
+    dish = memory.offered[choices.choice(state["message"], memory.offered) or 0]
+    comes_on_top = adds(state["message"]) or (is_yes(state["message"]) and not memory.instead_of)
+    if comes_on_top and desk.hands.cart["lines"]:  # "ok add that too"
+        asked = not desk.history or phrases.asks_for_new_cart(desk.history[-1][1])
+        if dish["restaurant_id"] != desk.hands.cart_restaurant and not asked:
+            # nine plates once made room for one dessert, after a mere "yes"
+            desk.offer([dish])
+            return {"say": phrases.other_restaurant(dish, memory.hinglish)}
+        memory.instead_of, memory.many = None, quantity(state["message"])
+    return {"say": await _put_in_cart(desk, dish["dish_id"])}
 
 
 async def _put_in_cart(desk: Desk, dish_id: str) -> str:
@@ -440,16 +459,16 @@ async def work(state: Turn, runtime: Node) -> dict:
         desk.was_offered = desk.memory.offered, desk.memory.instead_of
     await _make_room(desk, message)
     say = None
-    if state.get("tries", 0) <= 1 and not in_code(
-        desk, message
-    ):  # after one more try, the model had its chance
+    no_choice = desk.takes_nearest or in_code(desk, message)
+    if state.get("tries", 0) <= 1 and not no_choice:  # after one more try, the model had its chance
         say = await ask_model(desk, message, state.get("aside"), state.get("fix"))
     if say is None:
         await _take_back(desk)
         desk.model = None
         say = await plan(desk, message, state.get("lost", []))
     desk.memory.heard |= {name: limits[name] for name in ("max_price", "max_eta")}
-    if choosing and choosing == desk.memory.offered and not desk.hands.cart["lines"]:
+    asked = asked_about(Scene(message.lower(), desk.hands.cart["lines"], choosing)) if choosing else []
+    if choosing and choosing == desk.memory.offered and (asked or not desk.hands.cart["lines"]):
         desk.memory.waiting_for = "choice"  # nothing came of it, so "the second one" still means one of them
     if desk.hands.cart["lines"] and _OFFERS_TO_PLACE.search(say):  # then there has to be a bill to say yes to
         desk.hands.cart_changed = True
@@ -529,7 +548,7 @@ async def _keep_amount(desk: Desk, message: str) -> None:
 def _their_call(desk: Desk, message: str) -> bool:
     """Whether the user caused this total: they named an amount, or it was above the limit before."""
     before = desk.hands.before
-    named_amount = bool(before["lines"]) and bool(quantity(message) or more(message))
+    named_amount = bool(before["lines"]) and bool(quantity(message) or more(message) or adds(message))
     return desk.hands.user_edit or named_amount or before["total"] > desk.heard.max_total
 
 
@@ -631,7 +650,7 @@ def _checked(desk: Desk, say: str, message: str) -> str:
     written = [message, *(text for who, text in desk.history if who == "user")]
     facts = hands.facts | amounts_in(written) | {SECOND_YES_ABOVE, desk.user.default_budget or 0}
     in_cart = {base_name(line["name"]) for line in hands.cart["lines"]}
-    known = without_unknowns(say)
+    known = without_unknowns(in_latin(say))
     say = known or (ONLY_THE_MENU.say("", hinglish) if say and choices.ASKS.search(message.lower()) else "")
     made_up = (
         not is_supported(say, facts, hands.order_seen)

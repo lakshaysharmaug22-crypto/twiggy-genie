@@ -15,7 +15,7 @@ _CLAIMS_ORDER = re.compile(
 
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 _UNKNOWN = re.compile(  # health, how it is cooked, and money that goes back
-    r"\b(?:diabet\w*|(?:low|no|less|little|free)\b[^.!?]{0,12}\bsugar|sugar[- ]?free|protein|calori\w*|carbs?|nutriti\w*|low[- ]fat|cholesterol|blood pressure|stomach|digest\w*|"
+    r"\b(?:diabet\w*|(?:pet|tabiyat|sehat|health|recovery|bimari|bukhar) ke liye|(?:good|great|gentle|easy|perfect|kind|soothing) (?:for|on) (?:your|the|an? \w+) (?:stomach|tummy|health|throat|recovery)|(?:low|no|less|little|free)\b[^.!?]{0,12}\bsugar|sugar[- ]?free|protein|calori\w*|carbs?|nutriti\w*|low[- ]fat|cholesterol|blood pressure|stomach|digest\w*|"
     r"fever|immunity|healthy (?:for|choice)|(?:is|are|it's|completely|perfectly) safe|fresh(?:ly)? (?:made|cooked|prepar\w+)|(?:made|cooked|prepar\w+) (?:it )?fresh(?:ly)?|"
     r"request (?:its|that|this|it|them|the (?:kitchen|restaurant|chef))|(?:billing|checkout) (?:stage|step)|special instructions?|customi[sz]\w*|"
     r"(?:let|tell|ask|inform) (?:them|the (?:kitchen|restaurant|chef)) (?:know|to)|"

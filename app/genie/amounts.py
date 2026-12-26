@@ -163,6 +163,17 @@ _MORE = re.compile(
     rf"\b{COUNT} (?:[a-z]+ )?(?:more\b(?! (?:thing|question|time|min|sec))|aur\W*$)|^(?:and|aur|plus) {COUNT} for (?:my|her|him)\b|"
     rf"\banother(?: one| plate|(?= for\b)|\W*$)|\bek aur\b|\bone (?:too|as well|also)\b|^(?:add|plus) {COUNT}\W*$|\b{COUNT} extra\W*$|\ban extra(?: one)?\W*$"
 )
+_ONE_JOINS = re.compile(
+    rf"\W*(?:(?:wait|oh|also|and|actually|ok|okay|btw|so)\W+)*(?:(?:my|a|the) {SOMEONE}|s?he)(?: is| will(?: be)?|'s|'ll(?: be)?)?(?: also)? "
+    r"(?:eating|joining|hungry|coming|eat|join|come|wants? (?:one|some|it|the same))(?: (?:too|as well|also|us|with us|with me|over))*\W*"
+)
+
+
+def one_joins(message: str) -> bool:
+    """ "Wait, my mom is eating too": one more plate."""
+    return bool(_ONE_JOINS.fullmatch(message.lower().replace("’", "'")))
+
+
 _SOME_OF_THEM = re.compile(rf"\b{COUNT} of (?:them|these|those|it)\b")
 
 

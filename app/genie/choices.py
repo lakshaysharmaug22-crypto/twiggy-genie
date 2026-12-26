@@ -117,7 +117,7 @@ def best_by(text: str, offered: list[dict]) -> tuple[int, str, object] | None:
 def choice(message: str, offered: list[dict]) -> int | None:
     """Which of the dishes on screen is meant: 'the second one' -> 1, 'the vada please' or 'the cheaper one' ->
     wherever that is. None for a question, and for a message that says more than which one and how many."""
-    text = message.lower().replace("’", "'").strip()
+    text = re.sub(r"\s+(?:too|also|as well)\W*$", "", message.lower().replace("’", "'").strip())
     if not offered or _TURNS_DOWN.match(text):
         return None
     if takes_it(text) or leaves_it_to_you(text) or _MAKE_IT_TWO.fullmatch(text):
@@ -126,7 +126,7 @@ def choice(message: str, offered: list[dict]) -> int | None:
         return 0  # "get 3", of the one dish on screen
     if ASKS.search(text) and not _ASKS_FOR.search(text):
         return None
-    option = which_option(message)
+    option = which_option(text)
     if option is not None:
         return option if option < len(offered) else None
     foods = set(split_words(" ".join(food_words(text))))

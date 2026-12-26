@@ -70,6 +70,10 @@ def first_part(message: str) -> tuple[str, str]:
     return (pieces[0], pieces[1] if len(pieces) > 1 else "") if pieces else ("", "")
 
 
+# "Swap the jain one for idli", at a table with a Jain: about that plate, and no rule for the others
+THEIR_PLATE = re.compile(
+    r"\bthe (?:jain|veg(?:etarian)?)(?: (?:person|guest|friend|colleague))?(?:'s)? ?(?:one|plate|dish|meal|food)\b"
+)
 WHOSE = re.compile(r"\b(mine|for me)\b|\b(?:his|hers|theirs|for (?:him|her|my \w+))\b")
 
 
@@ -140,6 +144,16 @@ def takes_one_off(message: str, lines: list[dict]) -> str | None:
         return None
     named = [line for line in lines if dish[1] in split_words(line["name"])]
     return f"remove the {dish[1]}" if len(named) == 1 < len(lines) else None
+
+
+def only_complains(text: str) -> bool:
+    """ "Too much", "that's too expensive", and nothing else."""
+    return bool(
+        re.fullmatch(
+            rf"\W*(?:(?:it|that|this|they|those|these)(?:'s| is| are)? )?{_TOO_DEAR.pattern}(?: food)?\W*",
+            text,
+        )
+    )
 
 
 def fewer_instead(complaint: str, rest: str, lines: list[dict]) -> list[tuple[dict, int]] | None:

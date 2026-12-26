@@ -63,6 +63,8 @@ _SAME_AS = (
     ),
     (re.compile(r"\b(\d{1,2}(?:\.\d)?)k\b", re.I), lambda said: str(int(float(said[1]) * 1000))),  # "1.5k"
     (re.compile(rf"\b({'|'.join(_TENS)})(?= min)", re.I), lambda said: str(_TENS[said[1].lower()])),
+    # "5 pieces, not 5 plates": nobody says how many pieces are on a plate
+    (re.compile(r"\b\d+ (?:pcs|pieces?)\b.*?\bnot \d* ?plates?\b", re.I), "make it 1 plate"),
     (re.compile(r"\bx ?(\d{1,2})\b|\b(\d{1,2}) ?(?:x|pcs|pieces?|nos)\b", re.I), r"\1\2 plates"),
     (re.compile(r"\bqty\b", re.I), "quantity"),
     # "no chicken?", after "nothing matches 'chicken 65'", is a question and no rule
@@ -146,7 +148,7 @@ def _said_long(word: re.Match) -> str:
 
 def tidy(message: str) -> str:
     """'🌶️ dosa, no penuts' -> 'spicy dosa, no peanuts', 'wat do u hav' -> 'what do you have'"""
-    text = _typed_right(_in_latin(_without_pictures(message)))
+    text = _typed_right(in_latin(_without_pictures(message)))
     text = re.sub(r"\b[A-Za-z']+\b", lambda word: _SHORT.get(word[0].lower(), word[0]), text)
     text = re.sub(r"([A-Za-z])\1{2,}", r"\1", text)  # "yesss plsss"
     text = re.sub(r"\b(okay|yes|sure|pls|yep|no|haan)([a-z])\b", _said_long, text, flags=re.I)  # "okayy"
@@ -199,7 +201,7 @@ _LATIN = {_one_form(hindi): latin for hindi, latin in zip(_PAIRS[::2], _PAIRS[1:
 _DEVANAGARI = re.compile(r"[\u0900-\u0963\u0970-\u097f]+")
 
 
-def _in_latin(message: str) -> str:
+def in_latin(message: str) -> str:
     """'मुझे ३०० के अंदर कुछ तीखा चाहिए' -> 'mujhe 300 ke andar kuch teekha chahiye'"""
     if not _DEVANAGARI.search(message):
         return message

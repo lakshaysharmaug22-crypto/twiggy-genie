@@ -303,6 +303,13 @@ def none_here(message: str, cards: bool, hinglish: bool) -> str:
     return offer(said, hinglish) if cards else said
 
 
+def sure(said: str, hinglish: bool) -> str:
+    """The answer to "sure?" is what was said before it, because nothing else is known."""
+    if hinglish:
+        return f"Haan. {said}" if said else "Haan, restaurant ne menu mein yahi likha hai."
+    return f"Yes. {said}" if said else "Yes, that is what the restaurant's menu says."
+
+
 def same_place(name: str, hinglish: bool) -> str:
     if hinglish:
         return f"Sab kuch {name} se hi aa raha hai. Ek order ek hi restaurant se aata hai."
@@ -615,6 +622,10 @@ def other_restaurant(dish: dict, hinglish: bool) -> str:
     if hinglish:
         return f"{dish['name']} {dish['restaurant_name']} par milta hai, par ek order ek hi restaurant se aata hai. Naya cart shuru karoon?"
     return f"{dish['name']} is at {dish['restaurant_name']}, but one order comes from one restaurant. Shall I start a new cart with it?"
+
+
+def asks_for_new_cart(reply: str) -> bool:
+    return bool(re.search(r"\b(?:new|naya) cart\b[^.!?]*\?", reply, re.IGNORECASE))
 
 
 def help_text(hinglish: bool) -> str:

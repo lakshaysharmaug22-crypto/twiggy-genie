@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from app.genie import phrases
 from app.genie.choices import ASKS, ELSE, THE_OTHER, best_by, of_those
+from app.genie.claims import without_questions
 from app.genie.desk import Desk
 from app.genie.edits import EVERYTHING, REMOVE, line_meant
 from app.genie.foods import dishes_named, food_words, not_wanted
@@ -82,6 +83,14 @@ class Scene:
     def not_labelled(self) -> list[str]:
         """And the foods that nobody labels, such as onion."""
         return [food for food in OTHER_FOODS if food in self._other_words]
+
+
+def asked_about(scene: Scene) -> list[dict]:
+    """The cards that a question is about. "Is the rogan josh ok for him?", and then "2 of those" means that one."""
+    cards = scene.cards if ASKS.search(scene.text) else []
+    for card in scene.offered:
+        card["asked_about"] = cards == [card]
+    return cards
 
 
 Answer = Callable[[Desk, Scene], Awaitable[str]]
@@ -199,9 +208,10 @@ _KITCHENS = re.compile(
 )
 _THERE = re.compile(r"\b(?:there|their|they|wahan)\b")
 _MY_PROFILE = re.compile(
+    r"^(?!.*\bcan (?:i|we|he|she) (?:eat|have|order|get)\b)(?:"
     r"\b(?:what|which|kya)\b.*\b(?:my|mera|meri) (?:address|budget|diet|allerg\w+|profile)\b|"
     r"\bwhere (?:will|do|are|is) (?:you|it|this|they) (?:be )?(?:deliver\w*|going|sen[dt])\b|"
-    r"^\W*(?:my |the |delivery )*address\W*$|\bam i allergic\b|\bdo i have (?:any )?allerg\w+\b"
+    r"^\W*(?:my |the |delivery )*address\W*$|\bam i allergic\b|\bdo i have (?:any )?allerg\w+\b)"
 )
 
 
@@ -253,6 +263,7 @@ _AROUND_ELSE = (
         any of one show give find get me something anything some choice choices option options dish dishes what are there have
         without skip forget except than i've had tried already before yesterday last week recently
         you got is please plz then can see kuch dikhao batao chahiye they the a feeling really into craving meh ye yeh wo woh
+        boring bored yuck ew eww gross nothing special too so bit kinda sounds looks that's it's
         """.split()
     )
     | ELSE
@@ -260,7 +271,7 @@ _AROUND_ELSE = (
 _DISLIKE = re.compile(
     r"^\W*(?:(?:no|nah|nope)\W+)*not (?:this|that|these|those|them|it)(?: ones?)?\W*$|"
     r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|\b(?:had|tried) (?:this|that|it|these|them)\b|"
-    r"\bnot (?:really )?(?:feeling|into|craving) (?:it|this|that|these|those)\b|^\W*(?:hmm+\W+)?meh\W*$|\b(?:yeh?|woh?) nahi\b"
+    r"\bnot (?:really )?(?:feeling|into|craving) (?:it|this|that|these|those)\b|\b(?:boring|bored|yuck|eww?|gross|nothing special)\b|^\W*(?:hmm+\W+)?meh\W*$|\b(?:yeh?|woh?) nahi\b"
 )
 
 
@@ -400,15 +411,29 @@ async def something_else(desk: Desk, scene: Scene) -> str:
 
 
 _WITH_IT = re.compile(
-    r"\bgo(?:es)? (?:well |good |nicely )?with (?:it|this|that|them)\b|\bshould i (?:add|get|order) (?:something|anything)\b"
+    r"\bgo(?:es)? (?:well |good |nicely )?with (?:it|this|that|them)\b|\b(?:something|anything) with (?:it|this|that)\b|\bshould i (?:add|get|order) (?:something|anything)\b"
 )
 
 
-@_when(lambda s: s.lines and _WITH_IT.search(s.text) and not food_words(s.text))
+@_when(lambda s: s.lines and _WITH_IT.search(s.text) and not _asks_about_another(s))
 async def goes_with_it(desk: Desk, scene: Scene) -> str:
     """ "What goes well with this?": more from the same kitchen, and a tap adds it."""
     have = {base_name(line["name"]) for line in scene.lines}
     return _show(desk, await _best_of(desk, desk.hands.cart_restaurant, have), None)
+
+
+_SURE = re.compile(
+    r"^\W*(?:(?:are )?you |for )?(?:sure|certain|really|real|serious|seriously|pakka|sach)(?: about (?:it|that|this))?\W*\?\W*$"
+)
+
+
+@_when(lambda s: _SURE.search(s.text))
+async def are_you_sure(desk: Desk, scene: Scene) -> str:
+    """ "Sure?", after "the restaurant lists no egg in it": the same answer once more."""
+    if desk.memory.on_screen:
+        desk.offer(desk.memory.offered, desk.memory.instead_of)
+    said = without_questions(desk.history[-1][1]) if desk.history else ""
+    return phrases.sure(said, desk.memory.hinglish)
 
 
 # ---- about what is in the cart. `check` prints the bill again under the answer.
@@ -429,7 +454,7 @@ _BILL = re.compile(  # the total and the time are on it
 )
 _SOONER = re.compile(
     r"\b(?:faster|quicker|sooner)\b|\b(?:fastest|quickest) you\b|\b(?:too|so) (?:long|slow)\b|\bcan't wait (?:that|so|this) long\b|"
-    r"^\W*(?:fast|quick(?:ly)?|asap|jaldi|hurry(?: up)?)\W*$"
+    r"\b(?:thoda|aur|zyada) jaldi\b|\bjaldi (?:aa|mil|bhej|ho|pahunch)\w*\b|^\W*(?:fast|quick(?:ly)?|asap|jaldi|hurry(?: up)?)\W*$"
 )
 _PER_HEAD = re.compile(
     r"\bper (?:head|person|kid|child|guest|friend)\b|\bsplit\b|\b(?:pay|owe|cost|much)\b.*\beach\b|\bek (?:ka|bande ka) kitna\b"
@@ -443,7 +468,7 @@ _WHOSE = re.compile(  # "which one is the jain one?"
 )
 _WHY = re.compile(
     r"\bdo you (?:really )?recommend (?:it|this|that)\b|\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
-    r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bpopular\b|\bwhich (?:one )?would you (?:eat|pick|choose|have|get|order|take)\b|\b(?:how many|any|the|good) reviews?\b|\bpeople (?:say|think|like|order\w*|have ordered|start|usually|normally)\b|\bis (?:this|that|it) (?:the one|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
+    r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bpopular\b|\bwhich (?:one )?would you (?:eat|pick|choose|have|get|order|take)\b|\b(?:how many|any|the|good) reviews?\b|\bpeople (?:say|think|like|order\w*|have ordered|start|usually|normally)\b|\bis (?:this|that|it) (?:really )?(?:the (?:one|best|top|highest)\b|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
 )
 _HOW_FAR = re.compile(
     r"\bhow (?:far|close|near)\b|\bdistance\b|\bwho (?:makes|made|cooks|sells) (?:it|this)\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b|"
@@ -492,7 +517,19 @@ async def sooner(desk: Desk, scene: Scene) -> str:
     return phrases.sooner(minutes, hinglish)
 
 
-@_when(lambda s: s.about_cart and _BILL.search(s.text) and listen(s.text).max_total is None)
+def _asks_about_another(scene: Scene) -> bool:
+    """ "Crab sounds fancy, how much is it?", with a prawn curry on the bill."""
+    return any(line_meant(food, scene.lines) is None for food in food_words(scene.text))
+
+
+@_when(
+    lambda s: (
+        s.about_cart
+        and _BILL.search(s.text)
+        and listen(s.text).max_total is None
+        and not _asks_about_another(s)
+    )
+)
 async def the_bill(desk: Desk, scene: Scene) -> str:
     desk.hands.cart_changed = True  # makes `check` print it
     return ""
@@ -554,6 +591,7 @@ _IT = re.compile(
     r"\b(?:does|has|is) (?:it|this|that)\b|\bin (?:it|this|that)\b|\bis ?me(?:in)?\b|\bhai (?:kya|na)\b"
 )
 _NOT_FOR_JAINS = {"onion", "garlic", "aloo"}
+_PRICE = re.compile(r"\b(?:how much|price|cost)\b")  # "crab sounds fancy, how much is it?"
 _LOOKS_FOR = re.compile(  # "anything with egg in it?" wants a dish
     r"^\W*(?:(?:is there|do you have|have you got|got) )?(?:anything|something)\b|^\W*(?:got|do you have)\b"
 )
@@ -588,11 +626,10 @@ _ON_THE_CARD = re.compile(
 )
 async def about_the_cards(desk: Desk, scene: Scene) -> str:
     """Said by code, because whether a dish has nuts in it is no question for a model."""
-    for card in scene.offered:  # "is the rogan josh ok for him?", and then "2 of those"
-        card["asked_about"] = scene.cards == [card]
+    cards = asked_about(scene)
     if scene.allergens:
-        return phrases.contains(scene.cards, scene.allergens, desk.memory.hinglish)
-    return phrases.labels(scene.cards)
+        return phrases.contains(cards, scene.allergens, desk.memory.hinglish)
+    return phrases.labels(cards)
 
 
 @_when(
@@ -602,6 +639,7 @@ async def about_the_cards(desk: Desk, scene: Scene) -> str:
         and _IN_IT.search(s.text)
         and s.allergens
         and not _LOOKS_FOR.search(s.text)
+        and not _PRICE.search(s.text)
     )
 )
 async def contains(desk: Desk, scene: Scene) -> str:

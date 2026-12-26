@@ -24,12 +24,21 @@ from app.genie.amounts import (
     some_of_them,
     theirs_first,
 )
-from app.genie.choices import ASKS, best_by
+from app.genie.choices import best_by
 from app.genie.claims import without_questions
 from app.genie.desk import Desk
-from app.genie.edits import REMOVE, WHOSE, amounts, change_amounts, line_meant, understood, without_people
+from app.genie.edits import (
+    REMOVE,
+    THEIR_PLATE,
+    WHOSE,
+    amounts,
+    change_amounts,
+    line_meant,
+    understood,
+    without_people,
+)
 from app.genie.foods import DIET_WORDS, dishes_named, food_words, not_wanted
-from app.genie.questions import Scene, something_else
+from app.genie.questions import Scene, asked_about, something_else
 from app.genie.tools import Outcome, different_dishes
 from app.genie.words import (
     Heard,
@@ -232,6 +241,9 @@ def in_code(desk: Desk, message: str) -> bool:
         return True
     if desk.hands.cart["lines"] and one_for_them(message) and not food_words(message):
         return True
+    text, table = message.lower(), desk.memory.table or {}
+    if table.get("diets") and _SWAP.search(text) and (WHOSE.search(text) or THEIR_PLATE.search(text)):
+        return True  # "swap mine", at a table with a Jain. A model once gave that plate chicken
     marked = re.search(r"\b(?:one|wal[aei]|then|instead)\b", message.lower())
     if marked and _KIND_ONE.search(message.lower()) and len(desk.hands.cart["lines"]) == 1:
         return True  # "the egg one" once came next to the mutton biryani
@@ -279,7 +291,7 @@ async def _do(desk: Desk, text: str) -> str:
         return await _other_cards(desk, text)
     if (_SHOW.search(text) or (asks_about_it(text) and food_words(text))) and not _wishes(text):
         return await _show_choices(desk, " ".join(food_words(text)))  # also for "is idli ok for me?"
-    if ASKS.search(text) and (cards := Scene(text, lines, offered).cards):  # "tell me about the first one"
+    if cards := asked_about(Scene(text, lines, offered)):  # "tell me about the first one"
         return phrases.labels(cards)
     return await _order(desk, text, many)
 
@@ -330,11 +342,18 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     """'Swap the paneer for something less spicy': find the line, then the best other dish on the same menu."""
     hinglish, less = desk.memory.hinglish, cheaper(text)
     line = line_meant(old, desk.hands.cart["lines"])
+    whose, table = WHOSE.search(old or text), desk.memory.table or {}
+    theirs = THEIR_PLATE.search(f"the {old}")
+    if (whose or theirs) and table.get("diets") and len(desk.hands.cart["lines"]) > 1:
+        # "one of us is jain", and then "swap mine for chicken": the plate of the Jain is the first one
+        line = desk.hands.cart["lines"][0 if theirs or not whose[1] else 1]
     if "milder" in _wishes(text) and not food_words(old) and not WHOSE.search(text) and ordinal(old) is None:
         line = max(desk.hands.cart["lines"], key=lambda line: line["spice_level"])
     if line is None:
         return phrases.not_in_cart(food_words(old)[0], desk.hands.cart, hinglish)
     wanted = " ".join(food_words(new))
+    if whose and wanted and set(split_words(wanted)) <= set(split_words(line["name"])):
+        return phrases.fits_already([line], hinglish)  # "swap mine for chicken", and it is chicken
     heard = _for_this_plate(desk, line, wanted)
     menu = await desk.hands.use("get_menu", {"restaurant_id": desk.hands.cart_restaurant}, heard)
     on_bill = {base_name(other["name"]) for other in desk.hands.cart["lines"] if other is not line}
@@ -378,6 +397,11 @@ async def exchange(desk: Desk, change: dict, message: str) -> Outcome:
     old, some = desk.line(change["replace_dish_id"]), some_of_them(message)
     heard = _for_this_plate(desk, old, " ".join(new_dish(message))) if old else desk.heard
     if not old or not some or some >= old["quantity"]:
+        there = desk.line(change["dish_id"])
+        if (
+            old and there and there is not old
+        ):  # one more of what the others have. It once left one plate for three
+            change = change | {"quantity": there["quantity"] + old["quantity"]}
         return await desk.hands.use("add_to_cart", change, heard)
     rest = {"dish_id": old["dish_id"], "quantity": old["quantity"] - some, "mode": "set"}
     new = await desk.hands.use("add_to_cart", {"dish_id": change["dish_id"], "quantity": some}, heard)
@@ -583,7 +607,8 @@ async def _refine(desk: Desk, text: str) -> str:
         # "ok leave that, place the order" is no plain yes, so the bill once more
         desk.hands.cart_changed = True
         return ""
-    if listen(text) != Heard() and len(lines) == 1 and desk.asked_for(name := base_name(lines[0]["name"])):
+    says_how = listen(text) != Heard() or sort_by(text)
+    if says_how and len(lines) == 1 and desk.asked_for(name := base_name(lines[0]["name"])):
         found = (await desk.hands.use("search_restaurants", {"query": name}, desk.heard)).data
         if found["exact_match"] and found["restaurants"]:
             # "butter chicken", and then "from a place rated 4+": still butter chicken
