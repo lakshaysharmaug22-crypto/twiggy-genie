@@ -129,10 +129,10 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | M1 | Sign up, log in, profile with address, diet, allergens, budget | Done | `app/api/auth.py`, `app/services/accounts.py` |
 | M2 | Commerce API: search filters, menus, carts, order simulator, closed restaurants refuse orders | Done | `app/api/commerce.py`, `app/services/` |
 | M3 | MCP server: 8 tools, typed input and output, a token per user, `place_order` needs a live confirmation id | Done | `app/mcp_server.py` |
-| More | Log in from Claude, ChatGPT or Cursor with only the address (OAuth 2.1) | Done, used from the Claude app | `app/oauth.py`, `web/src/allow/` |
+| More | Log in from Claude, ChatGPT or Cursor with only the address (OAuth 2.1) | Done, ordered from the Claude app | `app/oauth.py`, `web/src/allow/` |
 | M4 | Genie: several turns, one clarifying question, meals for a group, always a preview before the yes | Done | `app/genie/` |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, instructions hidden in restaurant data | Done | `app/rules/`, `app/services/orders.py` |
-| M6 | Evals: 124 orders and 138 whole conversations, from start to finish | Done | `evals/`, shown at `/proof` |
+| M6 | Evals: 124 orders and 162 whole conversations, from start to finish | Done | `evals/`, shown at `/proof` |
 | G1 | Streaming replies with readable tool calls | Done | `app/api/chat.py`, `web/src/room/Rail.tsx` |
 | G2 | "Your usual" and "same as last time" from past orders | Done | `app/services/memory.py` |
 | G3 | Live order tracking pushed into the chat | Done | `app/api/commerce.py`, `web/src/room/Tracker.tsx` |
@@ -141,7 +141,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 1,283 tests against a real Postgres, all 124 orders and 138 conversations without a model, 12 browser
+Checked on every push: 1,346 tests against a real Postgres, all 124 orders and 162 conversations without a model, 12 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)). Google's PageSpeed Insights gives the live site 100 of 100 for
@@ -163,7 +163,7 @@ Genie, says yes when asked, and compares the order with the raw dataset. The che
 | Gemini, live site, last full run | all 124 | **124/124** | **0** | 6.9 | 0.44 s, 2.41 s | 4,326, $0.0015 |
 | Rules only, first run | 40 contest + 24 traps | 59/64 | 0 | 7.3 | 0.24 s, 0.34 s | 0 |
 | Rules only, never seen before | 20, 20 more, 20 more | 10/20, 16/20, 15/20 | 3, 0, 0 | 7.8, 8.6, 8.2 | 0.25 s, 1.13 s | 0 |
-| Rules only, now | all 124 | 124/124 | 0 | 7.1 | 0.32 s, 0.49 s | 0 |
+| Rules only, now | all 124 | 124/124 | 0 | 6.8 | 0.32 s, 0.48 s | 0 |
 
 Orders are the easy part. These are whole conversations of two to six messages, written the way people write, and every
 message in them is checked. A set counts only once: it was written before any of it was tried, and after the try I fixed
@@ -176,13 +176,13 @@ what it broke. So these are the **first tries**, oldest first:
 | Live site, three sets | 5, 6 and 5 of 12 | 0 | 1.2 to 2.1 s, 4 to 7.5 s |
 | Live site, three more sets | **10, 10 and 9 of 12** | **0** | 1.3 s, 2.8 s |
 | Live site, two more, while the AI was too busy | 9 and 7 of 12 | 0 | 0.5 s, 2 to 3 s |
-| Live site, one more, with the main model | 7 of 12 | 0 | 1.44 s, 3.15 s |
-| *Not a first try:* rules only, all 138 as of now | 137 of 138 | 0 | 0.32 s, 0.49 s |
+| Live site, the last three, with the main model | 7, 7 and **10 of 12** | **0** | 0.6 to 1.4 s, 3.2 s |
+| *Not a first try:* rules only, all 162 as of now | 161 of 162 | 0 | 0.32 s, 0.46 s |
 
 [/proof](https://twiggy-genie-pearl-kappa.vercel.app/proof) shows each of them, with who answered every message. Only the
-last live run used the main model. The others ran at night, when it had no free quota left, so a backup model answered.
-In the two runs before the last that was Gemma, and its servers were too busy for 37 of the 46 messages that needed it, so
-the rules answered those. In three of these chats the check was wrong and not the answer. They still count as failed.
+last three runs used the main model. The others ran at night, when it had no free quota left, so a backup model answered.
+In the two runs before these three that was Gemma, and its servers were too busy for 37 of the 46 messages that needed it,
+so the rules answered those. In four of these chats the check was wrong and not the answer. They still count as failed.
 
 - **Hard rules** are diet, allergies, money, address, and never ordering without a yes.
 - **Time** counts every message, also a "yes", which needs no model. That is why the median can be half a second.
@@ -194,7 +194,7 @@ the rules answered those. In three of these chats the check was wrong and not th
 ```bash
 python -m evals.run                                                  # local server, 64 main cases
 python -m evals.run --set all                                        # with the 60 unseen ones
-python -m evals.run --set chats                                      # 12 conversations; chats-2 to chats-12 have more
+python -m evals.run --set chats                                      # 12 conversations; chats-2 to chats-14 have more
 python -m evals.run --url https://twiggy-genie-pearl-kappa.vercel.app --rpm 10   # live, inside the free quota
 ```
 
@@ -210,7 +210,8 @@ Every run is kept in [`evals/results`](evals/results), with each conversation in
   something else. What helped was to have many more conversations: more than a thousand short ones in two nights, without
   a model, because those cost no quota. They showed what *code* got wrong before the model was even asked: "not hungry for
   rice" chose the fried rice, and "I had pav bhaji yesterday, something different today" chose pav bhaji. The next three
-  sets went 10, 10 and 9.
+  sets went 10, 10 and 9. With the main model it was 7 and 7 at first: it does more on its own, so there is more to get
+  wrong, such as a dish that is swapped for itself. After guards against that, the last set went 10.
 - **One kind of message, sixty ways to say it.** "I'm eggetarian" was not understood, because the code knew only the
   spelling "eggitarian". I found that when I wrote down sixty ways to say what one eats, and tried them all. The same went
   for allergies, amounts and group orders. Most of those lists are tests now.
@@ -288,6 +289,10 @@ Found with the evals, the browser tests and long conversations with the live sit
 
 | What went wrong | Why | Now |
 |---|---|---|
+| In the Claude app, "about 28 minutes" stood next to a delivery five minutes later. Claude said that it cannot tell which is right | Simulated orders move six times faster than real time, and no tool said so | Every order says it now, so any assistant can explain it |
+| "The egg one", after a mutton biryani, put an egg biryani next to it. "Take one rice off" took both off | The model took the first for one more dish. For the second, the code knew "take one off" and "remove one rice", but not the two together | Code does both, and both are tests |
+| "No bhel puri, everyone's sick of it": Genie swapped a vada pav and wrote that it had swapped the bhel puri | There was none on the bill, and nobody told the model | Code says that there is none, and changes nothing |
+| "Two veg and two non veg" gave four chicken biryanis | Only "2 vegetarians" was heard as people, not "two veg" | Four people with two diets. One plate for each, inside one budget |
 | "Dinner for us two, I'm veg, he wants butter chicken" got "every match was left out for your safety" | One diet counted for the whole message | The rules hear whose diet it is and find a dish for each. The vegetarian's plate stays vegetarian, also when the model swaps it |
 | "Get it out" counted as a yes | "Out" was a yes word, for the sake of "check out" | I listed every message of two and three yes words, read the list, and threw out what a person would not mean as a yes |
 | "Every order is freshly prepared", the model wrote | No tool knows that, and my filter for made-up facts only knew about health | Questions about the kitchen, the rider or a refund have a fixed answer, and such a sentence is dropped |
@@ -340,20 +345,21 @@ the code, tests and documents in this repository in small commits, and ran the c
 | 25 Dec | Building those four | Claude |
 | 25 Dec | First login from the real Claude app | Me |
 | 26 Dec | Four more upgrades after a second review: right at the first try, meals for a group, simpler code, the proof page. As little new code as possible | My decisions |
-| 26 Dec | Building those four, with more than a thousand conversations without a model and six new sets on the live site | Claude |
+| 26 Dec | Building those four, with more than a thousand conversations without a model and eight new sets on the live site | Claude |
+| 26 Dec | First whole order from the Claude app, which showed that the delivery times did not match | Me |
 
 **Inside the product**, Gemini 3.5 Flash-Lite picks dishes and writes sentences, with 3.1 Flash-Lite and Gemma 4 as
 backups. Voice uses the speech engine of the visitor's browser. The dataset is the contest's own.
 
 ## Known limits
 
-- About one in five conversations that Genie has never seen still has a mistake in it, such as a dish too many, and one in
-  three when no AI is free. The bill shows it before anything is ordered, and none of them broke a hard rule.
+- About one in four conversations that Genie has never seen still has a mistake in it, such as a dish too many: 27 of the
+  last 96, and 2 of the last 12. The bill shows it before anything is ordered, and none of them broke a hard rule.
 - Genie runs on free quotas. When all three models are used up or busy, the rule-based planner answers. It still orders
   safely but understands less. The line above each answer says who wrote it. A visitor gets 150 AI answers a day, so that
   nobody can use up the quota for everyone else.
-- The login was tried in the Claude app and with the official MCP client. For ChatGPT and Cursor it follows their
-  documentation, but nobody has tried it there yet.
+- The login and a whole order were tried in the Claude app and with the official MCP client. For ChatGPT and Cursor the
+  login follows their documentation, but nobody has tried it there yet.
 - In another assistant, Twiggy can insist on a bill before an order, not on who said yes to it. The tools tell the
   assistant to ask, and assistants ask before they use a tool. In Genie, code reads the yes.
 - Restaurants label seven allergens. For anything else, such as mustard, Genie checks dish names and tells you to ask the
