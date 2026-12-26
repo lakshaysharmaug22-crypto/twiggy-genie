@@ -246,6 +246,12 @@ def picked_together(dishes: list[tuple[dict, int]], place: str, hinglish: bool) 
     return f"{names} {place} se mil gaya." if hinglish else f"I picked {names} from {place}."
 
 
+def one_at_a_time(hinglish: bool) -> str:
+    if hinglish:
+        return "Yeh alag restaurants se hain, aur ek order ek hi restaurant se aata hai. Pehle kaunsa?"
+    return "These come from different restaurants, and one order comes from one restaurant. Which one first?"
+
+
 def new_cart(hinglish: bool) -> str:
     if hinglish:
         return "Naya cart shuru kiya hai, kyunki ek order ek hi restaurant se aata hai."
@@ -382,7 +388,11 @@ def the_best(dish: dict, field: str, highest: bool, hinglish: bool) -> str:
     """ "Which of these has the best rating?" """
     best = {
         "rating": ("has the best rating", "ki rating sabse achhi hai", f"{dish['rating']} of 5"),
-        "price": ("is the cheapest", "sabse sasta hai", rupees(dish["price"])),
+        "price": (
+            f"is the {'most expensive' if highest else 'cheapest'}",
+            f"sabse {'mehnga' if highest else 'sasta'} hai",
+            rupees(dish["price"]),
+        ),
         "eta_minutes": ("arrives first", "sabse jaldi aayega", f"about {dish['eta_minutes']} minutes"),
         "spice_level": (
             f"is the {'spiciest' if highest else 'mildest'}",

@@ -479,7 +479,7 @@ SMALL_TALK = set(
 )
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.
 _YOUR_CALL = re.compile(
-    r"\b(?:surprise me|(?<!would )(?<!do )(?<!did )you (?:choose|decide|pick)|your (?:choice|call|pick|suggestion|recommendation)|anything is fine|kuch bhi|dealer's choice|up to you|"
+    r"\b(?:surprise me|(?<!would )(?<!do )(?<!did )you (?:choose|decide|pick)|your (?:choice|call|pick|suggestion|recommendation)|anything is fine|(?:does(?:n't| not)|don't) (?:matter|mind|care)|either(?: one)?(?: is fine)?|kuch bhi|dealer's choice|up to you|"
     r"what you(?:'d| would) (?:have|pick|get|order|eat)|"
     r"whatever you (?:like|think|want|say|recommend|suggest))\b"
 )
@@ -530,11 +530,11 @@ def is_vague(message: str) -> bool:
 
 
 _ORDINALS = {
-    "first": 0, "1st": 0, "pehla": 0, "pehli": 0, "pehle": 0, "second": 1, "2nd": 1, "doosra": 1, "doosri": 1,
+    "first": 0, "1st": 0, "pehla": 0, "pehli": 0, "pehle": 0, "second": 1, "2nd": 1, "doosra": 1, "doosri": 1, "middle": 1,
     "dusra": 1, "dusri": 1, "third": 2, "3rd": 2, "teesra": 2, "teesri": 2, "last": -1, "aakhri": -1,
 }  # fmt: skip
 _AROUND_CHOICE = set(
-    "the one ones option number wala wali dish plate plates portion portions x ll with instead".split()
+    "the one ones option number wala wali dish plate plates portion portions x ll with instead add cart".split()
 )
 _BY_NUMBER = re.compile(r"\W*(?:(?:option|number|no) ?)?([1-3])\W*")  # "2", under three dishes to choose from
 
@@ -543,6 +543,29 @@ def ordinal(message: str) -> int | None:
     """'does the first one have milk?' -> 0, 'and the last one?' -> -1. None when it names none or several."""
     places = {_ORDINALS[w] for w in re.findall(r"[a-z]+|\d+(?:st|nd|rd)", message.lower()) if w in _ORDINALS}
     return places.pop() if len(places) == 1 else None
+
+
+_ALL_OF_THEM = re.compile(
+    r"\W*(?:(?:ok|okay|yes|i'll|i want|i'd like|give me|get|add|take|order|have)\W+)*(?:the )?(?:(?P<two>(?:first|last) (?:two|2))|"
+    r"(?P<both>both(?: of (?:them|these))?)|all(?: (?:three|3|of (?:them|these)|these))?|one of each|them all)\W*(?:please)?\W*"
+)
+
+
+def several_options(message: str, count: int) -> list[int]:
+    """'second and third' -> [1, 2], 'the first two' -> [0, 1], 'both' of two -> [0, 1]. Empty for one, or when it says
+    anything else."""
+    text = message.lower()
+    if everything := _ALL_OF_THEM.fullmatch(text):
+        two = everything["two"]
+        all_of_them = list(range(count))
+        if two:
+            return all_of_them[:2] if two.startswith("first") else all_of_them[-2:]
+        return [] if everything["both"] and count != 2 else all_of_them
+    words = re.findall(r"[a-z]+|\d+(?:st|nd|rd)?", text)
+    places = sorted({_ORDINALS[w] % count for w in words if w in _ORDINALS})
+    around = _AROUND_CHOICE | YES | AROUND_YES | FILLER | SMALL_TALK
+    only_that = all(w in _ORDINALS or w in around for w in words) and "?" not in text
+    return places if len(places) > 1 and only_that else []
 
 
 def which_option(message: str) -> int | None:

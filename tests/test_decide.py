@@ -57,13 +57,14 @@ WITH_A_BILL = {
     "order both | make me 2 idlis | not fried though | and she's vegan | not that one, another dosa",
 }
 WITH_CARDS = {
-    "accept 1": "the vada | 2 vadas | first | yes | you decide | ok go with your pick | any one | ok whatever | hmm ok give me the first | the one from sweet corner | the one with highest rating",
-    "accept 2": "pani puri x 3 | number 2 | the cheapest | sabse sasta wala | i'll take the pani puri | can i get two of the second one",
+    "accept 1": "the vada | 2 vadas | first | yes | you decide | ok go with your pick | doesn't matter | any one | ok whatever | hmm ok give me the first | the one from sweet corner | the one with highest rating",
+    "accept 2": "pani puri x 3 | number 2 | middle one | add the second to my cart | the cheapest | sabse sasta wala | i'll take the pani puri | can i get two of the second one",
     "accept 3": "ok rasmalai | rasmalai sounds good | option 3 | teesra wala do plate",
     "which_is_best": "which one is best? | which one do you recommend? | which would you pick?",
-    "something_else": "none of these | neither | next | i've had that | I had that last week | show me more | others? | nah something else | i don't like any of them",
+    "something_else": "none of these | not these | neither | next | i've had that | I had that last week | show me more | others? | nah something else | i don't like any of them",
     "about_the_cards": "does the vada have nuts? | is the second one spicy? | and the third? | does the last one contain gluten? | is it really jain | are these spicy? | how much is the second one?",
-    "work": "whats rasmalai | is the first one from a good place? | vada and rasmalai | the first two | "
+    "several_cards": "the first two | all three | second and third | all of them please",
+    "work": "whats rasmalai | is the first one from a good place? | vada and rasmalai | these are too expensive | "
     "the sweet one | something under 100 | tell me about the first one | not hungry for vada | "
     "which biryani has the best rating? | why not",
 }

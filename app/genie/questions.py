@@ -14,7 +14,15 @@ from app.genie.desk import Desk
 from app.genie.edits import EVERYTHING, REMOVE, line_meant
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.tools import different_dishes
-from app.genie.words import Heard, asks_about_it, asks_for_help, is_cancel, listen, ordinal
+from app.genie.words import (
+    Heard,
+    asks_about_it,
+    asks_for_help,
+    is_cancel,
+    listen,
+    ordinal,
+    several_options,
+)
 from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, read_allergens, unrecorded
 from app.services.catalog import CUISINE_WORDS, base_name, split_words
 
@@ -214,6 +222,7 @@ _AROUND_ELSE = (
     | ELSE
 )
 _DISLIKE = re.compile(
+    r"^\W*(?:(?:no|nah|nope)\W+)*not (?:this|that|these|those|them|it)(?: ones?)?\W*$|"
     r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|\b(?:had|tried) (?:this|that|it|these|them)\b"
 )
 
@@ -288,6 +297,21 @@ async def which_is_best(desk: Desk, scene: Scene) -> str:
     others = [d for d in scene.offered if d is not dish]
     desk.offer([dish, *others], desk.memory.instead_of)  # first now, because a "yes" takes the first one
     return phrases.the_best(dish, field, best is max, desk.memory.hinglish)
+
+
+@_when(lambda s: len(s.offered) > 1 and several_options(s.text, len(s.offered)))
+async def several_cards(desk: Desk, scene: Scene) -> str:
+    """ "Both", "the first two": in the cart if one restaurant has them, because one order comes from one."""
+    cards = [scene.offered[place] for place in several_options(scene.text, len(scene.offered))]
+    if len({card["restaurant_id"] for card in cards}) > 1:
+        desk.offer(scene.offered, desk.memory.instead_of)
+        return phrases.one_at_a_time(desk.memory.hinglish)
+    for card in cards:
+        change = {"dish_id": card["dish_id"], "quantity": 1, "mode": "set", "start_new_cart": True}
+        outcome = await desk.hands.use("add_to_cart", change, desk.heard)
+        if not outcome.ok:
+            return phrases.for_people(outcome.data["message"])
+    return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 
 
 @_when(lambda s: s.offered and THE_OTHER.search(s.text))

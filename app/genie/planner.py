@@ -182,6 +182,8 @@ async def _do(desk: Desk, text: str) -> str:
             return said
     elif offered and many and points_back(text):
         return await _add(desk, offered[0], many)
+    elif offered and _wishes(text) and not food_words(text):
+        return await _other_cards(desk, text)
     if (_SHOW.search(text) or (asks_about_it(text) and food_words(text))) and not _wishes(text):
         return await _show_choices(desk, " ".join(food_words(text)))  # also for "is idli ok for me?"
     if ASKS.search(text) and (cards := Scene(text, lines, offered).cards):  # "tell me about the first one"
@@ -362,6 +364,23 @@ async def _one_by_one(desk: Desk, text: str, named: list[tuple[str, int | None]]
         said.append(await _find_and_add(desk, want, amount or plates, keep_cart, instead_of))
         keep_cart = True  # the second dish joins the first one's cart
     return " ".join(said) or phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+
+
+async def _other_cards(desk: Desk, text: str) -> str:
+    """ "Too expensive", about the dishes on screen: some that cost less than all of them."""
+    spice, prices = [d["spice_level"] for d in desk.memory.offered], [d["price"] for d in desk.memory.offered]
+    limits = {
+        _CHEAPER: {"max_price": min(prices) - 1, "sort_by": "price"},
+        "milder": {"max_spice": max(min(spice) - 1, 0)},
+        "spicier": {"min_spice": min(max(spice) + 1, 5)},
+    }
+    want = {name: value for wish in _wishes(text) for name, value in limits[wish].items()}
+    found = (await desk.hands.use("search_restaurants", want, desk.heard)).data
+    if not found["exact_match"] or not found["restaurants"]:
+        return phrases.reason(found["message"])
+    options = different_dishes(found["restaurants"])
+    desk.offer(options)
+    return phrases.choices(len(options), desk.memory.hinglish)
 
 
 async def _show_each(desk: Desk, foods: list[str], text: str) -> str:

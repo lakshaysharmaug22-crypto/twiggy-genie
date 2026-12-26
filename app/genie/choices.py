@@ -28,12 +28,14 @@ _BY = [
             r"\b(?:would|do) you (?:pick|choose|take|prefer)\b"
         ),
     ),
+    ("price", max, re.compile(r"\b(?:most expensive|costliest|priciest)\b")),
     ("price", min, re.compile(r"\b(?:cheap(?:er|est)?|(?:least|less) expensive|lowest price|sast[aei])\b")),
     ("eta_minutes", min, re.compile(r"\b(?:fast(?:er|est)?|quick(?:er|est)?|soonest)\b")),
     ("spice_level", max, re.compile(r"\b(?:spicier|spiciest|(?:most|more|the) spicy|hottest)\b")),
     ("spice_level", min, re.compile(r"\b(?:milder|mildest|the mild|(?:least|less) spicy)\b")),
 ]
 _THE_ONE = re.compile(
+    r"^\W*(?:the )?(?:best|top|highest|least|most|lowest) \w+\W*$|\bwhichever\b|"
     r"\b(?:the|that)\b.*\bone\b|\b(?:the|that) \w+est\b|\b(?:wala|wali)\b|^\W*\w+est(?: one)?\W*$"
 )
 _TAKE_IT = re.compile(  # "ok add it" with dishes on screen. With a bill on screen it is not a yes.
@@ -125,7 +127,9 @@ def _by_name(foods: set[str], offered: list[dict]) -> int | None:
 def _one_that_fits(text: str, offered: list[dict]) -> int | None:
     """'one without nuts please', 'the veg one' -> the first that is."""
     heard, kind = listen(text), re.search(r"\b(?:veg|jain) one\b", text)
-    if (heard == Heard() and not kind) or says_more(without_rules(text), offered):
+    if (heard == Heard() and not kind) or says_more(
+        re.sub(r"\b(?:veg|jain)\b", "", without_rules(text)), offered
+    ):
         return None
     fits = (
         n

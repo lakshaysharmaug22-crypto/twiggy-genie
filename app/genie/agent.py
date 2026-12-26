@@ -65,6 +65,7 @@ from app.genie.words import (
     only_names_rules,
     past_order,
     points_back,
+    several_options,
     wants_meat,
 )
 from app.rules.food import problems, stricter, unrecorded
@@ -214,7 +215,7 @@ async def _take_first(desk: Desk, message: str) -> dict | None:
     """ "The first one, and tell me why": the choice is made at once, the rest goes on."""
     first, rest = edits.first_part(message)
     place = choices.choice(first, desk.memory.on_screen)
-    if place is None or not rest:
+    if place is None or not rest or several_options(message, len(desk.memory.on_screen)):
         return None
     note = await _put_in_cart(desk, desk.memory.offered[place]["dish_id"])
     if edits.amounts(rest, desk.hands.cart["lines"]):  # "and make it two" has been heard already

@@ -462,6 +462,12 @@ def test_too_slow_shows_what_arrives_sooner(talk):
     assert "arrive sooner" in quicker.text or "Nothing that fits your rules is quicker" in quicker.text
 
 
+def test_too_expensive_about_all_dishes_on_screen(talk):
+    shown, cheaper = talk(VEG, "show me some options", "these are too expensive")
+    lowest = min(dish["price"] for dish in shown.options)
+    assert all(dish["price"] < lowest for dish in cheaper.options)
+
+
 def test_another_after_a_no_is_another_dish(talk):
     """ "Surprise me", "nah", "another": it once made that two plates of the first one."""
     first, _, others = talk(VEG, "surprise me", "nah", "another")
