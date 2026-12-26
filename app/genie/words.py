@@ -44,20 +44,22 @@ class Heard:
 
 _NOT_MONEY = r"(?!\s*(?:min|mins|minutes?|hours?|hrs?|km|stars?|people|log|plates?|k?cal|cals|calories|grams?|gms?|%)(?:\b|$))"
 _LIMIT_BEFORE = re.compile(  # "under 300", "not going above 300"; "for 300" and "around 300" need three digits
-    r"\b(?:under|below|less than|within|up ?to|max(?:imum)?(?: of)?|at most|cheaper than|only have|"
-    r"(?:budget|limit|total)(?: is| of| to|:)?|(?:spend|stretch(?: it)? to|(?:go|going) (?:as high as|to)|afford)|"
+    r"\b(?:under|below|less than|lower than|within|up ?to|max(?:imum)?(?: of)?|at most|cheaper than|only have|"
+    r"(?:budget|limit|total)(?: is|'s| of| to|:)?|(?:spend|(?:stretch|keep)(?: it)? to|(?:go|going) (?:as high as|to)|afford)|"
     r"(?:not|no|nothing|never|\w+n't) (?:[a-z]+ ){0,4}(?:above|over|beyond|more than|exceed\w*|cross)|"
     r"(?:for|around|about|approx(?:imately)?|roughly|almost|i have(?: only)?|i've got)(?= ?(?:₹|rs)? ?\d{3}))\s*(?:₹|rs\.?|inr|rupees?)?\s*(\d[\d,]*)\b"
     + _NOT_MONEY
 )
 _LIMIT_AFTER = re.compile(
     r"(\d[\d,]*)\s*(?:₹|rs\.?|rupees?|rupaye|rupay|rupaiye|/-)?\s*"
-    r"(?:se kam|ke andar|ke under|ke niche|ke neeche|tak|max(?:imum)?\b|at most|tops\b|or less|or under|(?:ka |ki )?budget|(?:in )?total\b)"
+    r"(?:se kam|ke andar|ke under|(?:ke|se) (?:niche|neeche)|se (?:zyada|jyada|upar) (?:nahi|nahin|mat)|tak|max(?:imum)?\b|at most|tops\b|"
+    r"or (?:less|under|below)|(?:is my |ka |ki )?(?:budget|limit)|(?:in )?total\b)"
 )
 # "I have 200 rupees", "₹200 lunch", "300 mein kya milega": money without a word like "under" is a limit as well.
 _ANY_MONEY = re.compile(
     r"(?<!above )(?<!over )(?<!more than )(?<!at least )"
     r"(?:(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)|\b(\d[\d,]*)\s*(?:₹|rs\b|rupees?|rupaye|rupay|rupaiye|bucks)|\b(\d{3,4}) (?:mein|me|k[aei]|wal[aei]|worth)\b|"
+    r"\b(?:sirf|paas|only) (\d{3,4}) hai\b|"
     r"\b(\d{3,4})(?= (?:for (?:\d|two|three|four|five|six|us|both)|each|per (?:plate|dish|person|head)|a plate)\b)|"
     r"^(?:(?:ok|okay|no|then|make it|and|maybe)\W+)*(\d{3,4})(?: (?:then|max|only|(?:is )?(?:also |still )?(?:fine|ok|okay|works?|possible)))*\W*$)"  # "150 then"
 )
@@ -66,7 +68,7 @@ _FROM_TO = re.compile(  # "200 to 300 rupees", "20-30 minutes": the higher one i
 )
 _EACH = re.compile(r"^\s*(?:rs\.?|rupees?)?\s*(?:each|per (?:plate|dish|person|head)|a plate)\b")
 
-_MINUTES = re.compile(r"\b(\d{1,3})\s*(?:min|mins|minute|minutes)\b")
+_MINUTES = re.compile(r"\b(\d{1,3})(?:[\s-]*(?:min|mins|minute|minutes)|m)\b")
 _HALF_HOUR = re.compile(r"\b(?:half an? hour|half hour|aadha ghanta|aadhe ghante)\b")
 _ONE_HOUR = re.compile(r"\b(?:an hour|one hour|1 hour|1 hr|ek ghanta|ek ghante)\b")
 _BY_CLOCK = re.compile(r"\b(?:by|before) (\d{1,2})(?:[:.](\d{2}))? ?(am|pm|o'?clock)\b")
@@ -154,15 +156,20 @@ FOOD_LIST = rf"{_THING}(?:{_AND}{_THING})*"
 # "Peanut and egg allergy". But "butter chicken, egg allergy" wants the chicken, so only what restaurants label counts.
 _LIST_BEFORE = rf"(?:{_ALLERGEN}{_AND})*{_THING}"
 AVOIDS = (
-    r"\b(?:no(?: traces? of)?|neither|nor|without|avoid|skip|bina|minus|zero|hold|leave out|away from|free (?:of|from)|"
+    r"\b(?:no(?: traces? of)?|neither|nor|without|avoid(?:s|ing)?|hates?|dislikes?|not a (?:big )?fan of|quit|banned|skip|bina|minus|zero|hold|leave out|away from|free (?:of|from)|"
     r"cut(?:ting)? out|g[ai]ve(?:n)? up|(?:sensitive|reacts?(?: badly)?|anaphylactic) to|(?:i'm|i am|he's|she's|is) off|"
     r"(?:nothing|none|not)(?: that| which)? (?:with|ha[sv]e?|contain\w*|include\w*)|"
-    r"(?:\w+n't|cannot|not|never)(?: ever| really)? (?:eats?|have|contain|include|like|want|do|digest|tolerate|take|put|add|use))"
+    r"(?:\w+n't|cannot|not|never)(?: ever| really)? (?:(?:allowed|supposed)(?: to (?:eat|have))?|eats?|have|contain|include|like|want|"
+    r"do|digest|tolerate|stand|take|put|add|use|give(?: me| us| him| her)?)|(?:have|has|got)(?: an?)? (?:issues?|problems?) with|"
+    r"(?:hives|rash|sick|ill|break out|reactions?) (?:from|to)|dietary restrictions?:)"
 )
 _AVOID_BEFORE = re.compile(rf"{AVOIDS}\s+({FOOD_LIST})\b")
+_ME = r"(?:me|him|her|us|my \w+)"
 _AVOID_AFTER = re.compile(
-    rf"\b({_LIST_BEFORE})\s*-?\s*(?:free|(?:(?:wal[aei]|bhi|bilkul) )?(?:nahi|nahin|mat)|(?:is|are) (?:a )?(?:no|problem|off limits|(?:bad|not good) for)|"
-    rf"(?:makes?|gives?) (?:me|him|her)|(?:can|could|will|would|might) kill me|upsets? my \w+|(?:doesn't|don't) (?:suit|agree))\b"
+    rf"\b({_LIST_BEFORE})\s*-?\s*(?:free|(?:(?:wal[aei]|bhi|bilkul|suit) )?(?:nahi|nahin|mat)|ke bina|not (?:allowed|ok|okay)|"
+    rf"(?:is|are) (?:a )?(?:no|problem|off limits|(?:bad|not good|deadly|dangerous|poison) (?:for|to))|(?:doesn't|don't) (?:suit|agree)|"
+    rf"(?:makes?|gives?) (?:me|him|her)(?! (?:happy|smile|hungry))|(?:bothers?|kills?|upsets?) {_ME}|(?:can|could|will|would|might) kill {_ME}|away from {_ME})\b|"
+    rf"\b(?:keep|leave) ({FOOD_LIST}) (?:out|off|away)\b"
 )
 # "Does it have soy? I can't have that", "if it has soy, change it": a question that says no as well.
 _ASKED_AND_REFUSED = re.compile(
@@ -173,8 +180,8 @@ _ASKED_AND_REFUSED = re.compile(
 )
 SOMETHING_IN_IT = re.compile(rf"\b(?:have|has|contains?|there) {FOOD_LIST}(?=\W*\?|\W*$| in\b)")
 _HAS_ALLERGY = re.compile(
-    rf"\b({_LIST_BEFORE})\s*-?\s*(?:to my (?:allerg(?:y|ies)|profile)|allerg(?:y|ies|ic)(?! to\b)|intolerant|intolerance|"
-    rf"se allergy)\b|\b(?=(co?eliac)\b)"
+    rf"\b({_LIST_BEFORE})\s*-?\s*(?:to my (?:allerg(?:y|ies)|profile)|allerg(?:y|ies|ic)(?! to\b)|intoleran(?:t|ce)|"
+    rf"sensitiv(?:e|ity)|issues?|problems?|se (?:allergy|problem|dikkat|takleef|pareshani))\b|\b(?=(co?eliac)\b)"
 )
 _ALLERGIC = re.compile(r"(?<!not )(?<!no )\ballerg(?:ic|y|ies)\b")  # "does it have nuts? I'm allergic"
 # "Peanut allergy, milk too"
@@ -375,7 +382,7 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
         diet = "veg"
     if _eggs_but_no_meat(wishes) and not party(wishes):
         diet = "eggetarian"
-    named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(wishes)]
+    named = [m[m.lastindex] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(wishes)]
     named += [
         next(filter(None, match.groups()))
         for pattern in (_HAS_ALLERGY, _ALLERGIC_TOO, _ASKED_AND_REFUSED)
@@ -391,8 +398,15 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
     return {"diet": diet, "avoid": list(dict.fromkeys(avoid))}
 
 
+# "Why is there no chicken?" forbids nothing. It wants chicken
+_NONE_HERE = re.compile(
+    rf"\b(?:do(?:n't)? you (?:not )?have|(?:why |is |are )*(?:there(?:'s| is| are)?|you have) no) (?=(?:{'|'.join(OTHER_FOODS)})\b(?![^.!?]*\b(?:in|right)\b)[^.!?]*(?:\?|$))"
+)
+
+
 def _on_one_line(message: str) -> str:
-    return _SAME_LIST.sub(", ", " ".join(message.lower().replace("’", "'").split()))
+    text = _SAME_LIST.sub(", ", " ".join(message.lower().replace("’", "'").split()))
+    return _NONE_HERE.sub(" ", text) if "?" in text or " you " in text else text
 
 
 def listen(message: str, now: datetime | None = None, first: bool = False) -> Heard:
@@ -404,7 +418,7 @@ def listen(message: str, now: datetime | None = None, first: bool = False) -> He
     everything = _on_one_line(message)
     sentences = re.split(r"(?<=[.?!])\s+", everything)
     wishes = " ".join(s for s in sentences if not asks_about_it(s) and not _WHICH_ONE.match(s))
-    limits = re.sub(r"(?<=\d)ish\b", "", _FROM_TO.sub("", wishes))  # "200ish"
+    limits = re.sub(r"(?<=\d) ?ish\b", " tak", _FROM_TO.sub("", wishes))  # "200ish"
     return Heard(
         **_money(limits),
         **_wait(limits, now or datetime.now(INDIA)),

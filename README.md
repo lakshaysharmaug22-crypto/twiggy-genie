@@ -136,7 +136,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 1,158 tests against a real Postgres, all 124 orders and 126 conversations without a model, 12 browser
+Checked on every push: 1,196 tests against a real Postgres, all 124 orders and 126 conversations without a model, 12 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)). Google's PageSpeed Insights gives the live site 100 of 100 for
@@ -286,7 +286,7 @@ Found with the evals, the browser tests and long conversations with the live sit
 | "Veg biryani for my wife and chicken biryani for me" gave two veg biryanis and a chicken one | "My wife" next to "veg" meant: add something vegetarian for her | Only when every dish that was named has meat |
 | "No peanuts please" left peanuts in the dishes on screen | They had been chosen before the rule was heard, and nobody checked them again | A dish has to pass the rules at the moment it is shown |
 | "I'm eggetarian" changed nothing, and "I eat eggs but no meat" meant vegetarian until the first egg biryani. After that, chicken was fine again | One spelling was missing, and naming an egg dish ended the diet, as it should end "something veg today" | Both are rules that stay |
-| "I have a peanut and egg allergy" was heard as an egg allergy | Only the word next to "allergy" counted | The whole list counts, in about twenty ways to say it |
+| "I have a peanut and egg allergy" was heard as an egg allergy | Only the word next to "allergy" counted | The whole list counts. The tests know 43 ways to say it, because half of the first fifty that I tried were not heard, and a quarter of the next 160 |
 | "No non-veg please" got an error | "Non-veg" became two words where the code expected one | It is a diet for this meal, and it goes to the menu and the cart too, not only to the search |
 | "Delete the vada from my cart" emptied the cart | "Delete" and "cart" in one message were read as "delete my cart" | When a dish is named, it is about that dish |
 | "A large masala dosa" gave a normal one, without a word | Sizes were taken for small talk | "(Large)" is part of the dish. "Make it large" swaps it |

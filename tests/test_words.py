@@ -427,12 +427,28 @@ def test_what_people_say_about_their_diet(message, diet):
     I'm sensitive to peanuts | peanuts make me sick | peanuts could kill me | never eat peanuts | I don't do peanuts |
     stay away from peanuts | hold the peanuts | zero peanut | free of peanuts | leave out peanuts | peanut wala mat dena |
     peanuts are off limits | peanut nahi | allergic to peanuts | peanut allergy | peanut and egg allergy | egg and peanut free |
-    neither eggs nor peanuts | don't put peanuts in it | no traces of peanuts | does it have peanuts? I'm allergic
+    neither eggs nor peanuts | don't put peanuts in it | no traces of peanuts | does it have peanuts? I'm allergic |
+    peanut sensitivity | I have issues with peanuts | peanut se dikkat hai | peanut suit nahi karta | peanut ke bina |
+    I'm avoiding peanuts | I'm not allowed to eat peanuts | not supposed to have peanuts | keep peanuts away from me |
+    leave the peanuts out | peanuts could kill my son | peanuts are dangerous for me | peanuts not allowed |
+    I get a rash from peanuts | dietary restriction: peanuts | my doctor banned peanuts | I hate peanuts
     """.replace("\n", " ").split("|"),
 )
 def test_all_these_mean_no_peanuts(message):
-    """Half of them were not understood until fifty ways to say it were tried. The model often noticed, code did not."""
+    """Half of the first fifty ways to say it were not understood, and a quarter of the next 160. The model often
+    noticed, code did not."""
     assert "peanut" in listen(message.strip()).avoid
+
+
+@pytest.mark.parametrize(
+    "message",
+    """
+    why is there no chicken? | do you not have fish | chicken makes me happy | no problem, paneer it is | I don't mind egg |
+    I have no problem with nuts | keep the chicken | won't say no to chicken | sick of waiting, chicken please | milk is fine
+    """.replace("\n", " ").split("|"),
+)
+def test_naming_a_food_forbids_nothing(message):
+    assert listen(message.strip()) == Heard()
 
 
 @pytest.mark.parametrize(
@@ -887,6 +903,17 @@ def test_a_list_of_allergies_never_loses_one():
     for one, two, three in permutations(foods, 3):
         for message in (f"I'm allergic to {one}, {two} and {three}", f"no {one}, {two} or {three} please"):
             assert set(listen(message).avoid) <= set(listen(tidy(message)).avoid), message
+
+
+@pytest.mark.parametrize(
+    "limit",
+    "300ish | lower than 300 | 300 se zyada nahi | <300 | mere paas 300 hai | keep it to 300 | 300 is my budget | 300 or below | "
+    "within 30m | eta under 30 | 30-minute delivery".split(" | "),
+)
+def test_ways_to_give_a_limit(limit):
+    """From a list of 156 ways, of which 19 were not heard."""
+    wanted = Heard(max_total=300) if "300" in limit else Heard(max_eta=30)
+    assert listen(tidy(f"masala dosa {limit}")) == wanted
 
 
 DOSA = {"dish_id": "D1", "name": "Masala Dosa (Large)", "quantity": 1}
