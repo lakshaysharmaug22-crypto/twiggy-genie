@@ -226,6 +226,43 @@ def test_a_meal_for_a_group_keeps_to_the_usual_budget_if_it_can(talk):
     assert meal.preview["total"] <= 1500
 
 
+def test_the_last_change_can_be_undone(talk):
+    _, gone, back, three, undone = talk(
+        VEG, "a dosa and a vada", "remove the vada", "actually add it back", "make the dosa 3", "undo"
+    )
+    lines = [[(x["dish_id"], x["quantity"]) for x in reply.cart["lines"]] for reply in (gone, back, undone)]
+    assert len(lines[0]) == 1 and len(lines[1]) == 2
+    assert lines[2] == lines[1] and three.cart["total"] > back.cart["total"]
+
+
+def test_an_unsafe_dish_does_not_come_back(talk):
+    replies = talk(VEG, "rasmalai", "oh, I'm allergic to cashews", "undo", "add it back")
+    in_cart = [
+        [line["name"].split()[0] for line in (reply.cart or {"lines": []})["lines"]] for reply in replies
+    ]
+    assert in_cart[0] == ["Rasmalai"] and not any("Rasmalai" in names for names in in_cart[1:])
+
+
+def test_a_diet_with_eggs_is_kept(talk):
+    """ "I eat eggs but no meat", an egg biryani, "does it have chicken in it?", and "ok" took a chicken biryani."""
+    everything = {"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 700}
+    _, egg, asks, chicken = talk(
+        everything,
+        "i eat eggs but no meat",
+        "egg biryani",
+        "does it have chicken in it?",
+        "chicken biryani then",
+    )
+    assert "with egg" in asks.text and asks.cart["lines"] == egg.cart["lines"]
+    assert not chicken.preview and "eggetarian" in chicken.text
+
+
+def test_what_they_name_takes_the_place_of_what_genie_chose(talk):
+    chosen, named = talk(VEG, "surprise me", "one idli and one dosa would be perfect")
+    assert len(chosen.cart["lines"]) == 1
+    assert sorted(line["name"].split()[0] for line in named.cart["lines"]) == ["Idli", "Masala"]
+
+
 def test_a_size_is_part_of_the_dish(talk):
     """The menus have a Masala Dosa (Large), and who asked for the large one got a normal one without a word."""
     large, combo = talk(VEG, "a large masala dosa", "do you have a combo?")

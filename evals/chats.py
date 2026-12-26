@@ -972,7 +972,7 @@ CHATS_8 = _set(
             _user("Bengaluru", "nonveg", budget=600),
             [
                 Line("my meeting starts in half an hour, lunch please", (shows(), quick_enough(30))),
-                Line("will it reach before that?", (says(r"min|yes|before|time"),)),
+                Line("will it reach before that?", (minutes,)),
                 Line("ok do it", (one_dish_or_order,), yes=True),
             ],
         ),

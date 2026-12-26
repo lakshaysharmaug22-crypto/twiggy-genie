@@ -142,9 +142,15 @@ def understood(message: str) -> bool:
     return words <= _KNOWN | ON_MENUS | DIET_WORDS | SPICY_WORDS | CUISINE_WORDS.keys()
 
 
+PUT_BACK = re.compile(
+    r"\bundo\b|\b(?:put|add|bring|get) (?:it|that|them|the [a-z]+(?: [a-z]+)?) back\b|\bwapas (?:dal|daal|add|rakh)\w*"
+)
+
+
 async def change_amounts(desk: Desk, changes: list[tuple[dict, int]]) -> str:
+    desk.memory.before = [line for line, _ in changes]
     for line, amount in changes:
-        change = {"dish_id": line["dish_id"], "quantity": amount, "mode": "set"}
+        change = {"dish_id": line["dish_id"], "quantity": amount, "mode": "set", "start_new_cart": True}
         outcome = await desk.hands.use("add_to_cart", change, desk.heard)
         if not outcome.ok:
             return phrases.for_people(outcome.data["message"])

@@ -105,7 +105,7 @@ NUTRITION = Topic(
 PORTION = Topic(
     _any(
         r"\bhow (?:big|large) (?:is|are) (?:it|they|(?:the |a |one )?[a-z]+)\b|\bportion sizes?\b|\bhow many pieces\b[^.!?]*",
-        r"\b(?:an? )?half (?:a )?(?:plate|portion)s?\b[^.!?]*|\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) enough for\b[^.!?]*",
+        r"\b(?:an? )?half (?:a )?(?:plate|portion)s?\b(?: of\b| possible\b)?|\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) enough for\b[^.!?]*",
         r"\b(?:is there |do you have )?(?:an? |the )?(?:bigger|larger|smaller) (?:one|portion|size|plate|serving)s?\b[^.!?]*",
         r"\bkitn[ei] log(?:on)? ke liye\b[^.!?]*|\bwhich\b[^.!?]*\bfilling\b[^.!?]*",
     ),
@@ -308,6 +308,14 @@ STARS = Topic(
     "There are no reviews or tips here.",
     "Yahan review ya tip dene ki suvidha nahi hai.",
 )
+RECIPE = Topic(
+    _any(
+        r"\bhow (?:do|to|can|should) (?:i |we |you |one )?(?:make|cook|prepare) (?!it\b|this\b|that\b|(?:the |my |an? )?(?:order|payment|change)s?\b)|\b(?:the |a )?recipe (?:for|of) (?=[a-z])|"
+        r"\b(?:at|from) home(?=\W*\?)|\brecipes?\b",
+    ),
+    "I have no recipes, but I can order it for you.",
+    "Recipe toh nahi hai, par main ise order kar sakta hoon.",
+)
 SORRY = Topic(
     _any(
         r"\b(?:this|you|your (?:app|site|bot|service)|the app|it|that)(?:'s|'re| is| are)? (?:so |just |really )?"
@@ -376,6 +384,7 @@ TOPICS = (
     NOT_ME,
     REAL,
     STARS,
+    RECIPE,
     SORRY,
     HUMAN,
     VOICE,

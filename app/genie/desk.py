@@ -33,6 +33,9 @@ class Memory:
     diet_for_now: bool = False  # the diet in `heard` was a wish ("something veg"), and naming meat ends it
     many: int | None = None
     table: dict | None = None  # the people of a group meal and their diets, for "one more is coming"
+    before: list[dict] = field(
+        default_factory=list
+    )  # the lines that changed last, as they were, for "add it back"
     hinglish: bool = False
     on_its_way: bool = False  # the last reply was about an order that is coming, so "great" asks for nothing
 
@@ -75,7 +78,14 @@ class Memory:
         """After an order: forget this request's limits, keep what is about the person."""
         self.heard = asdict(Heard(diet=self.heard["diet"], avoid=self.heard["avoid"]))
         self.waiting_for, self.confirmation_id, self.over_budget = "nothing", None, False
-        self.offered, self.others, self.asked, self.many, self.table = [], [], False, None, None
+        self.offered, self.others, self.before, self.asked, self.many, self.table = (
+            [],
+            [],
+            [],
+            False,
+            None,
+            None,
+        )
 
 
 @dataclass
