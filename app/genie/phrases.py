@@ -292,6 +292,14 @@ def one_at_a_time(hinglish: bool) -> str:
     return "These come from different restaurants, and one order comes from one restaurant. Which one first?"
 
 
+def takes_longer(minutes: int, hinglish: bool) -> str:
+    if hinglish:
+        return f"{minutes} minute mein aisa kuch nahi aa raha, isliye thoda zyada time lagega."
+    return (
+        f"Nothing like that arrives within the {minutes} minutes you asked for, so it takes a little longer."
+    )
+
+
 def new_cart(hinglish: bool) -> str:
     if hinglish:
         return "Naya cart shuru kiya hai, kyunki ek order ek hi restaurant se aata hai."

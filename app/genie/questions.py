@@ -620,11 +620,12 @@ async def _best_of(
 ) -> list[dict]:
     """The best-rated dishes of one restaurant that this user may eat and pay."""
     menu = (await desk.hands.use("get_menu", {"restaurant_id": restaurant_id}, desk.heard)).data
-    limit = desk.heard.max_price or desk.heard.max_total or math.inf
+    limit, wait = desk.heard.max_price or desk.heard.max_total or math.inf, desk.heard.max_eta or math.inf
     fits = [
         dish
         for dish in sorted(menu["dishes"], key=lambda d: -d["rating"])
         if dish["can_order"] and dish["price"] <= limit and base_name(dish["name"]) not in but_not
+        if dish["eta_minutes"] <= wait
         if not set(without or ()) & set(dish["allergens"])
     ]
     return different_dishes([menu["restaurant"] | {"dishes": fits}])

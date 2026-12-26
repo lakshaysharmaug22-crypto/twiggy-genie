@@ -430,6 +430,23 @@ def test_the_egg_one_takes_the_place_of_the_mutton_one(site, make_user, run):
     assert [catalog.base_name(line.name) for line in run(carts.view, user).lines] == ["Egg Biryani"]
 
 
+def test_a_dish_that_is_named_now_goes_before_an_older_time_limit(talk):
+    """ "Something that arrives in 30 minutes", then "masala dosa". The fastest took 35, and it showed pani puri."""
+    first, paneer, other = talk(VEG, "something spicy within 25 minutes", "kadai paneer", "something else")
+    assert first.preview["eta_minutes"] <= 25 < paneer.preview["eta_minutes"] <= 35, (
+        "close to the fastest one"
+    )
+    assert "Kadai Paneer" in paneer.cart["lines"][0]["name"] and "25 minutes you asked for" in paneer.text
+    assert "minutes you asked for" not in other.text and other.options, "and that was the end of that limit"
+
+
+def test_something_else_arrives_in_time_too(talk):
+    """ "These fit your rules", it said, about dishes that take longer than the 25 minutes they had."""
+    first, other = talk(VEG, "something spicy within 25 minutes", "something else")
+    assert first.preview["eta_minutes"] <= 25
+    assert other.options and all(dish["eta_minutes"] <= 25 for dish in other.options)
+
+
 def test_another_kind_of_the_same_dish(talk):
     """ "Biryani, but not chicken or mutton" got a chicken biryani, and after it "egg one?" got fried rice."""
     everything = {"diet": "nonveg", "allergens": [], "city": "Chennai", "budget": 700}

@@ -48,7 +48,7 @@ from app.genie.desk import Desk, Memory
 from app.genie.faq import ONLY_THE_MENU, fixed_answers
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.loop import ask_model
-from app.genie.planner import group, in_code, meal_for, plan, sort_by
+from app.genie.planner import group, in_code, meal_for, new_dish, plan, sort_by
 from app.genie.questions import question
 from app.genie.spelling import tidy
 from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
@@ -429,18 +429,23 @@ _OFFERS_TO_PLACE = re.compile(r"\b(?:place|order|confirm)\b[^.!?]*\?\W*$", re.IG
 async def work(state: Turn, runtime: Node) -> dict:
     desk, message = runtime.context, state["message"]
     choosing, desk.memory.waiting_for = desk.memory.on_screen, "nothing"
+    note, aside, late = state.get("note", ""), state.get("aside", ""), ""
     if not state.get("tries"):
         desk.hands.safe_point = desk.hands.cart
         desk.was_offered = desk.memory.offered, desk.memory.instead_of
+        if late := await _an_older_wait(desk, message):
+            note, aside = f"{note} {late}".strip(), f"{aside} I have told them: {late}".strip()
     say = None
     if state.get("tries", 0) <= 1 and not in_code(
         desk, message
     ):  # after one more try, the model had its chance
-        say = await ask_model(desk, message, state.get("aside"), state.get("fix"))
+        say = await ask_model(desk, message, aside, state.get("fix"))
     if say is None:
         await _take_back(desk)
         desk.model = None
         say = await plan(desk, message, state.get("lost", []))
+    if late:
+        desk.memory.heard["max_eta"] = None
     if choosing and choosing == desk.memory.offered and not desk.hands.cart["lines"]:
         desk.memory.waiting_for = "choice"  # nothing came of it, so "the second one" still means one of them
     if desk.hands.cart["lines"] and _OFFERS_TO_PLACE.search(say):  # then there has to be a bill to say yes to
@@ -448,7 +453,23 @@ async def work(state: Turn, runtime: Node) -> dict:
     nothing_shown = not desk.hands.cart["lines"] and not desk.memory.offered
     # then the next message is the answer, so act on it
     desk.memory.asked = say.endswith("?") and nothing_shown
-    return {"say": say, "fix": None}
+    return {"say": say, "fix": None, "note": note}
+
+
+_FASTEST = re.compile(r"arrives within .* in (\d+) minutes\.")
+
+
+async def _an_older_wait(desk: Desk, message: str) -> str:
+    """ "Something spicy that arrives in 30 minutes", a bill, and then "masala dosa". The fastest dosa takes 35, and the
+    dosa is what they want now. So it may take a little longer than that, and the reply says so."""
+    minutes, foods = desk.heard.max_eta, new_dish(message)
+    if not minutes or not foods or listen(message).max_eta:
+        return ""
+    found = await desk.hands.use("search_restaurants", {"query": " and ".join(foods)}, desk.heard)
+    if not (fastest := _FASTEST.search(found.data["message"])):
+        return ""
+    desk.memory.heard["max_eta"] = int(fastest[1]) + 5
+    return phrases.takes_longer(minutes, desk.memory.hinglish)
 
 
 async def _take_back(desk: Desk) -> None:
