@@ -407,7 +407,8 @@ def says_go(message: str) -> bool:
 _THANKS = re.compile(
     r"^(?:(?:ok(?:ay)?|great|perfect|cool|nice|yes|haan|theek hai|acch?a)\W+)?"
     r"(?:thanks?(?: a lot| you)?|thank you(?: so much| very much)?|thx|ty|shukriya|dhanyavaa?d|(?:good)?bye|good night|see (?:you|ya))\b"
-    r"(?:\W+(?:genie|bhai|yaar|bye|a lot|so much))?\W*$"
+    r"(?:\W+(?:genie|bhai|yaar|bye|a lot|so much))?\W*$|"
+    r"^(?:the |that )?(?:food|it|order|meal|dosa) was (?:so |really |very )?(?:great|good|amazing|delicious|tasty|nice|awesome|yummy|perfect)\W*$"
 )
 
 
@@ -474,7 +475,7 @@ SMALL_TALK = set(
     sa si na batao bolo zara thoda venum beku kavali
     one everyone everybody all both them together share each enough team office family group party table people log aa keep total
     rahe feeding re rupee rupees rs bucks starter appetizer main course brunch evening morning afternoon yo sup hola
-    trending bestseller chef most ordered random birthday anniversary celebration celebrate date night movie match picnic
+    another again trending bestseller chef most ordered random birthday anniversary celebration celebrate date night movie match picnic
     """.split()
 )
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.
@@ -610,7 +611,7 @@ _LAST_ORDER = re.compile(
     r"\bsame (?:as|like) (?:last time|before|yesterday)\b|\b(?:the )?same (?:order |thing )?again\b|"
     r"\b(?:my |the )?(?:last|previous) order\b|\b(?:like|had|got|ordered|from) last time\b|"
     r"\byesterday'?s (?:order|one|food|dinner|lunch|meal|thing)\b|\bwhat (?:i|we) (?:had|ordered|got|ate)\b(?: (?:yesterday|before|earlier|last \w+))?|"
-    r"\b(?:repeat|re-?order)\b(?: (?:it|that|my|the)\b)?(?: last\b)?(?: order\b)?|\border (?:it|that|this|the last one) again\b|"
+    r"\b(?:repeat|re-?order)\b(?: (?:it|that|my|the)\b)?(?: last\b)?(?: order\b)?|\border (?:it|that|this|the last one) again\b|^\W*(?:please )?order again\W*$|"
     r"\b(?:kal|pichl[ai]) (?:baar )?(?:wala|wali|jaisa)\b|\bpichl[ai] (?:baar|order)\b|\b(?:phir se )?wahi (?:wala|wali|phir)\b"
 )
 # "Cancel my last order", "bored of my usual": they name a past order and do not want it again.

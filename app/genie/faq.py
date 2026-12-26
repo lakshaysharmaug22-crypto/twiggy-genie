@@ -40,7 +40,7 @@ ADDRESS = Topic(
         r"\b(?:deliver|send|ship|bring)(?:ing|ed)?(?: (?:it|this|that|them|these|food|the (?:food|order)))? (?:to|at) "
         rf"(?!me\b|us\b|\d+\W*$|{_CLOCK}|once\b|the earliest|my (?:home|house|place|door\w*|address)\b){_REST}",
         rf"\bto (?:my|our) (?:office|work|hostel|hotel|college|friend|parents?|mom|dad)\b{_REST}",
-        rf"\b(?:change|update|edit|switch)(?: my| the)?(?: delivery)? (?:address|location|city)\b{_ADDRESS}",
+        rf"\b(?:change|update|edit|switch|wrong)(?: my| the)?(?: delivery)? (?:address|location|city)\b{_ADDRESS}",
         rf"\bmy (?:new |current |delivery )?address is\b{_ADDRESS}",
         r"\b(?:(?:can|do|will|could) you )?deliver (?:it )?(?:here|there)\b|\bi(?:'m| am) (?:at|in) (?:work|(?:the |my |a )?(?:office|hotel|hostel))\b",
         r"\b(?:mere |meri )?(?:office|hostel) (?:pe|par|mein|me) (?:bhej|deliver|mangwa)\w*(?: (?:do|dena|dijiye))?",
@@ -84,7 +84,7 @@ FEES = Topic(
 PAYMENT = Topic(
     _any(
         rf"\b(?:(?:i'll|i will|i want to|can i|let me) )?pay(?:ing)? (?:(?:by|with|via|using|through|on|in) )?(?:my )?(?:{_PAY}|cash|card|delivery)\b",
-        rf"\b(?:{_PAY})\b|\b(?:can i |i'll )?pay (?:later|after (?:delivery|that|i get it))\b",
+        rf"\b(?:invoice|receipt)\b|\b(?:{_PAY})\b|\b(?:can i |i'll )?pay (?:later|after (?:delivery|that|i get it))\b",
         r"\b(?:how|when) (?:do|can|should|will) (?:i|we) pay\b|\bpayment (?:options?|methods?|modes?|link)\b|\brefund\b",
         r"\b(?:paise|paisa|payment) (?:kab|kaise|kahan)(?: \w+){0,2}",
     ),
@@ -295,20 +295,28 @@ REAL = Topic(
     _any(
         r"\bis (?:this|the|it|your)(?: \w+)? (?:for )?real\b|\breal (?:food|money|restaurants?|orders?)\b"
         r"|\bwill i (?:really |actually )?(?:be charged|get (?:it|the food))\b",
-        r"\b(?:food|order|delivery|it|they) (?:was|were|came|arrived) (?:[a-z]+ )?(?:cold|stale|raw|burnt|spoil\w*|spil\w*|missing|awful|terrible|bad|late)\b[^.!?]*",
+        r"\b(?:food|order|delivery|it|they) (?:was|were|is|came|arrived) (?:[a-z]+ )?(?:cold|stale|raw|burnt|spoil\w*|spil\w*|missing|awful|terrible|bad|late)\b[^.!?]*",
     ),
     "This is a demo: the food isn't real and nothing is charged.",
     "Yeh ek demo hai: khana asli nahi hai aur paise nahi lagte.",
 )
+STARS = Topic(
+    _any(
+        r"\b(?:rate|review) (?:the|my|this) (?:order|food|restaurant|rider)\b|\b(?:give|leave)(?: (?:it|you|them))?(?: a| some)? "
+        rf"(?:feedback|review|rating|tip|\d stars?)\b|\btip (?:the |my )?(?:{_RIDER})\b",
+    ),
+    "There are no reviews or tips here.",
+    "Yahan review ya tip dene ki suvidha nahi hai.",
+)
 HUMAN = Topic(
     _any(
         r"\b(?:(?:i want to|can i|let me|please) )?(?:talk|speak|chat|connect me)(?: (?:to|with))? (?:an? |the |your )?"
-        r"(?:real |live )?(?:human|person|agent|someone|manager|support(?: team)?|customer (?:care|service|support))\b",
-        r"\bcustomer (?:care|service|support)\b|\b(?:phone|contact|helpline) number\b|\b(?:i want to |can i )?complain(?:t|ts)?\b[^.!?]*",
+        rf"(?:real |live )?(?:human|person|agent|someone|manager|support(?: team)?|customer (?:care|service|support)|{_RIDER})\b",
+        r"\bcustomer (?:care|service|support)\b|\b(?:phone|contact|helpline|rider'?s?|driver'?s?) number\b|\b(?:i want to |can i )?complain(?:t|ts)?\b[^.!?]*",
         rf"\b(?:call|phone|ring|contact) (?:up )?(?:the |my )?(?:{_RIDER})\b",
     ),
-    "There is nobody to call here, but I can change or cancel your order for you.",
-    "Yahan call karne ke liye koi nahi hai, par main aapka order badal ya cancel kar sakta hoon.",
+    "There is nobody to call here, but I can track or cancel your order for you.",
+    "Yahan call karne ke liye koi nahi hai, par main aapka order track ya cancel kar sakta hoon.",
 )
 THINKING = Topic(
     _any(
@@ -358,6 +366,7 @@ TOPICS = (
     RULES,
     NOT_ME,
     REAL,
+    STARS,
     HUMAN,
     VOICE,
     LANGUAGES,

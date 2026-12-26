@@ -592,6 +592,24 @@ def test_after_an_order_thanks_is_not_a_yes_and_cancel_means_the_order(talk):
     assert cancelled.order["status"] == "CANCELLED"
 
 
+def test_after_an_order_the_talk_is_about_that_order(talk):
+    _, placed, great, rider, late, change, bill = talk(
+        VEG,
+        "masala dosa",
+        "yes",
+        "great",
+        "call the rider",
+        "is it too late to cancel?",  # it cancelled the order
+        "change my order",
+        "bill please",
+    )
+    assert great.text.startswith("You're welcome")
+    assert "nobody to call" in rider.text and "in the mood" not in rider.text
+    assert late.order is None and "cancel my order" in late.text
+    assert "can't be changed" in change.text
+    assert f"₹{placed.order['total']}" in bill.text and "is placed" in bill.text
+
+
 def test_an_allergy_mentioned_late_clears_the_cart(talk):
     anyone = {"diet": "nonveg", "allergens": [], "city": "Bengaluru"}
     chicken, sorry, yes = talk(anyone, "kung pao chicken", "oh wait, I'm allergic to peanuts", "yes")

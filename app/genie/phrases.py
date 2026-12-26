@@ -139,6 +139,14 @@ def how_to_cancel(hinglish: bool) -> str:
     return "Just say 'cancel my order'. I can do that until the food leaves the restaurant."
 
 
+def no_changes(hinglish: bool) -> str:
+    if hinglish:
+        return (
+            "Order lagne ke baad badal nahi sakta. Khana nikalne tak cancel karke naya order kar sakte hain."
+        )
+    return "An order can't be changed once it is placed. You can cancel it until the food leaves the restaurant, and order again."
+
+
 def about_you(user: User, hinglish: bool) -> str:
     """What the profile says, for "what is my budget?" when no model is there to answer."""
     facts = [user.diet, *(f"no {a.replace('_', ' ')}" for a in user.allergens)]
@@ -301,11 +309,8 @@ def not_labelled(foods: list[str], hinglish: bool) -> str:
 
 def last_order(order: dict, hinglish: bool) -> str:
     """ "What did I order?" with the dishes in the answer, because an order number tells nobody anything."""
-    what = (
-        f"{_dishes(order)}, {order['restaurant_name']}"
-        if hinglish
-        else f"{_dishes(order)} from {order['restaurant_name']}"
-    )
+    place, total = order["restaurant_name"], rupees(order["total"])
+    what = f"{_dishes(order)}, {place}, {total}" if hinglish else f"{_dishes(order)} from {place} for {total}"
     return f"{what}. {for_people(order['message'])}"
 
 

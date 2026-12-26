@@ -33,6 +33,7 @@ class Memory:
     many: int | None = None
     table: dict | None = None  # the people of a group meal and their diets, for "one more is coming"
     hinglish: bool = False
+    on_its_way: bool = False  # the last reply was about an order that is coming, so "great" asks for nothing
 
     @classmethod
     def load(cls, saved: dict) -> "Memory":

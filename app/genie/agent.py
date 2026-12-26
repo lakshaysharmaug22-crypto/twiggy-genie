@@ -109,7 +109,7 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
         # a yes with no preview waiting, so show one; and "ok add it", about a dish that is on the bill already
         (cart_lines and (yes or thanks or choices.takes_what_is_there(message, cart_lines)), "again"),
         (cart_lines and no and memory.on_screen, "again"),  # none of those: what is in the cart stays
-        (thanks, "welcome"),
+        (thanks or (yes and memory.on_its_way), "welcome"),
         (question(message, cart_lines, memory.on_screen, memory.place), "tell"),
         (before and past.dishes(before[0]), "repeat"),
         (group(message) and not cart_lines, "work"),  # "we are five": that is enough to plan a meal
@@ -380,6 +380,8 @@ async def welcome(state: Turn, runtime: Node) -> dict:
 
 async def clarify(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
+    if memory.on_its_way and not state["message"]:  # "call the rider" has its answer, and the food is coming
+        return {}
     if memory.on_screen and not state["message"]:
         # "the healthier one" has its answer, and the choice is still open
         desk.offer(memory.offered, memory.instead_of)
@@ -554,6 +556,8 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     reply = " ".join(parts) or phrases.help_text(hinglish)
     if desk.hands.last_message:  # it searched
         desk.memory.refused = "for this user's safety" in desk.hands.last_message
+    if desk.hands.calls > 1:  # more than the look at the cart, so it is about something new
+        desk.memory.on_its_way = desk.hands.order_seen and "cancelled" not in reply
     desk.emit("replace", {"text": reply})
     return reply
 

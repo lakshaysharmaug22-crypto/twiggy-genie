@@ -103,17 +103,21 @@ def question(
 
 _CANCEL = re.compile(r"\bcancel\b.*\border\b|\border\b.*\bcancel\b")
 _ABOUT_CANCELLING = re.compile(
-    r"\b(?:how (?:do|can|to|much|long)|what if|what happens|when (?:do|can)|is it possible|kaise)\b.*\bcancel|\bcancel kaise\b|\b(?:can|could|may) i\b.*\bcancel|\bcancellation\b"
+    r"\b(?:how (?:do|can|to|much|long)|what if|what happens|when (?:do|can)|is it possible|kaise)\b.*\bcancel|\bcancel kaise\b|\b(?:too late|possible|able|allowed|time) to cancel\b|\bstill (?:be )?cancel|\b(?:can|could|may) i\b.*\bcancel|\bcancellation\b"
 )
 _LAST = re.compile(
     r"\bwhat (?:did|have) (?:i|we) (?:just |last )?order(?:ed)?\b|\bwhat was (?:my|our|the) (?:last |previous )?order\b|"
-    r"\bdid (?:i|we) (?:spend|pay|have|get|eat) last time\b|\bwhat do (?:i|we) (?:usually|normally|always) (?:order|get|eat|have)\b|\bwhat did (?:i|we) spend\b|\b(?:order history|(?:my|past|previous) orders)\b"
+    r"\bdid (?:i|we) (?:spend|pay|have|get|eat) last time\b|\bwhat do (?:i|we) (?:usually|normally|always) (?:order|get|eat|have)\b|\b(?:what|how much) did (?:i|we) (?:spend|pay)\b|\b(?:order history|(?:my|past|previous) orders)\b"
 )
 _TRACK = re.compile(
     r"\b(?:track|where is|where's|wheres|status|kahan|kaha)\b.*\b(?:order|food|khana|rider|delivery)\b|\btrack\b|"
     r"\b(?:order|food|khana|rider|delivery)\b.*\b(?:kahan|kaha|status)\b|"
-    r"\b(?:order|khana|food) (?:kab|nahi|abhi tak)\b.*\b(?:aa\w*|pahunch\w*)\b"
+    r"\b(?:order|khana|food) (?:kab|nahi|abhi tak)\b.*\b(?:aa\w*|pahunch\w*)\b|"
+    r"^\W*status\W*$|\border (?:id|number|confirmed|placed)\b|\bon (?:the|its) way\b|\bpicked up\b|\bdid you (?:place|send) it\b|"
+    r"\b(?:hasn't|has not|not) arrived\b|\btime left\b"
 )
+_MY_ORDER = re.compile(r"\b(?:show|view|see|check|what(?:'?s| is) in)\b.*\border\b")
+_CHANGE_IT = re.compile(r"\b(?:change|edit|modify|update|add [a-z ]+ to) (?:my |the )?order\b")
 _WHERE = re.compile(  # about the order, when there is nothing else on screen
     r"\bwhere(?:'s| is) (?:it|my|the)\b|(?<!i'm )(?<!am )(?<!running )\blate\b(?! (?:for|night|lunch|dinner|breakfast|snack|evening)\b)|"
     r"\b(?:delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
@@ -140,7 +144,12 @@ async def cancel(desk: Desk, scene: Scene) -> str:
     return await _about_order(desk, "cancel_order", scene)
 
 
-@_when(lambda s: _LAST.search(s.text))
+@_when(lambda s: not s.lines and _CHANGE_IT.search(s.text) and not food_words(s.text))
+async def change_the_order(desk: Desk, scene: Scene) -> str:
+    return phrases.no_changes(desk.memory.hinglish)
+
+
+@_when(lambda s: _LAST.search(s.text) or (not s.lines and _MY_ORDER.search(s.text)))
 async def last_order(desk: Desk, scene: Scene) -> str:
     outcome = await desk.hands.use("track_order")
     if not outcome.ok:
@@ -265,7 +274,10 @@ def _wants_another(scene: Scene) -> bool:
     )
 )
 async def nothing_there(desk: Desk, scene: Scene) -> str:
-    return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+    said = phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
+    if _TOTAL.search(scene.text) and desk.past.last_order:  # "bill please", after an order
+        return f"{said} {await last_order(desk, scene)}"
+    return said
 
 
 @_when(
