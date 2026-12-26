@@ -109,7 +109,7 @@ NUTRITION = Topic(
 PORTION = Topic(
     _any(
         r"\bis (?:it|this|that|one|one plate) (?:really |very )?(?:filling|a lot of food)\b|\bhow (?:big|large) (?:is|are) (?:it|they|(?:the |a |one )?[a-z]+)\b|\bportion sizes?\b|\bhow many pieces\b[^.!?]*",
-        r"\b(?:an? )?half (?:a )?(?:plate|portion)s?\b(?: of\b| possible\b)?|\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) enough for\b[^.!?]*",
+        r"\b(?:an? )?half (?:a )?(?:plate|portion)s?\b(?: of\b| possible\b)?|\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) (?:big |large )?enough(?: for)?\b[^.!?]*",
         r"\b(?:is there |do you have )?(?:an? |the )?(?:bigger|larger|smaller) (?:one|portion|size|plate|serving)s?\b[^.!?]*",
         r"\bkitn[ei] log(?:on)? ke liye\b[^.!?]*|\bwhich\b[^.!?]*\bfilling\b[^.!?]*",
     ),
@@ -122,6 +122,7 @@ HEALTH = Topic(
         r"(?:diabet(?:ic|es)|sugar patient|(?:high |low )?(?:bp|blood pressure|cholesterol)|hypertension|"
         r"(?:heart|kidney|liver) (?:patient|problem|disease|condition)|pregnan(?:t|cy)|fever|acidity|loose motions?|food poisoning|"
         r"(?:sore|bad) throat|(?:upset|bad) (?:stomach|tummy)|(?:stomach|head)[ -]?ache)\b(?: (?:person|patient|friendly|diet))?",
+        r"\b(?:i have|i've got|i've|with|for|got) a (?:bad |terrible )?cold\b(?=\W*$|\W+(?:and|so|today|get)\b)",
     ),
     "I can't tell what suits a health condition: restaurants don't tell me about sugar or salt. Please go by your doctor's advice.",
     "Kaunsa khana aapki health ke liye theek hai, yeh main nahi bata sakta: restaurant sugar ya namak nahi batate. Doctor ki salah maaniye.",
@@ -259,7 +260,7 @@ RIDER = Topic(
 ONLY_THE_MENU = Topic(
     _any(
         r"\bhow (?:do|can) (?:i|we) (?:know|be sure)\b[^.!?]*|\b(?:is (?:it|this|that|the [a-z]+) )?halal\b",
-        r"\bis (?:it|this|that|the [a-z]+) (?:really )?(?:fresh|organic|hygienic|clean|frozen|homemade|authentic)\b",
+        r"\bhow (?:fresh|clean|hygienic) (?:is|are)\b[^.!?]*|\bis (?:it|this|that|the [a-z]+) (?:really )?(?:fresh|organic|hygienic|clean|frozen|homemade|authentic)\b",
         r"\b(?:does|do|will) (?:it|this|that|they) come with\b[^.!?]*|\bwhat (?:does it come|comes) with\b[^.!?]*",
         # how it is cooked, kept and packed
         r"[^.!?,]*\b(?:fresh(?:ly)? (?:made|cooked|prepared)|(?:made|cooked|prepared) fresh(?:ly)?|hygien\w*|preservatives?|msg|ajinomoto|fssai|palm oil|"
@@ -317,7 +318,8 @@ REAL = Topic(
         r"\bis (?:this|the|it|your)(?: \w+)? (?:for )?real\b|\breal (?:food|money|restaurants?|orders?)\b"
         r"|\bwill i (?:really |actually )?(?:be charged|get (?:it|the food))\b",
         r"\bwhat (?:if|happens (?:if|when)) (?:(?:i'm|i am|we're|we are|nobody(?:'s| is)|no one(?:'s| is)) (?:not |away|out)|(?:i|we) (?:don't|do not) like)\b[^.!?]*",
-        r"\b(?:food|order|delivery|it|they) (?:was|were|is|came|arrived) (?:[a-z]+ )?(?:cold|stale|raw|burnt|spoil\w*|spil\w*|missing|awful|terrible|bad|late)\b[^.!?]*",
+        r"\b(?:food|order|delivery|it|they) (?:was|were|is|came|arrived) (?:[a-z]+ )?(?:cold|stale|raw|burnt|spoil\w*|spil\w*|missing|awful|terrible|bad)\b[^.!?]*",
+        r"\b(?:food|order|delivery|it) (?:was|came|arrived|reached) (?:[a-z]+ )?late\b[^.!?]*",
     ),
     "This is a demo: the food isn't real and nothing is charged.",
     "Yeh ek demo hai: khana asli nahi hai aur paise nahi lagte.",
@@ -368,10 +370,17 @@ THINKING = Topic(
 DONE = Topic(
     _any(
         r"^\W*(?:(?:ok|okay|no|nahi|and|yeah|yes)\W+)*(?:that(?:'?s| is| will be| would be)? (?:all|it|enough)|nothing (?:else|more)|"
-        r"(?:(?:i|we) )?(?:don't|do not) (?:need|want) anything (?:else|more)|bas(?: itna)?(?: hi)?|itna hi)(?:\W+(?:thanks?|thank you|for now|please|bhai|yaar))*\W*$",
+        r"(?:(?:i|we) )?(?:don't|do not) (?:need|want) anything (?:else|more)|koi baat nahi|no (?:problem|worries|issues?)|bas(?: itna)?(?: hi)?|itna hi)(?:\W+(?:thanks?|thank you|for now|please|bhai|yaar))*\W*$",
     ),
     "Got it.",
     "Theek hai.",
+)
+FINE = Topic(
+    _any(
+        r"\bhow are you(?: doing)?(?: today)?\b\W*|\bhow(?:'s| is) it going\b\W*|\bkaise ho\b\W*|\bkya haal\w*(?: hai)?\b\W*"
+    ),
+    "All good here, thanks.",
+    "Sab badhiya, shukriya.",
 )
 HERE = Topic(
     _any(
@@ -383,6 +392,7 @@ HERE = Topic(
 TOPICS = (
     THINKING,
     DONE,
+    FINE,
     HERE,
     ADDRESS,
     LATER,

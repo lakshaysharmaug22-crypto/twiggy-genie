@@ -116,7 +116,7 @@ _TRACK = re.compile(
     r"\b(?:track|where is|where's|wheres|status|kahan|kaha)\b.*\b(?:order|food|khana|rider|delivery)\b|\btrack\b|"
     r"\b(?:order|food|khana|rider|delivery)\b.*\b(?:kahan|kaha|status)\b|"
     r"\b(?:order|khana|food) (?:kab|nahi|abhi tak)\b.*\b(?:aa\w*|pahunch\w*)\b|"
-    r"^\W*status\W*$|\border (?:id|number|confirmed|placed)\b|\bon (?:the|its) way\b|\bpicked up\b|\bdid you (?:place|send) it\b|"
+    r"\b(?:order|food|delivery|khana) is (?:[a-z]+ )?late\b|^\W*status\W*$|\border (?:id|number|confirmed|placed)\b|\bon (?:the|its) way\b|\bpicked up\b|\bdid you (?:place|send) it\b|"
     r"\b(?:hasn't|has not|not) arrived\b|\btime left\b"
 )
 _MY_ORDER = re.compile(r"\b(?:show|view|see|check|what(?:'?s| is) in)\b.*\border\b")
@@ -124,8 +124,8 @@ _CHANGE_IT = re.compile(
     r"\b(?:change|edit|modify|update|add [a-z ]+ to) (?:my |the )?order\b|\b(?:change|edit|add)\b.*\bafter (?:(?:i|we) )?order(?:ing|ed)?\b"
 )
 _WHERE = re.compile(  # about the order, when there is nothing else on screen
-    r"\bwhere(?:'s| is) (?:it|my|the)\b|(?<!i'm )(?<!am )(?<!running )\blate\b(?! (?:for|night|lunch|dinner|breakfast|snack|evening)\b)|"
-    r"\b(?:delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
+    r"\bwhere(?:'s| is) (?:it|my|the)\b|^(?:(?:why|so|it's|its|it|is|that's|very|too|really|already|still|omg|ugh)?\W*)*late\b\W*(?:again|now|already)?\W*$|"
+    r"^\W*(?:is it |it's |it is )?delayed\b|\b(?:order|food|delivery) (?:is |got |was )?delayed\b|\bstill waiting\b|\bnot (?:here|arrived|come)\b|"
     r"\bwas it (?:cancell?ed|placed|ordered)\b|\bdid (?:it|my order) (?:go through|get)\b|"
     r"\bhow (?:long|soon|much longer)\b|\bwhen (?:will|does|is) (?:it|my)\b|\bkab (?:tak )?\w+ga\b|\bkitn[aei] (?:time|der)\b"
 )
@@ -180,7 +180,10 @@ _OPEN = re.compile(
     r"\b(?:open|closed|khul[aie]|band|tell me about|what kind of|how (?:is|good)|any good|details|describe|description)\b"
 )
 # every restaurant here has a name like Sweet Corner 85
-_PLACE = re.compile(r"\b(?!you\b)[a-z]+ (?!open\b)[a-z]+ \d{1,3}\b(?! ?(?:hours?|hrs?|x)\b)")
+_PLACE = re.compile(
+    r"\b(?!you\b)[a-z]+ (?!(?:open|under|below|within|around|about|for|at|than|over|above|only|to|is|rs|max|upto|of|and|or|in)\b)"
+    r"[a-z]+ \d{1,3}\b(?! ?(?:hours?|hrs?|x)\b)"
+)
 _ANYONE_OPEN = re.compile(
     r"\b(?:any(?:thing|one|body|where)|(?:which|what|any) (?:restaurants?|places?|kitchens?))\b.*\b(?:open|closed)\b|"
     r"\b(?:who|what)(?:'?s| is) (?:still )?open\b|\bkuch khul[aie]\b|\bhow many (?:restaurants?|places?)\b|"
@@ -384,10 +387,12 @@ _CART = re.compile(
     r"\b(?:show|view|see|open|check|what(?:'?s| is) in)\b.*\b(?:cart|order)\b|\bwhat did you (?:pick|choose|add|get)\b|"
     r"\brepeat (?:my |the )?order details\b|\bread (?:it|that|(?:my |the )?order) back\b"
 )
-_TOTAL = re.compile(r"^(?:(?:so|and|ok|what(?:'?s| is))\W+)*(?:the |my )?(?:total|bill)\b(?! of)")
+_TOTAL = re.compile(
+    r"^(?:(?:so|and|ok|what(?:'?s| is))\W+)*(?:the |my )?(?:(?:final|grand|full|whole|exact) )?(?:total|bill|amount)\b(?! of)"
+)
 _BILL = re.compile(  # the total and the time are on it
-    r"\btotal\b|^(?:the |my )?bill\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
-    r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how (?:much|many rupees)\W*$|\bhow long\b|"
+    r"\btotal\b|^(?:the |my )?(?:(?:final|full|whole|exact) )?(?:bill|amount)\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
+    r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how (?:much|many rupees)\W*$|\bhow (?:long|many min\w*)\b|"
     r"\bkab (?:tak )?(?:aa\w+|pahunch\w*|mil\w+|deliver\w*)\b|\bin time\b|"
     r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come(?! with)|arrive|get here|be here)\b|"
     r"\bhow much (?:did you say|was (?:it|that))\b"
@@ -403,14 +408,16 @@ _ONE_PLATE = re.compile(  # "how much is one?", with ten of them on the bill
     r"\bhow much (?:is|for) (?:just )?(?:one|a|1)(?: plate| piece)?\W*$|\b(?:price|cost) (?:of|for) (?:one|1)\W*$|\bper (?:plate|piece)\b|"
     r"\bek (?:plate )?(?:ka|ke|kitne) (?:kitna|kitne|ka)\W*$"
 )
-_WHOSE = re.compile(r"\bwhich\b.*\b(jain|veg|vegetarian|non[ -]?veg)\b")  # "which one is the jain one?"
+_WHOSE = re.compile(  # "which one is the jain one?"
+    r"\b(?:which\b.*|what\b.*\bfor the )\b(jain|veg|vegetarian|non[ -]?veg)\b"
+)
 _WHY = re.compile(
     r"\bdo you (?:really )?recommend (?:it|this|that)\b|\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
     r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bpopular\b|\bwhich (?:one )?would you (?:eat|pick|choose|have|get|order|take)\b|\b(?:how many|any|the|good) reviews?\b|\bpeople (?:say|think|like|order\w*|have ordered|start|usually|normally)\b|\bis (?:this|that|it) (?:the one|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
 )
 _HOW_FAR = re.compile(
     r"\bhow (?:far|close|near)\b|\bdistance\b|\bwho (?:makes|made|cooks|sells) (?:it|this)\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b|"
-    r"\b(?:which|what) (?:restaurant|place|kitchen) (?:is|makes) (?:it|this|that)\b"
+    r"\b(?:which|what) (?:restaurant|place|kitchen) (?:is|makes) (?:it|this|that)\b|^\W*(?:and )?(?:from )?(?:which|what) (?:restaurant|place)\W*$"
 )
 _IN_IT = re.compile(
     r"\b(?:it|this|that|these|they|first one|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|toh? nahi|(?:ok|okay|fine) for|right(?=\W*$)|"
@@ -438,7 +445,7 @@ async def per_head(desk: Desk, scene: Scene) -> str:
     return phrases.per_head(desk.hands.cart, people, desk.memory.hinglish)
 
 
-@_when(lambda s: s.lines and _CART.search(s.text) and not food_words(s.text))
+@_when(lambda s: s.lines and _CART.search(s.text) and not _WHOSE.search(s.text) and not food_words(s.text))
 async def the_cart(desk: Desk, scene: Scene) -> str:
     return phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 

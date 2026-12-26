@@ -307,8 +307,17 @@ def taken_out(removed: list[tuple[str, str]], hinglish: bool) -> str:
     return f"I took {names} out of your cart because it {whys}."
 
 
+def why_jain(hinglish: bool) -> str:
+    if hinglish:
+        return "Jain friendly dishes mein pyaaz aur lehsun nahi hota, isliye main wahi dhoondta hoon."
+    return "Jain friendly dishes have no onion or garlic, so I look for those."
+
+
 def _dishes(cart: dict) -> str:
     return ", ".join(f"{line['quantity']} x {line['name']}" for line in cart["lines"])
+
+
+CART_NOW = ("Your cart now has", "Cart mein ab")
 
 
 def cart_now(cart: dict, hinglish: bool) -> str:

@@ -23,7 +23,7 @@ from app.genie.words import (
 from app.services.catalog import CUISINE_WORDS, FILLER, SPICY_WORDS, closest_spelling, split_words
 
 REMOVE = re.compile(  # also "cancel the vada pav", but not "cancel the order"
-    r"\b(?:remove|delete|drop|skip|leave out|take (?:[a-z]+ ){0,3}(?:out|off|away)|get rid of|minus|hata ?o|hata do|nikal do|chh?odo|"
+    r"\b(?:(?:remove|delete|drop|skip)\b|leave out|take (?:[a-z]+ ){0,3}(?:out|off|away)|get rid of|minus|hata ?o|hata do|nikal do|chh?odo|"
     r"rehne do|mat (?:dena|dalna|bhejna)|(?<=\w )nahi chahiye|hold (?:the|my)|(?:is|are) not needed|"
     r"cancel (?!(?:the |my |this |that |last )*(?:order|it|that|this|kar\w*)\b)(?=\w))"
 )
@@ -49,7 +49,7 @@ _KNOWN = set(
         nahi nahin hi aur chhodo chodo rehne keep except
         arrive arriving deliver delivery fast quick soon time cancel lot bit
         said increase reduce decrease bump up down extra get rid away plus minus triple dena dalna bhejna mat dono
-        nobody want wants need needs needed scrap ditch about mind changed also check
+        nobody want wants need needs needed scrap ditch about mind changed also check was were right correct better
         first 1st second 2nd third 3rd last without don t dont forget anymore any hold
         """
     )

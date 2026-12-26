@@ -361,6 +361,16 @@ def eat_differently(message: str) -> bool:
     return bool(_I_AM_VEG.search(text) and _THEY_ARE_NOT.search(_NO_WISH_FOR_MEAT.sub(" ", text)))
 
 
+_ONE_FOR_THEM = re.compile(
+    r"\b(?:something|anything|one|(?:a )?dish) (?:pure )?(?:veg|vegetarian|vegan|jain)(?: \w+)? for (?:my \w+|her|him|them)\b"
+)
+
+
+def one_for_them(message: str) -> bool:
+    """ "Something veg for my wife", with his chicken on the bill already."""
+    return bool(_ONE_FOR_THEM.search(message.lower()))
+
+
 def i_am_veg(message: str) -> bool:
     return bool(_I_AM_VEG.search(message.lower().replace("’", "'")))
 
@@ -511,13 +521,13 @@ YES = set(
 )
 _YES_PHRASES = re.compile(
     r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|please order|order (?:it|please|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
-    r"(?:get|send|book|take|give)(?: me)? (?:it|this)|that's the one|^go(?: on)?$|^order(?: now)?$|^checkout(?: now)?(?: please)?$|"
+    r"(?:get|send|book|take|give|ship)(?: me)? (?:it|this)|that's the one|^go(?: on)?$|^order(?: now)?$|^checkout(?: now)?(?: please)?$|"
     r"(?:sounds|looks|all) good|(?:sounds|looks) great|please do|of course|that works|works for me|"
     r"^confirm|that's right|good to go|(?:theek|thik|sahi) hai|kar ?do|de ?(?:do|dijiye)|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
 )
 AROUND_YES = set(
     """
-    please pls plz thanks thank you it the my this ye yeh order place get send book take give now go ahead for do sounds looks good theek thik sahi checkout
+    please pls plz thanks thank you it the my this ye yeh order place get send book take give ship now go ahead for do sounds looks good theek thik sahi checkout
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
     anyway convinced haha hehe is let's to mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice lovely thing sir boss buddy
     """.split()
@@ -612,7 +622,7 @@ def is_greeting(message: str) -> bool:
 
 # "My mom is cooking after all, cancel it". Not "how do I cancel it" or "don't cancel it"
 _CALLS_IT_OFF = re.compile(
-    r"(?<!don't )(?<!not )(?<!\bi )(?<!\bto )\bcancel (?:it|that|this|(?:the|my) order|everything)\W*(?:(?:please|thanks|now|then)\W*)*$"
+    r"(?<!don't )(?<!not )(?<!\bi )(?<!\bto )\bcancel (?:it|that|this|(?:the|my) order)\W*(?:(?:please|thanks|now|then)\W*)*$"
 )
 
 
@@ -802,7 +812,9 @@ def adds(message: str) -> bool:
     return bool(_ADDS.search(message.lower()))
 
 
-_USUAL = re.compile(r"\b(?:my |the )?usual\b|\b(?:hamesha|roz) (?:wala|wali)\b")
+_USUAL = re.compile(
+    r"\b(?:my |the )?usual\b|\bwhat i (?:always|usually|normally) (?:have|get|order|eat|take)\b|\b(?:hamesha|roz) (?:wala|wali)\b"
+)
 _LAST_ORDER = re.compile(
     r"\bsame (?:as|like) (?:last time|before|yesterday)\b|\b(?:the )?same (?:order |thing )?again\b|"
     r"\b(?:my |the )?(?:last|previous) order\b|\b(?:like|had|got|ordered|from) last time\b|"

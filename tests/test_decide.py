@@ -8,6 +8,7 @@ from app.genie.desk import Memory
 from app.genie.faq import fixed_answers
 from app.genie.questions import question
 from app.genie.spelling import tidy
+from app.genie.words import is_no
 from app.services.memory import Past
 
 DOSA = {"dish_id": "D1", "name": "Masala Dosa (Large)", "quantity": 1, "allergens": []}
@@ -27,7 +28,7 @@ WITH_A_BILL = {
     "place": "yes | ok | yesss | haan bhej do | order kar do bhai | chalo thik hai | chalo yahi de do | go | thank you, order it | alright then | "
     "order | nice, do it | checkout | yesss plsss order | awesome | sold | sari | good to go | sure thing | haan ye theek hai | "
     "good, please order | ok give this",
-    "drop": "ok leave it | my mom is cooking after all, cancel it | nah | no thanks | cancel this | leave it | wait | don't order it | cancel kar do | changed my mind | nahi chahiye",
+    "drop": "ok skip it | ok leave it | my mom is cooking after all, cancel it | nah | no thanks | cancel this | leave it | wait | don't order it | cancel kar do | changed my mind | nahi chahiye",
     # Changes of an amount, done at once
     "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | add another for my sister | one for me and one for my wife | remove dosa | start over | "
     "make the dosa 2 | 2 masala dosas | ek aur | ek aur, bhai ke liye | take it out | nahi ek hi | ok get two | 3 is too much, 2 | skip the dosa | "
@@ -36,11 +37,12 @@ WITH_A_BILL = {
     "cancel one | take one off | reset | new order | forget it, let's start fresh",
     # Questions that code can answer
     "the_bill": "how long will it take | when will it reach | how much is it | will it reach before that? | kab tak aayega? | how many rupees? | "
-    "will that make it in time?",
+    "will that make it in time? | final bill? | how many minutes?",
     "sooner": "is that the fastest you can do? | too slow | that's too long | anything quicker? | I can't wait that long | can it come sooner | FAST",
     "goes_with_it": "what goes well with this? | should I add something? | anything to go with it?",
     "contains": "isme nuts to nahi hai? | egg to nahi hai na? | is there any dairy in this? | are you sure it has no peanuts? | without egg right?",
-    "how_far": "how far is the restaurant?",
+    "how_far": "how far is the restaurant? | from which restaurant?",
+    "whose": "what did you pick for the jain one? | which one is veg?",
     "per_head": "how much is that per person?",
     "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
@@ -77,7 +79,8 @@ WITH_CARDS = {
 WITH_NOTHING = {
     "drop": "never mind | no thanks",
     "clarify": "nah | hi | hey genie | something nice | make it two | what's popular here",
-    "work": "surprise me | your best dish | late for work, need breakfast asap | something light | dinner for 4 | i just worked out, need something filling | who delivers fastest? | "
+    "work": "studying late and starving, what's under 150? | i skipped breakfast, get me something heavy | "
+    "my flight got delayed, what can i eat? | any good biryani under 250? | surprise me | your best dish | late for work, need breakfast asap | something light | dinner for 4 | i just worked out, need something filling | who delivers fastest? | "
     "chicken biryani, but last time it was too oily | order masala dosa. actually make it crispy | "
     "something for a late dinner | cheapest thing on the menu | lunch for 5 colleagues, keep it under 1500 total",
     "nothing_there": "empty the cart | what's in my cart? | total?",
@@ -93,7 +96,7 @@ def _each(table):
 
 def _what_happens(message: str, memory: Memory, lines: list) -> str:
     message = fixed_answers(tidy(message))[1]
-    if lines and message and edits.amounts(message, lines) is not None:
+    if lines and message and not is_no(message) and edits.amounts(message, lines) is not None:
         return "amount"
     node = decide(message, memory, lines, Past(None, []))
     if node == "accept":

@@ -80,6 +80,14 @@ _SAME_AS = (
     (re.compile(r"\b([a-z]+(?: [a-z]+)?) ki jagah\b", re.I), r"swap \1 for"),
     (re.compile(r"\bmake the ([a-z]+(?: [a-z]+)?) an? (?=[a-z])", re.I), r"swap the \1 for "),
     (re.compile(r"\b(\w+) (banda|bande|log|dost) aur\b", re.I), r"\1 more \2"),  # "ek banda aur aa raha hai"
+    (re.compile(r"\bplain (food|stuff|things|meals?)\b", re.I), r"mild \1"),
+    (  # "something for my wife who's veg"
+        re.compile(
+            r"\b(something|anything|one|dish) for (my \w+),? who(?:'?s| is) (?:a |an )?(veg|vegetarian|vegan|jain)\b",
+            re.I,
+        ),
+        r"\1 \3 for \2",
+    ),
     (re.compile(r"\bpyaa?z\b", re.I), "onion"),
     (re.compile(r"\bpotato(?:es)?\b", re.I), "aloo"),
     (re.compile(r"\blentils?\b", re.I), "dal"),

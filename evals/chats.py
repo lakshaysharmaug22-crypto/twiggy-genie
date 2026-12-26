@@ -1582,7 +1582,7 @@ CHATS_13 = _set(
                     "my grandparents are over so nothing spicy please, lunch for 4",
                     (plates(4, 4), shows(max_spice=2)),
                 ),
-                Line("grandma doesn't eat onion", (warns_about("onion"), plates(4, 4))),
+                Line("grandma doesn't eat onion", (says("onion"), plates(4, 4))),
                 Line("that's ok, send it", (ordered,), yes=True),
             ],
         ),

@@ -11,7 +11,7 @@ from app.genie import phrases
 from app.genie.amounts import more, quantity, without_people
 from app.genie.desk import Desk
 from app.genie.edits import understood
-from app.genie.foods import food_words
+from app.genie.foods import dishes_named, food_words
 from app.genie.llm import SIMPLE_FIRST_WORD, NoModel, ToolCall
 from app.genie.planner import (
     changes_asked_for,
@@ -25,7 +25,7 @@ from app.genie.planner import (
 )
 from app.genie.prompt import SHOW_OPTIONS, for_model, system_prompt
 from app.genie.tools import different_dishes
-from app.genie.words import Heard, adds, cuisine_named
+from app.genie.words import Heard, adds, asks_about_it, cuisine_named
 from app.rules.food import KNOWN_ALLERGENS, read_allergens
 from app.services.catalog import base_name
 
@@ -204,10 +204,15 @@ def _in_its_place(desk: Desk, change: dict, leaves: str | None, message: str) ->
     new, lines = desk.hands.seen.get(change.get("dish_id"), {}), desk.hands.cart["lines"]
     if leaves and new.get("restaurant_id") == desk.hands.cart_restaurant and new["dish_id"] != leaves:
         change.setdefault("replace_dish_id", leaves)
-    alone = lines[0]["dish_id"] if len(lines) == 1 and change.get("start_new_cart") else None
-    if (old := desk.line(change.get("replace_dish_id") or alone)) and not quantity(message):
+    goes, was_there = desk.line(change.get("replace_dish_id")), desk.hands.before["lines"]
+    if goes in was_there and not leaves and food_words(message) and not wants_other_dish(message.lower()):
+        # "roti nahi hai? toh ek jeera rice" is one more dish, and it took the butter chicken out
+        goes = change.pop("replace_dish_id") and None
+    if len(lines) == 1 and change.get("start_new_cart"):
+        goes = lines[0]
+    if goes and not quantity(message) and not any(amount for _, amount in dishes_named(message)):
         # eight gulab jamuns make room for eight brownies. It once put one in
-        change["quantity"] = old["quantity"]
+        change["quantity"] = goes["quantity"]
 
 
 async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
@@ -287,13 +292,28 @@ async def _stopped(desk: Desk, call: ToolCall, message: str) -> dict | None:
             return _no("SAME_SEARCH", "You just searched for exactly this. Drop a filter.")
         desk.searched.add(words)
     if call.name == "add_to_cart":
-        checks = (_only_close, _other_cuisine, _wish_missed, _cart_would_go, _too_many, _done_already)
+        checks = (_only_asked, _only_close, _other_cuisine, _wish_missed)
+        checks += (_cart_would_go, _too_many, _done_already)
         return next(filter(None, (check(desk, call.arguments, message) for check in checks)), None)
     return None
 
 
 def _no(code: str, why: str) -> dict:
     return {"error": code, "message": why}
+
+
+_DOES = re.compile(
+    r"\b(?:add|make|change|swap|replace|remove|get|give|order|put|take|double|half|possible)\b"
+)
+
+
+def _only_asked(desk: Desk, change: dict, message: str) -> dict | None:
+    """ "Is it big enough for two?" once made it two plates."""
+    text = message.lower()
+    asks = bool(desk.hands.before["lines"]) and asks_about_it(text) and not _DOES.search(text)
+    if not asks or wants_other_dish(text) or any(not desk.on_bill(food) for food in food_words(text)):
+        return None
+    return _no("ONLY_A_QUESTION", "Not changed: the user only asked something about it. Answer that.")
 
 
 def _only_close(desk: Desk, change: dict, message: str) -> dict | None:

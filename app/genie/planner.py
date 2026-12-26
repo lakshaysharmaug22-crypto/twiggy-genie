@@ -12,7 +12,16 @@ from collections.abc import Callable
 from dataclasses import asdict, replace
 
 from app.genie import phrases
-from app.genie.amounts import Party, is_number, joined, party, people, quantity, some_of_them
+from app.genie.amounts import (
+    Party,
+    each_their_own,
+    is_number,
+    joined,
+    party,
+    people,
+    quantity,
+    some_of_them,
+)
 from app.genie.choices import ASKS, best_by
 from app.genie.claims import without_questions
 from app.genie.desk import Desk
@@ -31,6 +40,7 @@ from app.genie.words import (
     is_meat,
     is_vague,
     listen,
+    one_for_them,
     points_back,
     says_go,
     without_rules,
@@ -46,7 +56,7 @@ _NO_RATHER = re.compile(  # "actually no, chicken"
     r"^(?:(?:lol|ha(?:ha)+|hmm+|oh|arre|yaar|ugh|eww?|no|sorry)\W+)*(?:actually|no|nahi|wait|i (?:said|meant?|asked for))\b\W*(?:no\b\W*)?(.+)$"
 )
 _SHOW = re.compile(
-    r"\b(?:show|dikhao|list|options|choices|ideas|menu|compare|closest|similar|popular|famous|special dishes|what else|restaurants|what does [a-z0-9 ]+ have|which (?:[a-z]+ ){0,2}(?:restaurants?|places?|dish(?:es)?)|"
+    r"\b(?:show|dikhao|list|options|choices|ideas|menu|compare|closest|similar|difference|popular|famous|special dishes|what(?:'s| is) good|what else|restaurants|what does [a-z0-9 ]+ have|which (?:[a-z]+ ){0,2}(?:restaurants?|places?|dish(?:es)?)|"
     r"what (?:else )?(?:do (?:they|you)|can i)|do (?:you|they) (?:have|sell|serve)|available|milega|milta hai|(?:toh|aur|kya) kya hai)\b"
 )
 _ANOTHER = re.compile(
@@ -66,7 +76,9 @@ _CHEAPER = "cheaper"
 _WISHES: list[tuple[str, re.Pattern, Callable[[dict, dict], bool]]] = [
     (
         "milder",
-        re.compile(r"\b(?:less spicy|milder|kam teekha|kam tikha|(?:not (?:so |too )?|too )spicy)\b"),
+        re.compile(
+            r"\b(?:less spicy|milder|mild (?:version|one)|kam teekha|kam tikha|(?:not (?:so |too )?|too )spicy)\b"
+        ),
         lambda new, old: new["spice_level"] < old["spice_level"],
     ),
     (
@@ -177,6 +189,8 @@ def in_code(desk: Desk, message: str) -> bool:
     """What needs no model: a meal for a group, one dish for each of two people, and "change the rice to dal makhani",
     which names both dishes. A model once left the rice there and took the paneer."""
     if meal_for(desk, message) or eat_differently(message):
+        return True
+    if desk.hands.cart["lines"] and one_for_them(message) and not food_words(message):
         return True
     swap = _SWAP.search(message.lower())
     return bool(
@@ -374,8 +388,10 @@ async def _show_choices(desk: Desk, foods: str) -> str:
 
 async def _order(desk: Desk, text: str, many: int | None) -> str:
     named = dishes_named(text)[:4]
-    if not named and "veg" in split_words(text) and (adds(text) or many):
-        named = [("veg", many)]  # "add something veg", "one veg please"
+    if not named and {"veg", "jain"} & set(split_words(text)) and (adds(text) or many or one_for_them(text)):
+        named, many = [(_the_diet(text), many)], None  # "add something veg", "one veg please"
+        if desk.hands.cart["lines"] and one_for_them(text):
+            return await _find_and_add(desk, {"query": named[0][0], "limit": 20}, 1, True, None)
     if named:
         if eat_differently(text):  # "he's vegetarian, I want chicken": one of each
             named, many = [(food, amount or 1) for food, amount in named], None
@@ -404,7 +420,7 @@ async def _order(desk: Desk, text: str, many: int | None) -> str:
 
 async def _get(desk: Desk, text: str, named: list[tuple[str, int | None]], many: int | None) -> str:
     """The dishes that a message names, or the best one that fits when it names none."""
-    if len(named) == 1 or all(amount is None for _, amount in named):
+    if (len(named) == 1 or all(amount is None for _, amount in named)) and not each_their_own(text):
         named = [(food, many or amount) for food, amount in named]  # "for four people" is about every dish
     if len(named) > 1 and _EITHER.search(text):
         return await _show_each(desk, [food for food, _ in named], text)
@@ -427,7 +443,8 @@ async def _one_by_one(desk: Desk, text: str, named: list[tuple[str, int | None]]
             continue
         if same:  # "mutton under 300", with a dearer one on the bill
             instead_of = same["dish_id"]
-        want = {"query": food or None, "sort_by": sort_by(text), "limit": 20 if sort_by(text) else 5}
+        # what joins the cart has to come from its restaurant, so that has to be among those found
+        want = {"query": food or None, "sort_by": sort_by(text), "limit": 20 if sort_by(text) or lines else 5}
         # six rolls on the bill, and "what if we get pav bhaji?": six of those
         plates = next((line["quantity"] for line in lines if line["dish_id"] == instead_of), 1)
         said.append(await _find_and_add(desk, want, amount or plates, keep_cart, instead_of))
@@ -718,11 +735,20 @@ async def _add(desk: Desk, dish: dict, many: int, **instead) -> str:
 
 async def _replace_lost(desk: Desk, message: str, dish: str) -> str:
     """ "I'm allergic to peanuts, get me a dosa": the dosa if there is one, else something like the lost dish."""
+    many = quantity(message) or desk.memory.many or 1
+    if not food_words(message) and not desk.asked_for(dish):
+        # Genie had chosen it, so Genie chooses again, and "something sweet" stays something sweet
+        was_from = {"restaurant_id": desk.hands.before["restaurant_id"]}
+        kitchen = (
+            (await desk.hands.use("get_menu", was_from, desk.heard)).data["restaurant"]["cuisine"].lower()
+        )
+        found = (await desk.hands.use("search_restaurants", {"query": kitchen}, desk.heard, many)).data
+        return await _get(desk, "", [(kitchen if found["exact_match"] else "", None)], many)
     for food in [*food_words(message), dish]:
         found = (await desk.hands.use("search_restaurants", {"query": food}, desk.heard)).data
         if found.get("exact_match"):
             break
-    return await _offer(desk, found, "", quantity(message) or 1)
+    return await _offer(desk, found, "", many)
 
 
 async def _offer(desk: Desk, found: dict, why: str, many: int) -> str:

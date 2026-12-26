@@ -46,8 +46,17 @@ _ALL_OF_US = re.compile(
 )
 
 
-_EACH_THEIR_OWN = re.compile(r"\bfor (?:me|my)\b.* for (?:me|my|her|him)\b")
+_WANTS = r"(?:wants?|gets?|eats?|likes?|has|have|(?:will|'ll|would|'d) (?:have|like|take))"
+_EACH_THEIR_OWN = re.compile(
+    rf"\bfor (?:me|my)\b.* for (?:me|my|her|him)\b|\b(?:she|he|{SOMEONE}) ?{_WANTS} .*\b(?:i|she|he|{SOMEONE}) ?{_WANTS} |"
+    rf"\bi ?{_WANTS} .*\b(?:she|he|{SOMEONE}) ?{_WANTS} "
+)
 _SHARE = re.compile(rf"\b{COUNT} for (?:me|my|her|him|them|mom|mum|dad|papa)\b")
+
+
+def each_their_own(message: str) -> bool:
+    """ "She wants idli and I want dosa": one of each, and not two."""
+    return bool(_EACH_THEIR_OWN.search(message.lower().replace("’", "'")))
 
 
 def _company(text: str) -> int | None:
@@ -84,7 +93,7 @@ _HOW_MANY = [
         r"^(?:(?:actually|but|no|nahi|wait|sorry|oh|ok|okay|hmm+|i|we|said|want|need|have|should|be|let's|do|can|could|make|get|give|me|"
         r"take|order|send|go|with|increase|reduce|decrease|bump|it|up|down|to|then|sirf|bas|arre|yaar)\W+)+"
         rf"{COUNT}(?: only| hi| please| plz| then)*\W*$",
-        rf"\b{COUNT} (?:is|are) (?:enough|fine|ok|okay)\b",
+        rf"\b{COUNT} (?:is|are|was|were) (?:enough|fine|ok|okay|right|correct|good|better|perfect)\b",
         rf"\b{COUNT} ?x\b",
         # but "one of them can't eat gluten" is no amount
         rf"\b{COUNT}\s+(?:plates?|portions?|servings?|of (?:it|this|these|those|that|each|both|the (?:first|second|third|last))|of them(?=\W*$|\W*(?:please|then|and)\b))\b",
@@ -183,6 +192,10 @@ _SOME_EAT = re.compile(
 )
 
 
+_TWO_GROUPS = re.compile(  # "two veg two non veg". Of dishes it would be "two veg biryanis and ..."
+    rf"\b(?:{COUNT} {_KIND}\W*(?:(?:and|&|aur|n)\W+)?{COUNT} non ?-?veg|{COUNT} non ?-?veg\W*(?:(?:and|&|aur|n)\W+)?{COUNT} {_KIND})\b"
+    r"(?=\W*(?:$|[,.;!?]|(?:people|persons?|log|please|under|for|budget|max|total|keep|we)\b))"
+)
 _EAT_MEAT = re.compile(rf"\b{COUNT} (?:non ?-?veg|chicken|mutton|fish)\b")  # "3 veg meals and 1 chicken"
 _A_MIX = re.compile(  # "of veg and non veg", "half of us are veg"
     r"\b(?:mix|both|some|half)\b.*\bveg\b.*\bnon ?-?veg\b|\bhalf (?:of )?(?:us|them|the \w+) (?:are |is |eat )?(?:only )?veg"
@@ -191,6 +204,9 @@ _A_MIX = re.compile(  # "of veg and non veg", "half of us are veg"
 
 def _some_eat(message: str) -> dict[Diet, int]:
     diets: dict[Diet, int] = {}
+    if groups := _TWO_GROUPS.search(message.lower()):
+        many, kind = (groups[1], groups[2]) if groups[1] else (groups[5], groups[6])
+        return {kind.replace("vegetarian", "veg"): _number(many)}
     for match in _SOME_EAT.finditer(message.lower().replace("’", "'")):
         kind = next(filter(None, match.groups()[1:]), "veg").replace("vegetarian", "veg")
         diets[kind] = diets.get(kind, 0) + _number(match[1])
@@ -216,7 +232,7 @@ _THEY_COME = re.compile(
     rf"\b{COUNT} more (?={_ONE_MORE_PERSON}\b|(?:is |are |has |have |just )*(?:join|com|came)\w*)(?:{_KIND})?"
 )
 _THEY_GO = re.compile(
-    rf"\b{COUNT} (?:(?:person|friend|guest|of (?:us|them)) )?(?:less|fewer|left|(?:can't|cannot|won't|isn't|not) (?:come|coming|join\w*|make it))\b"
+    rf"\b{COUNT} (?:(?:person|friend|guest|of (?:us|them)) )?(?:less|fewer|left|(?:has |have |just )?(?:dropped out|backed out|bailed|cancell?ed)|(?:can't|cannot|won't|isn't|not) (?:come|coming|join\w*|make it))\b"
 )
 
 

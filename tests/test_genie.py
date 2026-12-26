@@ -594,6 +594,26 @@ def test_changes_of_an_order_with_two_dishes(talk, edit, left):
     assert {catalog.base_name(line["name"]): line["quantity"] for line in reply.cart["lines"]} == left
 
 
+def test_each_person_names_a_dish(talk):
+    reply = talk(VEG | {"budget": 2000}, "lunch for me and mom, she wants idli and i want dosa")[-1]
+    assert [line["quantity"] for line in reply.cart["lines"]] == [1, 1]
+
+
+def test_something_for_her_who_eats_differently(talk):
+    """ "Something for my wife who's veg" threw his chicken out."""
+    anything = {"diet": "nonveg", "allergens": [], "city": "Bengaluru", "budget": 900}
+    *_, both = talk(anything, "butter chicken", "ok and something for my wife who's veg")
+    assert [line["veg_type"] for line in both.cart["lines"]] == ["nonveg", "veg"]
+
+
+def test_something_sweet_stays_something_sweet(talk):
+    """Without nuts, it once became a pav bhaji."""
+    anything = {"diet": "nonveg", "allergens": [], "city": "Bengaluru", "budget": 900}
+    first, instead = talk(anything, "something sweet", "no nuts and no peanuts please")
+    kitchens = {catalog.base_name(line["name"]) for reply in (first, instead) for line in reply.cart["lines"]}
+    assert kitchens <= {"Rasmalai", "Gulab Jamun", "Fruit Custard", "Chocolate Brownie", "Peanut Chikki"}
+
+
 def test_too_slow_shows_what_arrives_sooner(talk):
     bill, quicker = talk(VEG, "idli", "too slow")
     for dish in quicker.options:
@@ -903,8 +923,8 @@ class Script:
         self.results.append(text)
 
 
-def turn(site, user, message, *steps, memory=None) -> tuple[str, Script, Memory]:
-    """One turn with a scripted model. `site` keeps the MCP server running."""
+def turn(site, user, message, *steps, memory=None, said=()) -> tuple[str, Script, Memory]:
+    """One turn with a scripted model, after what the user has `said`. `site` keeps the MCP server running."""
     script, memory = Script(list(steps)), memory or Memory()
     with db.tx() as conn:
         token = accounts.issue_token(conn, user.id, "web")
@@ -914,7 +934,7 @@ def turn(site, user, message, *steps, memory=None) -> tuple[str, Script, Memory]
             desk = Desk(
                 user,
                 memory,
-                [],
+                [("user", text) for text in said],
                 hands,
                 lambda *_: None,
                 Past(None, []),
@@ -1180,6 +1200,26 @@ def test_what_the_model_swapped_can_be_swapped_back(site, make_user, run):
     assert [line.dish_id for line in run(carts.view, user).lines] == ["D0001"]
     turn(site, user, "hmm no, go back to the idlis", AssertionError("no model is needed"), memory=memory)
     assert [(line.dish_id, line.quantity) for line in run(carts.view, user).lines] == [("D0005", 2)]
+
+
+def test_a_question_about_the_dish_changes_nothing(site, make_user, run):
+    """ "Is it big enough for two?", and the model made it two plates."""
+    user = make_user()
+    run(carts.add, user, "D0005")
+    two = call("add_to_cart", dish_id="D0005", quantity=2, mode="set", reply="Two it is.")
+    _, script, _ = turn(site, user, "will it do for a hungry couple?", two)
+    assert script.results[0]["error"] == "ONLY_A_QUESTION"
+    assert [line.quantity for line in run(carts.view, user).lines] == [1]
+
+
+def test_one_more_dish_leaves_the_others_alone(site, make_user, run):
+    """ "Roti nahi hai? toh ek jeera rice": the model put the rice in the place of the butter chicken, and twice."""
+    user = make_user()
+    run(carts.add, user, "D0005", 2)
+    swap = call("add_to_cart", dish_id="D0001", replace_dish_id="D0005", reply="Ek dosa bhi.")
+    turn(site, user, "roti nahi hai? toh ek masala dosa", swap, said=["do idli aur ek roti"])
+    there = {line.dish_id: line.quantity for line in run(carts.view, user).lines}
+    assert there == {"D0005": 2, "D0001": 1}
 
 
 def test_an_order_of_several_dishes_is_not_thrown_out(site, make_user, run):

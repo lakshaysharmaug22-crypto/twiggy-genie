@@ -65,6 +65,7 @@ from app.genie.words import (
     leaves_it_to_you,
     lifts_diet,
     listen,
+    one_for_them,
     only_names_rules,
     past_order,
     points_back,
@@ -179,8 +180,8 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     if lifts_diet(as_typed) or (memory.diet_for_now and wants_meat(message)):
         memory.heard["diet"] = None
     new = listen(message, first=not hands.cart["lines"] and not memory.offered)
-    if meal_for(desk, message):  # "one of them is jain" is about one plate
-        new = replace(new, diet=None)
+    if meal_for(desk, message) or (hands.cart["lines"] and one_for_them(message)):
+        new = replace(new, diet=None)  # "one of them is jain" is about one plate
     limit = desk.heard.max_total or desk.heard.max_price or desk.user.default_budget
     desk.may_cost_more = bool(limit) and (new.max_total or new.max_price or 0) > limit
     if new.diet:  # "something veg" after "I'm vegetarian" does not end that rule
@@ -204,6 +205,8 @@ async def _at_once(desk: Desk, message: str, new: Heard, tapped: bool) -> dict:
     memory = desk.memory
     chosen = choices.choice(message, memory.on_screen)
     lost = await _take_out_unsafe(desk)
+    if lost and new.diet == "jain" and "jain" not in message.lower():  # "grandma doesn't eat onion"
+        lost["note"] = f"{lost['note']} {phrases.why_jain(memory.hinglish)}"
     if lost and chosen is None:
         return lost | {"message": message}
     if lost:  # "the one without nuts" has said already what comes instead
@@ -213,6 +216,8 @@ async def _at_once(desk: Desk, message: str, new: Heard, tapped: bool) -> dict:
         return {"message": message}
     if not desk.bill_was_waiting and _ANOTHER.fullmatch(message.lower()):
         return {"message": message}  # after a "no" to the bill, that is another dish and not one more
+    if is_no(message):  # "ok skip it", after "nothing matches 'omelette'", once emptied the cart
+        return {"message": message}
     if not memory.asked and only_names_rules(message):
         return {"message": "", "note": phrases.noted(new.diet, new.avoid, memory.hinglish)}
     return await _take_first(desk, message) or await _change_amounts(desk, message)
@@ -569,7 +574,9 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     if desk.memory.waiting_for in ("yes", "second_yes"):
         say = _above_the_bill(desk, say)
     desk.said = say
-    parts = filter(None, (result.get("note"), say, result.get("question")))
+    parts = [part for part in (result.get("note"), say, result.get("question")) if part]
+    if len(parts) > 1 and all(part.startswith(phrases.CART_NOW) for part in parts[:2]):
+        parts = parts[1:]  # "make it two and add a vada": the cart after both
     reply = " ".join(dict.fromkeys(parts)) or phrases.help_text(hinglish)  # nothing twice
     if desk.memory.on_screen and (
         nobody_labels := unrecorded(listen(message).avoid)

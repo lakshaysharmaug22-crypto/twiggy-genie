@@ -127,7 +127,7 @@ def _one_by_one(text: str) -> Iterator[str]:
 
 
 _NOT_WANTED = re.compile(
-    r"\b(?:not (?:in the mood|hungry|up) for|not (?:feeling|craving|into)|(?:anything|everything) (?:but|except)|"
+    r"\b(?:not (?:in the mood|hungry|up) for|not (?:feeling|craving|into)|(?:anything|everything) (?:but|except)(?: not)?|"
     r"nothing(?! (?:but|except|like|else|more|too|better)\b)|other than|instead of|(?<!nothing )except|not (?:a )?(?:big )?fan of|hates?|dislikes?|can't stand|forget(?: about)?|skip|leave|(?:had|ate)(?=.*\b(?:different|else|new|other)\b)|"
     r"(?:bored|tired|sick) of|(?:don't|do not) (?:want|like|need)|(?:nobody|no ?one)(?: here)? (?:wants?|likes?|eats?|needs?)|"
     r"(?:scrap|ditch|lose|cut)(?= the| that)|changed my mind (?:about|on)|no more|(?<!why )not|no|isn't|aren't|without)\s+"
@@ -144,6 +144,11 @@ def not_wanted(message: str) -> str:
     return ""
 
 
+_NOT_THERE = re.compile(
+    r"\b[a-z]+ (?:nahin?|nai) (?:hai|hain|milega|milti|milta|mila)\b"
+)  # "roti nahi hai? toh rice"
+
+
 def dishes_named(message: str) -> list[tuple[str, int | None]]:
     """The dishes in a message, each with its own amount: 'two dosas and a brownie' -> dosa 2, brownie None."""
     text = re.sub(r"\bice[ -]cream\b", "icecream", without_rules(message))
@@ -152,8 +157,10 @@ def dishes_named(message: str) -> list[tuple[str, int | None]]:
         text = dish
     if unwanted := not_wanted(text):
         text = text.replace(unwanted, " ; ")
+    text = _NOT_THERE.sub(" ; ", text)
     if not party(message):  # there it says who eats what, and here it is a wish
-        text = re.sub(r"\bnon[ -]?veg\b", "chicken", text)
+        text = re.sub(r"\b(?:non[ -]?veg|meat)\b", "chicken", text)
+    text = re.sub(r"\b(the|these|those) (?:two|three|[23]) (?=[a-z])", r"\1 ", text)  # they are there already
     dishes = []
     for part in _one_by_one(text):
         places, words = _PLACE.findall(part), re.findall(r"[a-z0-9]+", _PLACE.sub(" ", part))
