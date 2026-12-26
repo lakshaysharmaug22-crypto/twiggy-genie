@@ -32,16 +32,18 @@ WITH_A_BILL = {
     "make the dosa 2 | 2 masala dosas | ek aur | nahi ek hi | ok get two | 3 is too much, 2 | skip the dosa | "
     "cancel the dosa | one for me one for mom | hmm that's a lot, one less | "
     "and 2 for my parents | remove everything except dosa | ok let's do one | double it | I want 3 | reduce it to 1 | go with 2 | "
-    "cancel one | take one off",
+    "cancel one | take one off | reset | new order | forget it, let's start fresh",
     # Questions that code can answer
     "the_bill": "how long will it take | when will it reach | how much is it | will it reach before that?",
     "sooner": "is that the fastest you can do? | too slow | that's too long | anything quicker? | I can't wait that long | can it come sooner",
-    "contains": "isme nuts to nahi hai? | is there any dairy in this? | are you sure it has no peanuts? | without egg right?",
+    "goes_with_it": "what goes well with this? | should I add something? | anything to go with it?",
+    "contains": "isme nuts to nahi hai? | egg to nahi hai na? | is there any dairy in this? | are you sure it has no peanuts? | without egg right?",
     "how_far": "how far is the restaurant?",
     "per_head": "how much is that per person?",
     "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
-    "facts": "what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai",
+    "facts": "what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai | "
+    "wait, before that, is it spicy?",
     "not_in_it": "ok without coffee then | skip the naan",
     "the_cart": "show cart | what's in my cart? | what did you pick for me?",
     "why": "why this one | do you recommend it | whats the rating of this place | why is it the best | is that the one you'd recommend?",
@@ -54,7 +56,7 @@ WITH_A_BILL = {
     # Somebody has to choose, or to understand more
     "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | still too much | nope, too spicy | "
     "my wife wants something else | yes but no onion | i guess so | "
-    "order both | make me 2 idlis | not fried though | and she's vegan | not that one, another dosa",
+    "make it large | one more thing | no changes | order both | make me 2 idlis | not fried though | and she's vegan | not that one, another dosa",
 }
 WITH_CARDS = {
     "accept 1": "the vada | 2 vadas | first | yes | you decide | ok go with your pick | doesn't matter | any one | ok whatever | hmm ok give me the first | the one from sweet corner | the one with highest rating",
@@ -70,11 +72,12 @@ WITH_CARDS = {
 }
 WITH_NOTHING = {
     "clarify": "hi | hey genie | something nice | make it two | what's popular here",
-    "work": "surprise me | late for work, need breakfast asap | something light | dinner for 4 | i just worked out, need something filling | who delivers fastest? | "
+    "work": "surprise me | your best dish | late for work, need breakfast asap | something light | dinner for 4 | i just worked out, need something filling | who delivers fastest? | "
     "chicken biryani, but last time it was too oily | order masala dosa. actually make it crispy | "
     "something for a late dinner | cheapest thing on the menu | lunch for 5 colleagues, keep it under 1500 total",
     "nothing_there": "empty the cart | what's in my cart? | total?",
-    "who_is_open": "anything open late night?",
+    "who_is_open": "anything open late night? | how many restaurants are there?",
+    "what_kitchens": "what cuisines do you have? | what kind of food can I order?",
     "track": "where is my order? | it's late | kitni der lagegi?",
 }
 

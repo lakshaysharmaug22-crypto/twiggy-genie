@@ -436,7 +436,8 @@ def is_cancel(message: str) -> bool:
 
 
 _ASKS = re.compile(
-    r"^(?:(?:so|and|but|wait|ok|okay|aur|hmm+|nice|great|(?:sounds|looks) \w+)\W+)*(?:"
+    r"^(?:(?:so|and|but|wait|ok|okay|aur|hmm+|nice|great|first|tell me|before (?:that|i order)|(?:one|quick) (?:thing|question)|"
+    r"(?:sounds|looks) \w+)\W+)*(?:"
     r"(?:is|are|does|will|can(?! \w+ be\b)|has) (?:it|this|that|they|these|those|the|my)\b|"  # "can it be milder?" is a wish
     r"(?:(?:is|are) (?:[a-z']+ ){1,4}?|how )(?:spicy|mild|hot|sweet|veg|vegetarian|vegan|jain|safe|ok|okay|good|big|enough|fresh|oily)\b|"
     r"(?:how|what|when|which)\b(?! about\b).*\b(?:it|this|that|they|these|those|cart|bill|total|order)\b|"
@@ -489,7 +490,7 @@ SMALL_TALK = set(
     sa si na batao bolo zara thoda venum beku kavali
     one everyone everybody all both them together share each enough team office family group party table people log aa keep total
     rahe feeding re rupee rupees rs bucks starter appetizer main course brunch evening morning afternoon yo sup hola
-    hosting host kitty coming visiting logon liye ke ka ki myself
+    hosting host kitty coming visiting logon liye ke ka ki myself leave change reset fresh forget said mean meant it as no fine start sorry
     another again trending bestseller chef most ordered random birthday anniversary celebration celebrate date night movie match picnic
     """.split()
 )

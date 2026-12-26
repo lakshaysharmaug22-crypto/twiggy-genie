@@ -226,6 +226,31 @@ def test_a_meal_for_a_group_keeps_to_the_usual_budget_if_it_can(talk):
     assert meal.preview["total"] <= 1500
 
 
+def test_a_size_is_part_of_the_dish(talk):
+    """The menus have a Masala Dosa (Large), and who asked for the large one got a normal one without a word."""
+    large, combo = talk(VEG, "a large masala dosa", "do you have a combo?")
+    assert [line["name"] for line in large.cart["lines"]] == ["Masala Dosa (Large)"]
+    assert (combo.options or combo.cart["lines"])[0]["name"] == "Masala Dosa (Combo)"
+
+
+def test_a_correction_replaces_the_dish(talk):
+    _, dosa = talk(VEG, "idli sambar", "I said dosa not idli")
+    assert ["Dosa" in line["name"] for line in dosa.cart["lines"]] == [True]
+
+
+def test_a_higher_limit_shows_what_it_buys(talk):
+    """ "Medu Vada fits that already" was no answer to "what if I go up to 350?"."""
+    cheap, more, best = talk(VEG, "dinner under 200", "what if I go up to 350?", "the best rated one")
+    assert cheap.cart["total"] <= 200 < max(dish["price"] for dish in more.options) <= 350
+    assert best.cart["lines"][0]["name"] == max(more.options, key=lambda dish: dish["rating"])["name"]
+
+
+def test_food_without_onion_is_jain_food(talk):
+    """It said that Pav Bhaji is fine for someone who eats no onion, and that restaurants do not label onion."""
+    _, jain = talk(VEG, "pav bhaji", "wo pyaaz nahi khati")
+    assert jain.options and all(dish["jain_friendly"] for dish in jain.options)
+
+
 def test_a_dish_that_contains_what_was_asked_about_can_be_exchanged_or_kept(talk):
     """ "Are there nuts in it?" There were, the model said it would take the dish out, and an "ok" kept it."""
     sweet, nuts, ok = talk(VEG, "mujhe rasmalai chahiye", "isme nuts to nahi hai?", "theek hai mangwa do")

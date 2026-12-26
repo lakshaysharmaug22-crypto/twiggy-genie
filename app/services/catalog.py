@@ -49,6 +49,7 @@ CUISINE_WORDS = {
 }
 SPICY_WORDS = {"spicy", "spiciest", "teekha", "tikha"}
 VEG_WORDS = {"veg", "vegetarian"}
+SIZES = {"large", "regular", "combo", "special"}  # "Masala Dosa (Large)". Not every restaurant has every size
 MEAT = {"chicken", "mutton", "fish", "prawn", "crab"}
 SPICY = 4  # spice level that counts as "spicy"
 
@@ -254,7 +255,7 @@ def _match_words(rows: list[dict], want: Want) -> tuple[list[dict], bool]:
     """
     if want.cuisine:
         rows = [r for r in rows if r["cuisine"].lower() == want.cuisine.lower()]
-    for words in (set(want.words), set(want.words) - {"veg"}):
+    for words in (set(want.words), set(want.words) - {"veg", *SIZES}):
         if not words:
             return rows, True
         for is_match in (
@@ -513,7 +514,7 @@ def _order(user: User, want: Want, sort_by: SortBy) -> Callable[[dict], tuple]:
 
     So "masala dosa" finds Masala Dosa before a Mysore Masala Dosa with a better rating.
     """
-    words, chosen = set(want.words), _sort_key(user, want, sort_by)
+    words, chosen = set(want.words) - SIZES, _sort_key(user, want, sort_by)
 
     def order(row: dict) -> tuple:
         name = set(split_words(base_name(row["name"])))

@@ -170,12 +170,15 @@ async def track(desk: Desk, scene: Scene) -> str:
 # ---- about a restaurant, Genie, or the profile
 
 _OPEN = re.compile(
-    r"\b(?:open|closed|khul[aie]|band|tell me about|what kind of|how (?:is|good)|details|describe|description)\b"
+    r"\b(?:open|closed|khul[aie]|band|tell me about|what kind of|how (?:is|good)|any good|details|describe|description)\b"
 )
 _PLACE = re.compile(r"\b[a-z]+ [a-z]+ \d{1,3}\b")  # every restaurant here has a name like Sweet Corner 85
 _ANYONE_OPEN = re.compile(
     r"\b(?:any(?:thing|one|body|where)|(?:which|what|any) (?:restaurants?|places?|kitchens?))\b.*\b(?:open|closed)\b|"
-    r"\b(?:who|what)(?:'?s| is) (?:still )?open\b|\bkuch khul[aie]\b"
+    r"\b(?:who|what)(?:'?s| is) (?:still )?open\b|\bkuch khul[aie]\b|\bhow many (?:restaurants?|places?)\b"
+)
+_KITCHENS = re.compile(
+    r"\b(?:what|which)(?: (?:all|other|kinds?|types?|sorts?|of))* (?:cuisines?|kitchens?|food)\b.*\b(?:have|get|there|available|order|serve)\b"
 )
 _THERE = re.compile(r"\b(?:there|their|they|wahan)\b")
 _MY_PROFILE = re.compile(
@@ -200,6 +203,13 @@ async def who_is_open(desk: Desk, scene: Scene) -> str:
     found = (await desk.hands.use("search_restaurants", {"limit": 20}, desk.heard)).data
     desk.offer(different_dishes(found["restaurants"]))
     return phrases.open_now(found["total_restaurants"], found["city"], desk.memory.hinglish)
+
+
+@_when(lambda s: _KITCHENS.search(s.text) and not food_words(s.text))
+async def what_kitchens(desk: Desk, scene: Scene) -> str:
+    found = (await desk.hands.use("search_restaurants", {"limit": 20}, desk.heard)).data
+    desk.offer(different_dishes(found["restaurants"]))
+    return phrases.kitchens({r["cuisine"] for r in found["restaurants"]}, found["city"], desk.memory.hinglish)
 
 
 @_when(lambda s: s.place and not s.lines and _THERE.search(s.text) and not food_words(s.text))
@@ -344,6 +354,18 @@ async def something_else(desk: Desk, scene: Scene) -> str:
         for r in found["restaurants"]
     ]
     return _show(desk, different_dishes(places), instead_of)
+
+
+_WITH_IT = re.compile(
+    r"\bgo(?:es)? (?:well |good |nicely )?with (?:it|this|that|them)\b|\bshould i (?:add|get|order) (?:something|anything)\b"
+)
+
+
+@_when(lambda s: s.lines and _WITH_IT.search(s.text) and not food_words(s.text))
+async def goes_with_it(desk: Desk, scene: Scene) -> str:
+    """ "What goes well with this?": more from the same kitchen, and a tap adds it."""
+    have = {base_name(line["name"]) for line in scene.lines}
+    return _show(desk, await _best_of(desk, desk.hands.cart_restaurant, have), None)
 
 
 # ---- about what is in the cart. `check` prints the bill again under the answer.

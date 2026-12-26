@@ -29,7 +29,8 @@ REMOVE = re.compile(  # also "cancel the vada pav", but not "cancel the order"
 )
 EVERYTHING = re.compile(
     r"\b(?:remove|delete|clear|empty|cancel|take out|hata do|hatao)\b.*\b(?:everything|all|sab|both|cart)\b|"
-    r"\b(?:sab|cart) (?:kuch )?(?:hata do|hatao|khaali)\b|\bstart (?:over|again|afresh)\b|"
+    r"\b(?:sab|cart) (?:kuch )?(?:hata do|hatao|khaali)\b|\bstart (?:over|again|a?fresh)\b|"
+    r"^\W*(?:reset|new (?:order|cart)|forget everything)\W*$|"
     r"^\W*(?:please )?(?:empty|clear)(?: (?:it|that|out))*\W*(?:please)?\W*$"
 )
 _ONLY_THE = re.compile(  # "just the dosa then", "remove everything except the dosa"

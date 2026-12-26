@@ -346,6 +346,9 @@ def test_quantities(message, amount):
         ("are there nuts in the brownie?", ["brownie"]),
         ("do you have peanut chikki?", ["peanut chikki"]),
         ("do you have eggs?", ["egg"]),
+        ("the large masala dosa please", ["large masala dosa"]),
+        ("something special", []),
+        ("order from KFC", ["kfc"]),
         ("curd rice", ["curd rice"]),  # it once found lemon rice, and did not say that there is no curd rice
         ("palak paneer or a spring roll", ["palak paneer", "spring roll"]),
     ],
@@ -642,6 +645,7 @@ def test_a_rule_alone_is_not_a_request(message, nothing_else):
         ("remove one", -1),
         ("remove one vada", -1),
         ("remove the dosa", None),
+        ("one more thing, add a vada", None),
     ],
 )
 def test_one_more_and_one_less(message, change):

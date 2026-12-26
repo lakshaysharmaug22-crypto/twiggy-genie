@@ -9,7 +9,7 @@ from collections.abc import Iterator
 
 from app.genie.amounts import NUMBER_WORDS, party, quantity
 from app.genie.words import SOMETHING_IN_IT, without_rules
-from app.services.catalog import CUISINE_WORDS, closest_spelling, split_words
+from app.services.catalog import CUISINE_WORDS, SIZES, closest_spelling, split_words
 
 # Every word in a dish name on Twiggy's menus, and the cuisines. A test compares this with the dataset.
 ON_MENUS = set(
@@ -34,6 +34,7 @@ NOT_HERE = set(
     buttermilk chaas lemonade falooda faluda tikki cutlet pakoda bonda bajji puttu idiyappam parotta phulka bhakri
     water gujarati bengali rajasthani maharashtrian kashmiri goan
     sabudana thepla khandvi undhiyu litti pulao pulav lasagna lasagne risotto nachos quesadilla frankie spring plain tadka
+    kfc domino mcdonald starbuck subway haldiram
     """.split()
 )
 DIET_WORDS = {"veg", "vegetarian", "jain"}
@@ -107,8 +108,10 @@ def dishes_named(message: str) -> list[tuple[str, int | None]]:
     for part in _one_by_one(text):
         places, words = _PLACE.findall(part), re.findall(r"[a-z0-9]+", _PLACE.sub(" ", part))
         foods = [food for word in words if (food := as_food(word))]
-        if foods:  # "veg biryani" is another dish than "biryani"; "veg" alone is a diet
-            foods = [word for word in words if word in DIET_WORDS] + foods
+        if (
+            foods
+        ):  # "veg biryani" is another dish than "biryani", and so is a large one; "veg" alone is a diet
+            foods = [word for word in words if word in DIET_WORDS | SIZES] + foods
         if foods or places:
             name = " ".join(dict.fromkeys([*foods, *places])).replace("icecream", "ice cream")
             last = _AMOUNT_LAST.search(_PLACE.sub(" ", part))

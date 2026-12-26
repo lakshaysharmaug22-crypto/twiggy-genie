@@ -171,18 +171,23 @@ def is_open(place: dict | None, name: str, city: str, hinglish: bool) -> str:
         )
     what = f"{place['name']} ({place['cuisine']}, rated {place['rating']})"
     if hinglish:
-        now = "abhi khula hai" if place["is_open"] else "abhi band hai, isliye order nahi ho sakta"
-        return f"{what} {now}. Timing: {place['open_hours']}."
-    now = "is open now" if place["is_open"] else "is closed now and can't take orders"
-    return f"{what} {now}. Its hours are {place['open_hours']}."
+        closed = f"abhi band hai, isliye order nahi ho sakta. Timing: {place['open_hours']}"
+        return f"{what} {'abhi khula hai' if place['is_open'] else closed}."
+    closed = f"is closed now and can't take orders. Its hours are {place['open_hours']}"
+    return f"{what} {'is open now' if place['is_open'] else closed}."
+
+
+def kitchens(cuisines: set[str], city: str, hinglish: bool) -> str:
+    names = _and(sorted(cuisines))
+    if hinglish:
+        return f"{city} mein abhi yeh milta hai: {names}. Kaunsa chahiye?"
+    return f"In {city} you can order {names} right now. Which one would you like?"
 
 
 def open_now(count: int, city: str, hinglish: bool) -> str:
     if hinglish:
-        return (
-            f"Haan, {city} mein abhi {count} restaurant khule hain jahan aapke liye kuch hai. Kaunsa chahiye?"
-        )
-    return f"Yes, {count} restaurants in {city} are open now and have something for you. Which one would you like?"
+        return f"{city} mein abhi {count} restaurant khule hain jahan aapke liye kuch hai. Kaunsa chahiye?"
+    return f"{count} restaurants in {city} are open now and have something for you. Which one would you like?"
 
 
 def nothing_else(hinglish: bool) -> str:
