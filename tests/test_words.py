@@ -372,11 +372,13 @@ def test_only_food_is_searched_for(message, dishes):
         ("gulab jamun 4", [("gulab jamun", 4)]),
         ("dosa from Sweet Corner 85", [("dosa sweet corner 85", None)]),
         ("gulab jamun and rasmalai, 2 each", [("gulab jamun", 2), ("rasmalai", 2)]),
+        ("- 2 idli\n- 1 dosa", [("idli", 2), ("dosa", 1)]),
+        ("idli - 2, dosa - 1", [("idli", 2), ("dosa", 1)]),
         ("order for 3: two veg biryanis and one paneer biryani", [("veg biryani", 2), ("paneer biryani", 1)]),
     ],
 )
 def test_each_dish_has_its_own_amount(message, dishes):
-    assert dishes_named(message) == dishes
+    assert dishes_named(tidy(message)) == dishes
 
 
 @pytest.mark.parametrize(
@@ -809,6 +811,37 @@ def test_typing_mistakes_in_words_that_matter(typed, meant):
 def test_where_a_rule_ends_and_a_dish_begins(message, avoid, dishes):
     assert sorted(listen(tidy(message)).avoid) == sorted(avoid)
     assert food_words(tidy(message)) == dishes
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "I'm allergic to peanuts and also milk",
+        "allergic to peanuts, also milk",
+        "I'm allergic to peanuts. And milk.",
+        "allergic to peanuts/milk",
+        "allergic to not only peanuts but also milk",
+        "my allergies are peanuts and milk",
+        "allergies: peanuts, milk",
+        "peanut allergy, milk too",
+        "I'm allergic to peanuts and my son to milk",
+        "no peanuts or even milk",
+        "peanut nahi, milk bhi nahi",
+        "I'm allergic to peanuts and milk, dinner for two under 300, thanks",
+    ],
+)
+def test_the_second_allergy_counts_too(message):
+    """ "I'm allergic to peanuts and also milk" was heard as peanuts only, and "my allergies are ..." not at all."""
+    assert sorted(listen(tidy(message)).avoid) == ["dairy", "peanut"]
+
+
+@pytest.mark.parametrize(
+    "rest", "under ₹300 | dinner for two | quickly | thanks | popular | kuch bhi".split(" | ")
+)
+def test_what_follows_an_allergy_is_no_food(rest):
+    """ "I'm allergic to milk, under ₹300" ended in "Restaurants do not label under"."""
+    assert listen(tidy(f"I'm allergic to milk, {rest}")).avoid == ["dairy"]
+    assert listen(tidy(f"allergic to milk and dragonfruit, {rest}")).avoid == ["dairy", "dragonfruit"]
 
 
 def test_every_way_to_put_a_rule_and_a_dish_in_one_message():

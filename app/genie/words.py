@@ -6,6 +6,7 @@ Everything else in the message is the model's job.
 """
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
@@ -142,11 +143,16 @@ def _any_of(*lists) -> str:
     return "|".join(sorted((re.escape(word) for words in lists for word in words), key=len, reverse=True))
 
 
-_AND = r"\s*(?:,|and|or|&|aur|ya)\s*"
+# "Peanuts and milk", "peanuts, also milk", "peanuts/milk", "peanuts or even milk"
+_AND = (
+    r"\s*(?:[,/&+;]|\b(?:and|or|nor|aur|ya|plus)\b)(?:\s*\b(?:and|or|nor|aur|ya|plus)\b)?"
+    r"\s*(?:(?:also|even|probably|to|no|any|all|the)\s+){0,3}"
+)
+_ALLERGEN = rf"(?:{_any_of(*ALLERGEN_WORDS.values())})s?"
 _THING = rf"(?:any |the |tree[ -])?(?:{_any_of(*ALLERGEN_WORDS.values(), OTHER_FOODS)})s?"
-FOOD_LIST = rf"{_THING}(?:{_AND}(?:no |any )?{_THING})*"
+FOOD_LIST = rf"{_THING}(?:{_AND}{_THING})*"
 # "Peanut and egg allergy". But "butter chicken, egg allergy" wants the chicken, so only what restaurants label counts.
-_LIST_BEFORE = rf"(?:(?:{_any_of(*ALLERGEN_WORDS.values())})s?{_AND})*{_THING}"
+_LIST_BEFORE = rf"(?:{_ALLERGEN}{_AND})*{_THING}"
 AVOIDS = (
     r"\b(?:no(?: traces? of)?|neither|nor|without|avoid|skip|bina|minus|zero|hold|leave out|away from|free (?:of|from)|"
     r"cut(?:ting)? out|g[ai]ve(?:n)? up|(?:sensitive|reacts?(?: badly)?|anaphylactic) to|(?:i'm|i am|he's|she's|is) off|"
@@ -155,7 +161,7 @@ AVOIDS = (
 )
 _AVOID_BEFORE = re.compile(rf"{AVOIDS}\s+({FOOD_LIST})\b")
 _AVOID_AFTER = re.compile(
-    rf"\b({_LIST_BEFORE})\s*-?\s*(?:free|(?:wal[aei] )?(?:nahi|nahin|mat)|(?:is|are) (?:a )?(?:no|problem|off limits|(?:bad|not good) for)|"
+    rf"\b({_LIST_BEFORE})\s*-?\s*(?:free|(?:(?:wal[aei]|bhi|bilkul) )?(?:nahi|nahin|mat)|(?:is|are) (?:a )?(?:no|problem|off limits|(?:bad|not good) for)|"
     rf"(?:makes?|gives?) (?:me|him|her)|(?:can|could|will|would|might) kill me|upsets? my \w+|(?:doesn't|don't) (?:suit|agree))\b"
 )
 # "Does it have soy? I can't have that", "if it has soy, change it": a question that says no as well.
@@ -167,40 +173,73 @@ _ASKED_AND_REFUSED = re.compile(
 )
 SOMETHING_IN_IT = re.compile(rf"\b(?:have|has|contains?|there) {FOOD_LIST}(?=\W*\?|\W*$| in\b)")
 _HAS_ALLERGY = re.compile(
-    rf"\b({_LIST_BEFORE})\s*-?\s*(?:to my (?:allerg(?:y|ies)|profile)|allergy|allergies|allergic|intolerant|intolerance|"
+    rf"\b({_LIST_BEFORE})\s*-?\s*(?:to my (?:allerg(?:y|ies)|profile)|allerg(?:y|ies|ic)(?! to\b)|intolerant|intolerance|"
     rf"se allergy)\b|\b(?=(co?eliac)\b)"
 )
-_ALLERGIC = re.compile(r"(?<!not )(?<!no )\ballerg(?:ic|y)\b")  # "does it have nuts? I'm allergic"
-ALLERGIC_TO = re.compile(r"\b(?:allergic to|allergy to|allergy of|intolerant to)\b")
-_JOINERS = {",", "&", "and", "or", "aur", "ya"}
-JOINED = re.compile(r",|&|\band\b|\bor\b|\baur\b|\bya\b")
-_SENTENCE_GOES_ON = set(
+_ALLERGIC = re.compile(r"(?<!not )(?<!no )\ballerg(?:ic|y|ies)\b")  # "does it have nuts? I'm allergic"
+# "Peanut allergy, milk too"
+_ALLERGIC_TOO = re.compile(
+    rf"\ballerg(?:y|ies|ic)\s*(?:,|and|&|plus)\s*(?:(?:and |plus )?(?:also|even) ({FOOD_LIST})|({FOOD_LIST}) (?:too|as well|also))\b|"
+    rf"\b(?:my \w+|he|she|i) to ({FOOD_LIST})\b"  # "I'm allergic to nuts and my son to eggs"
+)
+ALLERGIC_TO = re.compile(
+    r"(?<!not )(?<!n't )(?<!never )\b(?:allergic to|allerg(?:y|ies) to|allergy of|intolerant to)\b:?|\ballergies:|(?:^|(?<=[.,;!?] )|(?<=\bmy ))allerg(?:y|ic):|"
+    rf"\ballerg(?:y|ies) (?:is|are|include)(?: to)?(?= {_THING}\b)"
+)
+# "I'm allergic to peanuts. Also milk." is one list
+_SAME_LIST = re.compile(
+    rf"[.;!]\s*(?=(?:(?:and|also|plus|or|even|aur)\s+){{1,2}}(?:to\s+)?{_THING}\s*(?:$|[,.;!/&+]|(?:and|or|aur|too|also|as|please|bhi)\b)|"
+    rf"{_ALLERGEN}\s*(?:$|[,.;!/&+]|(?:and|or|aur|too|also|as well|bhi)\b))"
+)
+JOINED = re.compile(r"[,&/+;]|\b(?:and|or|nor|aur|ya|plus|but also|as well as)\b(?: i (?:think|guess)\b)?")
+# What may stand in a list of allergies without being a food: "both peanuts and all kinds of seafood, please"
+_IN_A_LIST = set(
     """
-    . ! ? ; get give order i im me want need please find show make suggest so but can could would today
-    tonight kuch bhai for in with because since when instead a my we he she it you what which something
-    anything nothing have has had is are do does now too also though please only just hai hoon
+    also too even both all any some the a an of to and or other kind kinds type types sort sorts thing things like such certain
+    product products item items maybe probably mostly mainly sometimes severely badly really very especially bit please now
+    though only just every
     """.split()
 )
+_LIST_ENDS = set(
+    """
+    get give order i im me want need find show make suggest so but not can could would for in with because since when instead
+    my we he she it you what which something anything nothing kuch bhai have has had is are do does hai hoon
+    """.split()
+)
+
+
+def _one_by_one(sentence: str) -> Iterator[tuple[int, str]]:
+    """'peanuts and milk' -> (0, 'peanuts '), (11, ' milk')"""
+    start = 0
+    for joint in JOINED.finditer(sentence):
+        yield start, sentence[start : joint.start()]
+        start = joint.end()
+    yield start, sentence[start:]
 
 
 def _allergic_to(text: str) -> tuple[list[str], str]:
     """The foods after "allergic to", and the text without them. Any food counts, even one restaurants do not label.
 
-    'i am allergic to mustard and sesame, get me a dosa' -> ['mustard', 'sesame'], 'i am , , get me a dosa'
+    'i am allergic to mustard and kiwi, dinner for two' -> ['mustard', 'kiwi'], 'i am , , dinner for two'
     """
     foods: list[str] = []
     while found := ALLERGIC_TO.search(text):
-        items: list[list[str]] = [[]]
-        end = found.end()
-        for token in re.finditer(r"[a-z]+|[,&.!?;]", text[found.end() :]):
-            if token[0] in _SENTENCE_GOES_ON:
+        end = start = found.end()
+        sentence = re.split(r"[.!?]", text[start:])[0]
+        for place, item in _one_by_one(sentence):
+            words = list(re.finditer(r"[a-z]+", item))
+            stop = next((word for word in words if word[0] in _LIST_ENDS), None)
+            named = [w[0] for w in words if w[0] not in _IN_A_LIST and (not stop or w.start() < stop.start())]
+            ordinary = [word for word in named if word in _ORDINARY or re.fullmatch(r"\w+ly", word)]
+            # "Food colouring" is something to avoid, though "food" is not
+            no_food = ordinary and (foods or ordinary == named)
+            if no_food and not only_foods_to_avoid(" ".join(named)):
+                break  # "allergic to nuts, thanks"
+            if named:
+                foods.append(" ".join(named))
+                end = start + place + (stop.start() if stop else len(item))
+            if stop:
                 break
-            if token[0] in _JOINERS:
-                items.append([])
-            elif token[0] not in ("any", "the", "all"):
-                items[-1].append(token[0])
-            end = found.end() + token.end()
-        foods += [" ".join(words) for words in items if words]
         text = f"{text[: found.start()]}, {text[end:]}"
     return foods, text
 
@@ -238,7 +277,7 @@ _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
 ]
 # "Something veg", "no meat today": a wish for this meal, until they name a dish with meat. "I'm vegetarian" is a rule.
 _SOMETHING_VEG = re.compile(
-    r"(?<!\d )(?<!one )(?<!ek )(?<!two )(?<!and )(?<!aur )(?<!the )(?<!non )(?<!non-)\bveg (?:food|khana|meal|dinner|lunch|only|please|pls|"
+    r"(?<!(?<!\d)\d )(?<!one )(?<!ek )(?<!two )(?<!and )(?<!aur )(?<!the )(?<!non )(?<!non-)\bveg (?:food|khana|meal|dinner|lunch|only|please|pls|"
     r"options?|dish(?:es)?|items?|things?|stuff|wal[aei]|hi|today|tonight)\b|^\W*veg\W*$|"
     r"\b(?:something|anything|kuch|make it|all|going|want|sirf|only|just|but) (?:pure )?veg\b(?! (?:dum|biryani|hakka|noodles?|"
     r"manchurian|thali|fried|rice|rolls?|curry|pulao|pizza|burger|momos?|sandwich|salad|soup)\b)"
@@ -337,8 +376,13 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
     if _eggs_but_no_meat(wishes) and not party(wishes):
         diet = "eggetarian"
     named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(wishes)]
-    named += [m[1] or m[2] for p in (_HAS_ALLERGY, _ASKED_AND_REFUSED) for m in p.finditer(everything)]
-    things = [re.sub(r"^(?:any|the|no)\s+", "", t.strip()) for n in named for t in JOINED.split(n)]
+    named += [
+        next(filter(None, match.groups()))
+        for pattern in (_HAS_ALLERGY, _ALLERGIC_TOO, _ASKED_AND_REFUSED)
+        for match in pattern.finditer(everything)
+    ]
+    also = r"^(?:(?:also|even|probably|to|no|any|all|the)\s+)+"
+    things = [re.sub(also, "", thing.strip()) for foods in named for thing in JOINED.split(foods)]
     avoid.extend(read_allergens([*things, *_allergic_to(everything)[0]]))
     if not avoid and _ALLERGIC.search(everything):
         avoid = [a for a in read_allergens([everything]) if a in KNOWN_ALLERGENS]
@@ -347,13 +391,17 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
     return {"diet": diet, "avoid": list(dict.fromkeys(avoid))}
 
 
+def _on_one_line(message: str) -> str:
+    return _SAME_LIST.sub(", ", " ".join(message.lower().replace("’", "'").split()))
+
+
 def listen(message: str, now: datetime | None = None, first: bool = False) -> Heard:
     """Pull every limit and safety rule out of one message.
 
     "Is it spicy?" asks about the dish and does not wish for a spicy one, so such a sentence is left out. `first` means
     that there is no dish yet, so "less spicy" is a limit and compares nothing.
     """
-    everything = " ".join(message.lower().replace("’", "'").split())
+    everything = _on_one_line(message)
     sentences = re.split(r"(?<=[.?!])\s+", everything)
     wishes = " ".join(s for s in sentences if not asks_about_it(s) and not _WHICH_ONE.match(s))
     limits = re.sub(r"(?<=\d)ish\b", "", _FROM_TO.sub("", wishes))  # "200ish"
@@ -368,7 +416,17 @@ def listen(message: str, now: datetime | None = None, first: bool = False) -> He
 
 _WHICH_ONE = re.compile(r"(?:(?:and|so|ok|okay)\W+)*which (?:one|dish|of (?:them|these|those))\b")
 _UNDERSTOOD = (
-    *(_AVOID_BEFORE, _AVOID_AFTER, _HAS_ALLERGY, _MILD, _LIMIT_BEFORE, _LIMIT_AFTER, _ANY_MONEY, _NO_MEAT),
+    *(
+        _AVOID_BEFORE,
+        _AVOID_AFTER,
+        _ALLERGIC_TOO,
+        _HAS_ALLERGY,
+        _MILD,
+        _LIMIT_BEFORE,
+        _LIMIT_AFTER,
+        _ANY_MONEY,
+        _NO_MEAT,
+    ),
     *(_MINUTES, _HALF_HOUR, _ONE_HOUR, _BY_CLOCK, _BAJE_TAK, _RATED),
     re.compile(r"\bfor (?:the )?(?:office|family|friends|us|me)\b"),
     re.compile(
@@ -379,7 +437,7 @@ _UNDERSTOOD = (
 
 def without_rules(message: str) -> str:
     """The message with every phrase that was understood taken out. What remains is about the food itself."""
-    text = _allergic_to(" ".join(message.lower().replace("’", "'").split()))[1]
+    text = _allergic_to(_on_one_line(message))[1]
     for pattern in _UNDERSTOOD:
         # not a comma, because "biryani, no chicken, mutton maybe" is one dish
         text = pattern.sub(" ; ", text)
@@ -531,6 +589,27 @@ SMALL_TALK = set(
     hosting host kitty coming visiting logon liye ke ka ki myself leave change reset fresh forget said mean meant it as no fine start sorry
     mine his hers theirs he she already ate
     another again trending bestseller chef most ordered random birthday anniversary celebration celebrate date night movie match picnic
+    """.split()
+)
+# Words that end a list of allergies: "I'm allergic to nuts, dinner for two under 300"
+_ORDINARY = (
+    FILLER
+    | SMALL_TALK
+    | HINGLISH_WORDS
+    | YES
+    | AROUND_YES
+    | set(NUMBER_WORDS)
+    | {*CUISINE_WORDS, *SPICY_WORDS}
+)
+_ORDINARY |= set(
+    """
+    above actually alert always anaphylactic approx around arriving asap bas below bro btw budget bus by careful cheap
+    cheapest danger dangerous delivered delivery epipen etc ever extra fast fyi highly honestly hospital hour idea ideas if
+    immediately important indian kindly last less life lot max min mind mins minutes more nearby never nope north note noted
+    possible quick rated remember repeat rest roughly rush samjhe serious seriously similar snacks south star stars starving
+    strict surprise tak than threatening time traces under up upto warning way within
+    bad beware big cheers crispy crunchy day fancy filling handle online ordering pay plate plates portion portions premium
+    pretty regards rich suggestions terrible value veg vegetarian vegan jain eggetarian non sirf
     """.split()
 )
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.

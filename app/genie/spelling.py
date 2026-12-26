@@ -126,8 +126,10 @@ def tidy(message: str) -> str:
 
 
 def _without_pictures(message: str) -> str:
+    message = re.sub(r"(?m)^\s*(?:[-•*–]|\d[.)])\s+(?=\w)", "", message)  # a list, line by line
     message = re.sub(r"(?<=\w)\s*\n\s*", ". ", message.strip())
-    message = re.sub(r"(?<=[^\W\d]) +[-–—]+ +(?=\w)", ", ", message)  # "no nuts - egg biryani"
+    message = re.sub(r"(?<=[^\W\d]) +[-–—]+ +(?=\d)", " ", message)  # "idli - 2"
+    message = re.sub(r"(?<=\w) +[-–—]+ +(?=[^\W\d])", ", ", message)  # "no nuts - egg biryani"
     for picture, word in _PICTURES.items():
         message = message.replace(picture, f" {word} ")
     return " ".join(re.sub(r"[\ufe0f\u200d\U0001f3fb-\U0001f3ff()\[\]\"“”*]", " ", message).split())

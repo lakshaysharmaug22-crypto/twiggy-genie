@@ -136,7 +136,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 1,138 tests against a real Postgres, all 124 orders and 126 conversations without a model, 12 browser
+Checked on every push: 1,158 tests against a real Postgres, all 124 orders and 126 conversations without a model, 12 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)). Google's PageSpeed Insights gives the live site 100 of 100 for
@@ -281,6 +281,7 @@ Found with the evals, the browser tests and long conversations with the live sit
 
 | What went wrong | Why | Now |
 |---|---|---|
+| "I'm allergic to peanuts and also milk" was heard as peanuts only | "Also" ended the list. "My allergies are peanuts and milk" was not heard at all, and with "allergic to milk, under ₹300" the bill said "Restaurants do not label under" | A list is read to its end, however the next food is added. Words like "under" or "dinner" end it, and a food that nobody has heard of still counts |
 | "No nuts, egg biryani please" brought a chicken biryani | Everything after "no" was read as a list of things to avoid, so egg went on that list too | The list ends where a dish begins. One test tries 588 ways to put a rule and a dish in one message, and another checks with 3,432 lists that no allergy gets lost |
 | "Veg biryani for my wife and chicken biryani for me" gave two veg biryanis and a chicken one | "My wife" next to "veg" meant: add something vegetarian for her | Only when every dish that was named has meat |
 | "No peanuts please" left peanuts in the dishes on screen | They had been chosen before the rule was heard, and nobody checked them again | A dish has to pass the rules at the moment it is shown |

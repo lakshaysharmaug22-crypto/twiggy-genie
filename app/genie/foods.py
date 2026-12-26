@@ -80,37 +80,36 @@ def as_food(word: str) -> str | None:
 _AVOIDED = {word for words in ALLERGEN_WORDS.values() for word in words} | set(OTHER_FOODS)
 _AVOIDED_TOO = set("dal fruit chocolate lemon custard millet quinoa chilli masala sprout chole salad".split())
 _ONE_PLEASE = re.compile(r"\b(?:please|pls|plz|chahiye|an?|one|two|ek|do|\d+)\b")
-_RULE = re.compile(rf"(?P<no>{AVOIDS})\s+|{ALLERGIC_TO.pattern}\s+")
-_GAP = re.compile(r"\s*(?P<joiner>[,:&]|\band\b|\baur\b)\s*|\s+")
+_RULE = re.compile(rf"(?P<no>{AVOIDS})\s+|(?:{ALLERGIC_TO.pattern})\s+")
+_GAP = re.compile(r"\s*(?P<joiner>[,:;&]|\band\b|\baur\b)\s*|\s+")
 
 
 def _names_a_dish(text: str, after_a_comma: bool = True) -> bool:
     """ "Egg biryani", "butter chicken", "idli" and "dal please" are dishes. "Egg", "dal" and "peanut butter" may be
     one more thing that somebody can't eat."""
     words = split_words(text)
-    if not words or words[0] in _AVOIDED - ON_MENUS or re.search(r"\b(?:no|not|without|bina)\b|n't\b", text):
+    foods = {word for word in words if word in ON_MENUS}
+    before = words[: next((n for n, word in enumerate(words) if word in foods), None)]
+    if not foods or set(before) & {"no", "not", "without", "bina", "don", *(_AVOIDED - ON_MENUS)}:
         return False  # "garlic masala dosa"
-    foods = {word for word in words if word in ON_MENUS | DIET_WORDS}
-    if foods - _AVOIDED - _AVOIDED_TOO or "butter masala" in text:  # nobody is allergic to a "biryani"
-        return True
-    if not after_a_comma or not foods - _AVOIDED:
-        return (
-            after_a_comma and "butter" in foods and len(foods) > 1 and "peanut" not in foods
-        )  # butter chicken
-    return len(foods) > 1 or bool(_ONE_PLEASE.search(text))
+    if foods - _AVOIDED - _AVOIDED_TOO or re.search(r"\bbutter (?:chicken|masala)\b", text):
+        return True  # nobody is allergic to a "biryani"
+    return after_a_comma and bool(foods - _AVOIDED) and (len(foods) > 1 or bool(_ONE_PLEASE.search(text)))
 
 
 def end_the_rule(message: str) -> str:
     """ "No nuts, egg biryani please": the biryani is no part of what they avoid, so a full stop goes in between."""
     text = message.lower().replace("’", "'")
     for rule in _RULE.finditer(text):
-        sentence = re.split(r"[.!?;]", text[rule.end() :])[0]
+        sentence = re.split(r"[.!?]", text[rule.end() :])[0]
         for gap in _GAP.finditer(sentence):
             avoided, (dish, *more) = sentence[: gap.start()], JOINED.split(sentence[gap.end() :])
-            if rule["no"] and not (gap["joiner"] and re.fullmatch(FOOD_LIST, avoided)):
+            joined, known = gap["joiner"], re.fullmatch(FOOD_LIST, avoided)
+            # "Allergic to kiwi, a dosa please" and "allergic to nuts a dosa please" are clear. "No egg biryani" is not
+            if not ((joined and known) if rule["no"] else (joined or known)):
                 continue
             goes_on = any(only_foods_to_avoid(item) and not _names_a_dish(item) for item in more)
-            if _names_a_dish(dish, bool(gap["joiner"])) and not goes_on:
+            if _names_a_dish(dish, bool(joined)) and not goes_on:
                 start = rule.end()
                 return f"{message[: start + gap.start()]}. {message[start + gap.end() :]}"
     return message
