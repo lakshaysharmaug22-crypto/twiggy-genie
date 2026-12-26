@@ -84,6 +84,15 @@ _SAME_AS = (
         "south indian",
     ),
     (re.compile(r"\b(?:punjabi|mughlai)\b", re.I), "north indian"),
+    (  # the only other kitchen here
+        re.compile(
+            r"\b(?:(?:not|n't|no) (?:really )?(?:in the mood for|feeling(?: like)?|up for|want)|not|no|non|nothing|but|than|except|"
+            r"tired of|bored (?:of|with)|sick of|enough of)[- ](?:any |more )?indian\b(?: (?:food|khana|dish(?:es)?|stuff))?|"
+            r"\bindian (?:food |khana )?(?:nahi|nahin|mat)\b|\b(?:asian|oriental|international|foreign)\b",
+            re.I,
+        ),
+        "chinese",
+    ),
     (re.compile(r"\b(?:fast|junk) food\b", re.I), "street food"),
     (re.compile(r"\bcheesy\b", re.I), "cheese"),
     (re.compile(r"\btea[ -]?time\b", re.I), "evening"),

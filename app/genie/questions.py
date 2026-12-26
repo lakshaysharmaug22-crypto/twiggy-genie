@@ -374,7 +374,7 @@ _HOW_FAR = re.compile(
     r"\bhow (?:far|close|near)\b|\bdistance\b|\bwho (?:makes|made|cooks|sells) (?:it|this)\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b"
 )
 _IN_IT = re.compile(
-    r"\b(?:it|this|that|these|they|first one|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|(?:ok|okay|fine) for|right(?=\W*$)|"
+    r"\b(?:it|this|that|these|they|first one|contains?|safe|is there|are there|isme(?:in)?|is mein|yeh?|toh? nahi|(?:ok|okay|fine) for|right(?=\W*$)|"
     r"can (?:i|he|she|they|my \w+) (?:eat|have))\b"
 )
 _FACT = re.compile(

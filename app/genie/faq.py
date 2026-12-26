@@ -145,7 +145,7 @@ PICKUP = Topic(
 PROFILE = Topic(
     _any(
         r"\b(?:change|update|increase|raise|lower|reduce|set|edit|remove|delete)(?: [a-z]+){0,3}? (?:my|the) (?:usual |default )?"
-        rf"(?:budget|diet|allerg\w+|profile|name|email|password)\b{_REST}",
+        rf"(?:budget|diet|allerg\w+|profile|name|email|password)\b(?! (?:to )?\d){_REST}",
         r"\bi(?:'m| am) (?:not|no longer) (?:allergic|jain|veg|vegetarian|vegan|eggetarian)\b(?: to [a-z]+)?(?: (?:any ?more|any longer|today|now))?",
         r"\bi (?:have |just )?changed my (?:diet|allerg\w+)\b[^.!?,]*",
         r"\b(?:i (?:can )?(?:eat|started eating)|i(?:'m| am) (?:fine|ok|okay) with) (?:meat|chicken|non ?-?veg|eggs?|mutton|fish|nuts|peanuts?|dairy) "

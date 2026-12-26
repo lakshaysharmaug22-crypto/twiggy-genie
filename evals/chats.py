@@ -1271,7 +1271,7 @@ CHATS_10 = _set(
             [
                 Line(
                     "how much would 2 plates of chole bhature set me back?",
-                    (shows("chole bhature"), says(r"₹|Rs|total|\d{3}")),
+                    (shows("chole bhature"), total),
                 ),
                 Line("and if I add a gulab jamun?", (says(r"₹|gulab jamun"),)),
                 Line("nah skip it, just the chole bhature", (cart(chole_bhature=2),)),

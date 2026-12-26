@@ -46,7 +46,7 @@ from app.genie.desk import Desk, Memory
 from app.genie.faq import fixed_answers
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.loop import ask_model
-from app.genie.planner import group, meal_for, plan
+from app.genie.planner import group, meal_for, plan, sort_by
 from app.genie.questions import question
 from app.genie.spelling import tidy
 from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
@@ -94,7 +94,8 @@ Node = Runtime[Desk]
 
 def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
     """Ask, act or place. The first rule that holds decides, so "why did it do that?" always has its answer here."""
-    yes, no, thanks, vague = is_yes(message), is_no(message), is_thanks(message), is_vague(message)
+    yes, no, thanks = is_yes(message), is_no(message), is_thanks(message)
+    vague = is_vague(message) and not sort_by(message)  # "your best dish" is an order
     bill_waits = memory.waiting_for in ("yes", "second_yes")
     picks = memory.on_screen and (yes or choices.choice(message, memory.on_screen) is not None)
     before = past_order(message)
@@ -176,6 +177,8 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     new = listen(message, first=not hands.cart["lines"] and not memory.offered)
     if meal_for(desk, message):  # "one of them is jain" is about one plate
         new = replace(new, diet=None)
+    limit = desk.heard.max_total or desk.heard.max_price or desk.user.default_budget
+    desk.may_cost_more = bool(limit) and (new.max_total or new.max_price or 0) > limit
     if new.diet:  # "something veg" after "I'm vegetarian" does not end that rule
         memory.diet_for_now = diet_for_now(message) and (memory.diet_for_now or not memory.heard["diet"])
     memory.add(new)

@@ -94,6 +94,7 @@ class Desk:
     model: object | None = None
     bill_was_waiting: bool = False  # the last reply asked "shall I place this order?"
     was_offered: tuple = ([], None)  # the cards before the model's turn, and what they would replace
+    may_cost_more: bool = False  # this message named a higher limit than before
     changes: Counter = field(default_factory=Counter)  # how often the model tried to change each dish
     edits: int = 0  # how many of its changes worked
     searched: set[str] = field(default_factory=set)  # the searches it has tried this turn

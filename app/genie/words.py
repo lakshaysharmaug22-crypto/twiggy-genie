@@ -44,7 +44,8 @@ class Heard:
 _NOT_MONEY = r"(?!\s*(?:min|mins|minutes?|hours?|hrs?|km|stars?|people|log|plates?|k?cal|cals|calories|grams?|gms?|%)(?:\b|$))"
 _LIMIT_BEFORE = re.compile(  # "under 300", "not going above 300"; "for 300" and "around 300" need three digits
     r"\b(?:under|below|less than|within|up ?to|max(?:imum)?(?: of)?|at most|cheaper than|only have|"
-    r"(?:budget|limit|total)(?: is| of|:)?|(?:not|no|nothing|never|\w+n't) (?:[a-z]+ ){0,4}(?:above|over|beyond|more than|exceed\w*|cross)|"
+    r"(?:budget|limit|total)(?: is| of| to|:)?|(?:spend|stretch(?: it)? to|(?:go|going) (?:as high as|to)|afford)|"
+    r"(?:not|no|nothing|never|\w+n't) (?:[a-z]+ ){0,4}(?:above|over|beyond|more than|exceed\w*|cross)|"
     r"(?:for|around|about|approx(?:imately)?|roughly|almost|i have(?: only)?|i've got)(?= ?(?:₹|rs)? ?\d{3}))\s*(?:₹|rs\.?|inr|rupees?)?\s*(\d[\d,]*)\b"
     + _NOT_MONEY
 )
@@ -57,7 +58,7 @@ _ANY_MONEY = re.compile(
     r"(?<!above )(?<!over )(?<!more than )(?<!at least )"
     r"(?:(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)|\b(\d[\d,]*)\s*(?:₹|rs\b|rupees?|rupaye|rupay|rupaiye|bucks)|\b(\d{3,4}) (?:mein|me|k[aei]|wal[aei]|worth)\b|"
     r"\b(\d{3,4})(?= (?:for (?:\d|two|three|four|five|six|us|both)|each|per (?:plate|dish|person|head)|a plate)\b)|"
-    r"^(?:(?:ok|okay|no|then|make it)\W+)*(\d{3,4})(?: (?:then|max|only))*\W*$)"  # "150 then"
+    r"^(?:(?:ok|okay|no|then|make it|and|maybe)\W+)*(\d{3,4})(?: (?:then|max|only|(?:is )?(?:also |still )?(?:fine|ok|okay|works?|possible)))*\W*$)"  # "150 then"
 )
 _FROM_TO = re.compile(  # "200 to 300 rupees", "20-30 minutes": the higher one is the limit
     r"\b(?:between \d{2,5} and|\d{2,5} ?(?:-|–|to)) ?(?=(?:₹|rs\.?)? ?\d{2,5}\b)"
@@ -148,14 +149,21 @@ _LIST = rf"{_THING}(?:{_AND}(?:no |any )?{_THING})*"
 _LIST_BEFORE = rf"(?:(?:{_any_of(*ALLERGEN_WORDS.values())})s?{_AND})*{_THING}"
 _AVOID_BEFORE = re.compile(
     rf"\b(?:no(?: traces? of)?|neither|nor|without|avoid|skip|bina|minus|zero|hold|leave out|away from|free (?:of|from)|"
-    rf"cut(?:ting)? out|g[ai]ve(?:n)? up|(?:sensitive|reacts?|anaphylactic) to|"
+    rf"cut(?:ting)? out|g[ai]ve(?:n)? up|(?:sensitive|reacts?(?: badly)?|anaphylactic) to|(?:i'm|i am|he's|she's|is) off|"
     rf"(?:nothing|none|not)(?: that| which)? (?:with|ha[sv]e?|contain\w*|include\w*)|"
     rf"(?:\w+n't|cannot|not|never)(?: ever| really)? (?:eats?|have|contain|include|like|want|do|digest|tolerate|take|put|add|use))"
     rf"\s+({_LIST})\b"
 )
 _AVOID_AFTER = re.compile(
-    rf"\b({_LIST_BEFORE})\s*-?\s*(?:free|(?:wal[aei] )?(?:nahi|nahin|mat)|(?:is|are) (?:a )?(?:no|problem|off limits)|"
-    rf"makes? me (?:sick|ill)|(?:can|could|will|would|might) kill me|upsets? my \w+|(?:doesn't|don't) suit)\b"
+    rf"\b({_LIST_BEFORE})\s*-?\s*(?:free|(?:wal[aei] )?(?:nahi|nahin|mat)|(?:is|are) (?:a )?(?:no|problem|off limits|(?:bad|not good) for)|"
+    rf"(?:makes?|gives?) (?:me|him|her)|(?:can|could|will|would|might) kill me|upsets? my \w+|(?:doesn't|don't) (?:suit|agree))\b"
+)
+# "Does it have soy? I can't have that", "if it has soy, change it": a question that says no as well.
+_ASKED_AND_REFUSED = re.compile(
+    rf"\b(?:have|has|got|contains?|there|any|isme(?:in)?) ({_LIST})\b[^?]*\?\W*(?:[\w']+,? ){{0,3}}"
+    rf"(?:(?:can't|cannot|don't|doesn't|won't)(?: \w+)? (?:it|that|them|those|any)|rather not|(?:hope|then) (?:no|not)|avoids?|"
+    rf"nahi (?:kha|chal)\w*|something else|without (?:it|that|them))\b|"
+    rf"\bif (?:it|this|that|there)(?: \w+){{0,2}} (?:has|have|is|contains?) (?:any )?({_LIST})\b"
 )
 SOMETHING_IN_IT = re.compile(rf"\b(?:have|has|contains?|there) {_LIST}(?=\W*\?|\W*$| in\b)")
 _HAS_ALLERGY = re.compile(
@@ -202,10 +210,14 @@ _ONION_OR_GARLIC = r"(?:onions?|pyaa?z|garlic|lehsun|lahsun)"
 _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
     (re.compile(r"\bvegan\b|\bplant[- ]based\b"), "veg", ["dairy"]),
     (re.compile(r"\bjain\b|\bno root veg"), "jain", []),
-    # Neither onion nor garlic is what Jain food means on a menu.
+    # Restaurants do not label onion or garlic, but Jain food has neither. "Dosa without onion" is still about a dosa.
     (
         re.compile(
-            rf"\b(?:no|without|bina|\w+n't (?:eat|have|like|want)) {_ONION_OR_GARLIC}\W*(?:and |or |aur |ya )?(?:no |without |bina )?{_ONION_OR_GARLIC}"
+            rf"\b(?:no|without|bina) {_ONION_OR_GARLIC}\W*(?:and |or |aur |ya )?(?:no |without |bina )?{_ONION_OR_GARLIC}|"
+            rf"\b(?:\w+n't|not|never|cannot) (?:eat|have|touch|like|want) (?:any )?{_ONION_OR_GARLIC}|\ballergic to {_ONION_OR_GARLIC}|"
+            rf"\b{_ONION_OR_GARLIC} (?:(?:and |or |aur |ya )?{_ONION_OR_GARLIC} )?(?:nahi|nahin|mat) (?:kha|chal)|"
+            rf"\b(?:something|anything|food|kuch|khana|meal|lunch|dinner|dish(?:es)?) (?:without|with no|bina) {_ONION_OR_GARLIC}|"
+            rf"\b{_ONION_OR_GARLIC}[- ]free\b|\bbina {_ONION_OR_GARLIC} (?:ke|ka|ki|wala)\b"
         ),
         "jain",
         [],
@@ -283,13 +295,15 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
     if eat_differently(wishes):
         wishes = _FOR_SOMEONE_ELSE.sub(" ", wishes)
     for pattern, kind, also_avoid in _DIETS:
+        if kind == "jain" and _MEAT.search(wishes) and "jain" not in wishes:
+            continue  # "chicken biryani, I don't eat garlic" still wants the chicken
         if pattern.search(wishes) and not party(wishes):
             diet = stricter(kind, diet)
             avoid.extend(also_avoid)
     if not diet and _wants_veg(wishes):
         diet = "veg"
     named = [m[1] for p in (_AVOID_BEFORE, _AVOID_AFTER) for m in p.finditer(wishes)]
-    named += [m[1] or m[2] for m in _HAS_ALLERGY.finditer(everything)]
+    named += [m[1] or m[2] for p in (_HAS_ALLERGY, _ASKED_AND_REFUSED) for m in p.finditer(everything)]
     things = [re.sub(r"^(?:any|the|no)\s+", "", t.strip()) for n in named for t in _JOINED.split(n)]
     avoid.extend(read_allergens([*things, *_allergic_to(everything)[0]]))
     if not avoid and _ALLERGIC.search(everything):
@@ -596,8 +610,8 @@ def clauses(message: str) -> list[str]:
 
 
 _ADDS = re.compile(  # and a dessert or a drink goes with a meal, unless it is "instead"
-    r"\b(?:add|also|plus|bhi|along with|(?:goes )?with (?:it|this|that)|one more|as well|(?:on the|a) side|"
-    r"to (?:that|it|my (?:cart|order)))\b|\btoo\W*(?:please\W*)?$|^(?:and|aur|with) (?!(?:s?he|they|it|i|we|my|is|are|does|how|what|when|no|not)\b)(?!.*\b(?:less|instead|cheaper|milder)\b)|"
+    r"\b(?:add|(?<!is )also|plus|bhi|along with|(?:goes )?with (?:it|this|that)|one more|as well|(?:on the|a) side|"
+    r"to (?:that|it|my (?:cart|order)))\b|\btoo\W*(?:please\W*)?$|^(?:and|aur|with) (?!(?:s?he|they|it|i|we|my|is|are|does|how|what|when|no|not|for|under)\b)(?!.*\b(?:less|instead|cheaper|milder)\b)|"
     r"\b(?:desserts?|something sweet|meetha|drinks?|coffee|tea|chai|lassi|juice)\b(?!.*\binstead\b)"
 )
 

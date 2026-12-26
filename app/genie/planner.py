@@ -86,7 +86,9 @@ _ORDER_BY = {
         r"\b(?:cheap|cheapest|lowest price|sast[aei]|affordable|(?:budget|pocket)[- ]friendly|on a (?:tight )?budget)\b"
     ),
     "eta": re.compile(r"\b(?:fastest|quick(?:est)?|asap|jaldi|hurry|rush|near(?:est|by| me)|closest)\b"),
-    "rating": re.compile(r"\b(?:top|best|better|highest|higher) rat(?:ed|ing)\b|\bbetter one\b"),
+    "rating": re.compile(
+        r"\b(?:top|best|better|highest|higher) rat(?:ed|ing)\b|\bbetter one\b|\bbest (?:one|thing|dish|food)\b|\bmost popular\b"
+    ),
 }
 
 
@@ -358,7 +360,7 @@ async def _one_by_one(desk: Desk, text: str, named: list[tuple[str, int | None]]
             continue
         if same:  # "mutton under 300", with a dearer one on the bill
             instead_of = same["dish_id"]
-        want = {"query": food or None, "sort_by": sort_by(text)}
+        want = {"query": food or None, "sort_by": sort_by(text), "limit": 20 if sort_by(text) else 5}
         # six rolls on the bill, and "what if we get pav bhaji?": six of those
         plates = next((line["quantity"] for line in lines if line["dish_id"] == instead_of), 1)
         said.append(await _find_and_add(desk, want, amount or plates, keep_cart, instead_of))
@@ -405,9 +407,15 @@ async def _show_each(desk: Desk, foods: list[str], text: str) -> str:
 async def _refine(desk: Desk, text: str) -> str:
     """ "Under 200", "lol no, something normal", with a dish on the bill: about that dish, never one more on top."""
     lines, hinglish = desk.hands.cart["lines"], desk.memory.hinglish
-    if listen(text) != Heard() and _still_fits(desk):
+    if sort_by(text) and len(lines) == 1 and not desk.asked_for(lines[0]["name"]):
+        return await _get(
+            desk, text, [("", None)], None
+        )  # "the best rated one", in place of what Genie chose
+    if listen(text) != Heard() and _still_fits(desk) and not desk.may_cost_more:
         return phrases.fits_already(lines[-1], hinglish)
-    if says_go(text):  # "ok leave that, place the order" is no plain yes, so the bill once more
+    if (
+        says_go(text) and not desk.may_cost_more
+    ):  # "ok leave that, place the order" is no plain yes: the bill again
         desk.hands.cart_changed = True
         return ""
     found = (await desk.hands.use("search_restaurants", {"sort_by": sort_by(text)}, desk.heard)).data
@@ -436,6 +444,9 @@ def _still_fits(desk: Desk) -> bool:
 
 
 async def _anything_but(desk: Desk, unwanted: str, many: int) -> str:
+    lines = desk.hands.cart["lines"]
+    if lines and not cuisine_named(unwanted) and not desk.on_bill(unwanted) and _still_fits(desk):
+        return phrases.fits_already(lines[-1], desk.memory.hinglish)  # "make sure there is no egg in it"
     kitchen, words = cuisine_named(unwanted), set(split_words(unwanted))
     found = (await desk.hands.use("search_restaurants", {"limit": 20}, desk.heard, many)).data
 
@@ -447,9 +458,7 @@ async def _anything_but(desk: Desk, unwanted: str, many: int) -> str:
     places = [r | {"dishes": [d for d in r["dishes"] if fine(d, r["cuisine"])]} for r in found["restaurants"]]
     if not (dishes := different_dishes(places)):
         return phrases.reason(found["message"])
-    if lines := desk.hands.cart[
-        "lines"
-    ]:  # what they do not want may be on the bill: they choose what replaces it
+    if lines:  # what they do not want may be on the bill: they choose what replaces it
         desk.offer(dishes, lines[-1]["dish_id"])
         return phrases.choices(len(dishes), desk.memory.hinglish)
     return await _add(desk, dishes[0], many)
@@ -471,7 +480,10 @@ async def _find_and_add(desk: Desk, want: dict, many: int, keep_cart: bool, inst
             else await _offer(desk, found, phrases.reason(found["message"]), many)
         )
     here = [r for r in found["restaurants"] if r["restaurant_id"] == desk.hands.cart_restaurant]
-    place = (here if here and not instead_of else found["restaurants"])[0]
+    places = here if here and not instead_of else found["restaurants"]
+    if want.get("sort_by") == "rating":  # the search looks at the restaurants' ratings, they mean the dish
+        places = sorted(places, key=lambda r: -r["dishes"][0]["rating"])
+    place = places[0]
     dish = place["dishes"][0] | {"restaurant_id": place["restaurant_id"], "restaurant_name": place["name"]}
     if joins and not here:
         desk.offer([dish])

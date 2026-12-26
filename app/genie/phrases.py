@@ -126,7 +126,8 @@ def hello(name: str, hinglish: bool) -> str:
 
 def noted(diet: str | None, avoid: Sequence[str], hinglish: bool) -> str:
     """ "I'm vegetarian and allergic to nuts": it is remembered, and nothing was asked for yet."""
-    kinds = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "eggs but no meat", "nonveg": "anything"}
+    kinds = {"veg": "vegetarian", "eggetarian": "eggs but no meat", "nonveg": "anything"}
+    kinds["jain"] = "Jain, yaani bina onion aur garlic" if hinglish else "Jain, so no onion or garlic"
     foods = [a.replace("_", " ") for a in avoid]
     if hinglish:
         return f"Theek hai, is chat mein yaad rakhunga: {', '.join(filter(None, [kinds.get(diet), *(f'{f} nahi' for f in foods)]))}."
