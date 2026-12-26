@@ -352,6 +352,7 @@ the code, tests and documents in this repository in small commits, and ran the c
 | 26 Dec | Four more upgrades after a second review: right at the first try, meals for a group, simpler code, the proof page. As little new code as possible | My decisions |
 | 26 Dec | Building those four, with more than a thousand conversations without a model and eight new sets on the live site | Claude |
 | 26 Dec | Whole orders from the Claude app and the ChatGPT app. The first one showed that the delivery times did not match | Me |
+| 26 Dec | Added "chalega" as a yes, with a test and an eval request | Me |
 
 **Inside the product**, Gemini 3.5 Flash-Lite picks dishes and writes sentences, with 3.1 Flash-Lite and Gemma 4 as
 backups. Voice uses the speech engine of the visitor's browser. The dataset is the contest's own.
