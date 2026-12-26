@@ -1145,6 +1145,16 @@ def test_is_there_gluten_in_the_dish_that_was_left_out(talk):
     assert f"lists no gluten in {other.cart['lines'][0]['name']}" in no.text
 
 
+def test_not_that_something_with_paneer(talk):
+    """There was a paneer on the bill already, so it showed the same bill once more."""
+    in_pune = VEG | {"allergens": [], "city": "Pune", "budget": 600}
+    first, other = talk(in_pune, "paneer butter masala", "not that, something with paneer")
+    before = {catalog.base_name(line["name"]) for line in first.cart["lines"]}
+    shown = [*other.options, *(other.cart["lines"] if not other.options else [])]
+    assert shown and all("Paneer" in dish["name"] for dish in shown)
+    assert not before & {catalog.base_name(dish["name"]) for dish in shown}
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview

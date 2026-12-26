@@ -95,6 +95,10 @@ def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     named = dishes_named(text)
     how_many = quantity(text) or any(amount for _, amount in named)  # "dosa 2, vada 3"
     asks_for_more = adds(text) or how_many or more(text) or ASKS.search(text) or another
+    if re.search(
+        r"\bnot (?:that|this|it)\b(?! spicy)", text
+    ):  # "not that, something with paneer", under a paneer
+        return False
     names_it = named and all(line_meant(food, lines) for food, _ in named)
     return (
         takes_it(text)
