@@ -476,6 +476,56 @@ def test_another_paneer_is_not_the_one_on_screen(talk):
     assert first.options and "No exact match for 'palak paneer'" in palak.text
 
 
+EVERYTHING = {"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 600}
+
+
+def test_chicken_65_is_a_dish_and_no_amount(talk):
+    """It said "At most 50 of one dish fit in an order"."""
+    first, two, one = talk(EVERYTHING, "chicken 65", "2 plates", "too costly, one is fine")
+    assert "No exact match for 'chicken 65'" in first.text
+    assert [line["quantity"] for reply in (two, one) for line in reply.cart["lines"]] == [2, 1]
+
+
+def test_mutton_is_better_means_mutton_instead(talk):
+    """It put a mutton biryani next to the chicken one."""
+    _, better, back = talk(EVERYTHING, "chicken biryani", "mutton is better", "no wait, chicken was right")
+    for reply, meat in ((better, "Mutton"), (back, "Chicken")):
+        [line] = reply.cart["lines"]
+        assert meat in line["name"]
+
+
+def test_no_chai_is_a_question(talk):
+    """ "No chai?", after "nothing matches 'chai'", brought two veg biryanis."""
+    first, none, why = talk(EVERYTHING, "2 samosas and a chai", "no chai?", "why did you skip those?")
+    assert "matches 'chai'" in none.text and none.options == first.options and not none.cart["lines"]
+    assert "matches 'chai'" in why.text
+
+
+def test_one_more_rice_is_the_rice_on_the_bill(talk):
+    """Another lemon rice was on screen, and it started a new cart with that one."""
+    in_chennai = EVERYTHING | {"city": "Chennai"}
+    _, cards, two = talk(in_chennai, "lemon rice", "the cheaper one", "add one more rice")
+    assert cards.options
+    [line] = two.cart["lines"]
+    assert line["quantity"] == 2
+
+
+def test_everyone_eats_chicken_after_all(talk):
+    mix, same = talk(
+        EVERYTHING | {"city": "Delhi"},
+        "we're 3 people, mix of veg and nonveg",
+        "actually everyone eats chicken",
+    )
+    assert len(mix.cart["lines"]) == 2
+    assert all("Chicken" in line["name"] for line in same.cart["lines"])
+    assert sum(line["quantity"] for line in same.cart["lines"]) == 3
+
+
+def test_from_the_same_place(talk):
+    _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
+    assert "comes from Spice Point 50" in same.text and same.preview
+
+
 def test_something_else_arrives_in_time_too(talk):
     """ "These fit your rules", it said, about dishes that take longer than the 25 minutes they had."""
     first, other = talk(VEG, "something spicy within 25 minutes", "something else")

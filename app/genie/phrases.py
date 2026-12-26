@@ -296,6 +296,19 @@ def one_at_a_time(hinglish: bool) -> str:
     return "These come from different restaurants, and one order comes from one restaurant. Which one first?"
 
 
+def none_here(message: str, cards: bool, hinglish: bool) -> str:
+    """The answer to "no chai?" """
+    said = reason(message)
+    said = said if hinglish else f"No, {said[0].lower()}{said[1:]}"
+    return offer(said, hinglish) if cards else said
+
+
+def same_place(name: str, hinglish: bool) -> str:
+    if hinglish:
+        return f"Sab kuch {name} se hi aa raha hai. Ek order ek hi restaurant se aata hai."
+    return f"Everything on this bill comes from {name}. One order always comes from one restaurant."
+
+
 def new_cart(hinglish: bool) -> str:
     if hinglish:
         return "Naya cart shuru kiya hai, kyunki ek order ek hi restaurant se aata hai."

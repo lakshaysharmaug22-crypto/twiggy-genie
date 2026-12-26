@@ -270,6 +270,7 @@ _CHANGE = re.compile(
 _LEFT_OUT = re.compile(r"\b(?:without|skip|no|not(?! (?:fried|grilled))|forget|leave out)\b")
 
 
+_ASKS_WHY = re.compile(r"\b(?:why|kyu?n)\b")
 _REASON = re.compile(r",\s*(?:because|since|as|i|we|he|she|they|my \w+|every(?:one|body))\b[^,]*$")
 
 
@@ -293,9 +294,27 @@ def _wants_another(scene: Scene) -> bool:
     return words <= _AROUND_ELSE and bool(words & ELSE or _DISLIKE.search(scene.text))
 
 
+_NONE = re.compile(
+    r"^\W*(?:(?:so|oh|ok|okay|really|what|wait|there's|is there)\W+)*no (?:any )?([a-z]+(?: [a-z]+)?)\?"
+)
+
+
+@_when(lambda s: (none := _NONE.search(s.text)) and food_words(none[1]) and not line_meant(none[1], s.lines))
+async def is_there_none(desk: Desk, scene: Scene) -> str:
+    """ "No chai?", after "nothing matches 'chai'". It once brought two veg biryanis for that."""
+    look = {"query": " ".join(food_words(_NONE.search(scene.text)[1]))}
+    found = (await desk.hands.use("search_restaurants", look, desk.heard)).data
+    if found["exact_match"] and found["restaurants"]:
+        return _show(desk, different_dishes(found["restaurants"]), None)
+    if not scene.lines:
+        desk.offer(scene.offered or different_dishes(found["restaurants"]), desk.memory.instead_of)
+    return phrases.none_here(found["message"], bool(desk.memory.offered), desk.memory.hinglish)
+
+
 @_when(
     lambda s: (
         not s.lines
+        and not _ASKS_WHY.search(s.text)
         and (
             (REMOVE.search(s.text) and not _WANTS_IT.search(s.text))
             or EVERYTHING.search(s.text)
@@ -503,6 +522,16 @@ _HAS_MEAT = re.compile(  # "does it have chicken in it?", with an egg biryani on
 @_when(lambda s: (s.lines or s.offered) and _HAS_MEAT.search(s.text))
 async def has_meat(desk: Desk, scene: Scene) -> str:
     return phrases.labels(scene.lines or scene.offered)
+
+
+_SAME_PLACE = re.compile(
+    r"\b(?:from|in|at) (?:the |a |just )?(?:same|one|single) (?:place|restaurant|kitchen|shop|outlet)\b"
+)
+
+
+@_when(lambda s: s.lines and _SAME_PLACE.search(s.text) and not food_words(s.text))
+async def same_place(desk: Desk, scene: Scene) -> str:
+    return phrases.same_place(desk.hands.cart["restaurant_name"], desk.memory.hinglish)
 
 
 _HOURS = re.compile(

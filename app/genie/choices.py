@@ -76,7 +76,10 @@ def takes_it(message: str) -> bool:
 def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     """'fine, I'll take the paneer', with that paneer on the bill already. The model once added a second one."""
     text = message.lower()
-    another = (ELSE | {"change", "replace", "swap"}) & set(re.findall(r"[a-z]+", text))  # "change the vada"
+    # "change the vada", "everyone eats chicken"
+    another = (ELSE | {"change", "replace", "swap", "everyone", "everybody"}) & set(
+        re.findall(r"[a-z]+", text)
+    )
     named = dishes_named(text)
     how_many = quantity(text) or any(amount for _, amount in named)  # "dosa 2, vada 3"
     asks_for_more = adds(text) or how_many or more(text) or ASKS.search(text) or another

@@ -178,11 +178,58 @@ def test_everyday_spellings_are_understood(run, make_user, typed, dish):
     assert all(dish in d.name for d in every_dish(found))
 
 
-@pytest.mark.parametrize("typed", ["pani puri", "panipuri", "golgappa", "2 panipuris"])
-def test_one_dish_has_many_names(run, make_user, typed):
-    found = run(catalog.search, make_user(city="Delhi"), query=typed)
+@pytest.mark.parametrize(
+    ("typed", "city", "dish"),
+    [
+        *[
+            (name, "Delhi", "Pani Puri")
+            for name in ("pani puri", "panipuri", "golgappa", "2 panipuris", "gol gappe")
+        ],
+        ("chicken dum biryani", "Mumbai", "Hyderabadi Chicken Biryani"),
+        ("mutton rogan josh", "Delhi", "Rogan Josh"),
+        ("fried fish", "Mumbai", "Fish Fry"),
+        ("murgh makhani", "Delhi", "Butter Chicken"),
+        ("karahi paneer", "Delhi", "Kadai Paneer"),
+        ("vada pao", "Mumbai", "Vada Pav"),
+    ],
+)
+def test_one_dish_has_many_names(run, make_user, typed, city, dish):
+    found = run(catalog.search, make_user(city=city), query=typed)
     assert found.exact_match
-    assert all("Pani Puri" in dish.name for dish in every_dish(found))
+    assert all(dish in each.name for each in every_dish(found))
+
+
+MORE_CHICKEN = {"Hyderabadi Chicken Biryani", "Grilled Chicken Bowl"}
+
+
+@pytest.mark.parametrize(
+    ("typed", "closest"),
+    [
+        ("crab curry", {"Crab Masala"}),
+        ("chana masala", {"Chole Bhature"}),  # a Crab Masala shares a word with it, and nothing else
+        ("sev puri", {"Pani Puri", "Bhel Puri"}),
+        ("mutton curry", {"Rogan Josh", "Mutton Biryani"}),
+        ("chicken 65", {"Chicken Kathi Roll", "Chettinad Chicken", "Butter Chicken", "Kung Pao Chicken"}),
+    ],
+)
+def test_what_comes_close_has_the_same_main_thing(run, make_user, typed, closest):
+    found = [run(catalog.search, make_user(city=city), query=typed) for city in ("Delhi", "Mumbai", "Pune")]
+    assert not any(each.exact_match for each in found)
+    names = {
+        catalog.base_name(dish.name)
+        for each in found
+        for dish in every_dish(each)
+        if "No exact" in each.message
+    }
+    assert names and names <= closest | MORE_CHICKEN
+
+
+def test_butter_alone_does_not_make_a_dish_similar(run, make_user):
+    """ "Butter naan" was offered Butter Chicken."""
+    assert (
+        "Nothing in Delhi matches 'butter naan'"
+        in run(catalog.search, make_user(city="Delhi"), query="butter naan").message
+    )
 
 
 def test_the_dish_with_exactly_this_name_comes_first(run, make_user):

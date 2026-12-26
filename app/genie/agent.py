@@ -206,6 +206,8 @@ _ANOTHER = re.compile(r"\W*(?:(?:ok|okay|then|no)\W+)*another(?: one)?\W*")
 async def _at_once(desk: Desk, message: str, new: Heard, tapped: bool) -> dict:
     """Take out what is unsafe, note a rule, or change an amount. What is left of the message goes on."""
     memory = desk.memory
+    if more(message) and food_words(message) and desk.on_bill(" ".join(food_words(message))):
+        memory.offered, memory.waiting_for = [], "nothing"  # "one more rice" is not the other rice on screen
     chosen = choices.choice(message, memory.on_screen)
     lost = await _take_out_unsafe(desk)
     if lost and new.diet == "jain" and "jain" not in message.lower():  # "grandma doesn't eat onion"
@@ -246,6 +248,8 @@ async def _change_amounts(desk: Desk, message: str) -> dict:
     while rest:
         first, after = edits.first_part(rest)
         changes = edits.amounts(first, desk.hands.cart["lines"])
+        if changes is None and (fewer := edits.fewer_instead(first, after, desk.hands.cart["lines"])):
+            changes, after = fewer, ""  # "too costly, one is fine"
         if changes is None:  # "too much, 2 is enough" says one thing in two parts
             changes, after = edits.amounts(rest, desk.hands.cart["lines"]), ""
         if changes is None:

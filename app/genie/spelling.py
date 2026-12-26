@@ -9,6 +9,7 @@ import re
 import unicodedata
 
 from app.genie.foods import end_the_rule
+from app.services.catalog import as_on_menus
 
 _PICTURES = {
     "🍕": "pizza", "🍔": "burger", "🍜": "noodles", "🍝": "pasta", "🍚": "rice", "🥗": "salad", "🍗": "chicken", "🍤": "prawns",
@@ -64,6 +65,14 @@ _SAME_AS = (
     (re.compile(rf"\b({'|'.join(_TENS)})(?= min)", re.I), lambda said: str(_TENS[said[1].lower()])),
     (re.compile(r"\bx ?(\d{1,2})\b|\b(\d{1,2}) ?(?:x|pcs|pieces?|nos)\b", re.I), r"\1\2 plates"),
     (re.compile(r"\bqty\b", re.I), "quantity"),
+    # "no chicken?", after "nothing matches 'chicken 65'", is a question and no rule
+    (
+        re.compile(
+            r"^\W*(?:(?:so|oh|ok|okay|really|what|wait)\W+)*no (chicken|mutton|fish|paneer|rice)\?", re.I
+        ),
+        r"do you have \1?",
+    ),
+    (re.compile(r"\bbowl(s?) of\b", re.I), r"plate\1 of"),
     (re.compile(r"<=? ?(?=(?:₹|rs\.? ?)?\d)", re.I), "under "),
     (
         re.compile(r"\beta (?:under|below|within|less than|max) (\d{1,3})\b(?! ?min)", re.I),
@@ -116,11 +125,9 @@ _SAME_AS = (
     (re.compile(r"\b(?:something |anything )?from the (?:sea|ocean)\b", re.I), "seafood"),
     (re.compile(r"\bsweeter\b", re.I), "sweet"),
     (re.compile(r"\btea[ -]?time\b", re.I), "evening"),
-    (re.compile(r"\bgol gapp[ae]s?\b", re.I), "pani puri"),
     (re.compile(r"\b[ae]l+[aei]r[gj]i(?:c|k|ck)\b", re.I), "allergic"),  # "alergik", "allergick"
     (re.compile(r"\b[ae]l+[aei]r[gj](?:i|ee?)\b", re.I), "allergy"),
     (re.compile(r"\bintol\w*nt\b", re.I), "intolerant"),
-    (re.compile(r"\bmurgh? makhani\b", re.I), "butter chicken"),
     (re.compile(r"\b(idl[iy]) ([vw]ada)\b", re.I), r"\1 and \2"),  # two dishes that are named in one breath
     (re.compile(r"\b(daa?l|chole) (rice|chawal)\b", re.I), r"\1 and rice"),
     (re.compile(r"\b(?:not|nothing)(?: (?:too|so|very|that))? heavy\b|\bhalka[- ]phulka\b", re.I), "light"),
@@ -133,14 +140,19 @@ _SHORT = {
 }  # fmt: skip
 
 
+def _said_long(word: re.Match) -> str:
+    return word[1] if word[1][-1].lower() == word[2].lower() else word[0]
+
+
 def tidy(message: str) -> str:
     """'🌶️ dosa, no penuts' -> 'spicy dosa, no peanuts', 'wat do u hav' -> 'what do you have'"""
     text = _typed_right(_in_latin(_without_pictures(message)))
     text = re.sub(r"\b[A-Za-z']+\b", lambda word: _SHORT.get(word[0].lower(), word[0]), text)
     text = re.sub(r"([A-Za-z])\1{2,}", r"\1", text)  # "yesss plsss"
+    text = re.sub(r"\b(okay|yes|sure|pls|yep|no|haan)([a-z])\b", _said_long, text, flags=re.I)  # "okayy"
     for said, meant in _SAME_AS:
         text = said.sub(meant, text)
-    return end_the_rule(_each_by_its_name(text))
+    return end_the_rule(_each_by_its_name(as_on_menus(text)))
 
 
 _KIND = r"(veg|non ?-?veg|chicken|mutton|egg|paneer|prawn|fish|large|small)"

@@ -32,19 +32,25 @@ ON_MENUS = set(
 )
 # What people ask for that no restaurant here has. Genie should say so by name.
 NOT_HERE = set(
-    """
-    pizza burger sushi pasta spaghetti momo dumpling sandwich wrap shawarma falafel hummus kebab kabab taco burrito ramen
-    soup steak bacon sausage fries chips omelette omelet pancake waffle toast bread cheese cake pastry cookie donut
-    doughnut muffin kulfi jalebi ladoo laddu barfi halwa kheer samosa kachori pakora poha maggi naan roti chapati kulcha
-    rajma kadhi korma tandoori haleem nihari keema lassi raita papad pickle coffee tea chai juice coke cola pepsi soda
-    drink shake milkshake smoothie beer wine icecream popcorn oats dhokla misal modak appam uttapam pongal lamb beef pork
-    turkey duck thai italian mexican japanese korean lebanese continental
-    palak spinach gobi gobhi bhindi baingan mushroom corn methi mutter matar malai kofta lauki tofu chaap curd yogurt
-    buttermilk chaas lemonade falooda faluda tikki cutlet pakoda bonda bajji puttu idiyappam parotta phulka bhakri
-    water gujarati bengali rajasthani maharashtrian kashmiri goan
-    sabudana thepla khandvi undhiyu litti pulao pulav lasagna lasagne risotto nachos quesadilla frankie spring plain tadka
-    kfc domino mcdonald starbuck subway haldiram
-    """.split()
+    split_words(
+        """
+        pizza burger sushi pasta spaghetti momo dumpling sandwich wrap shawarma falafel hummus kebab kabab taco burrito ramen
+        soup steak bacon sausage fries chips omelette omelet pancake waffle toast bread cheese cake pastry cookie donut
+        doughnut muffin kulfi jalebi ladoo laddu barfi burfi halwa kheer samosa kachori pakora poha maggi naan roti chapati
+        kulcha rajma kadhi korma kurma tandoori haleem nihari keema lassi raita papad pickle coffee tea chai juice coke cola
+        pepsi soda drink shake milkshake smoothie beer wine icecream popcorn oats dhokla misal modak appam uttapam pongal
+        lamb beef pork turkey duck thai italian mexican japanese korean lebanese continental
+        palak spinach gobi gobhi bhindi baingan mushroom corn methi mutter matar malai kofta lauki tofu chaap curd yogurt
+        buttermilk chaas lemonade falooda faluda tikki cutlet pakoda bonda bajji puttu idiyappam parotta phulka bhakri
+        water gujarati bengali rajasthani maharashtrian kashmiri goan
+        sabudana thepla khandvi undhiyu litti pulao pulav lasagna lasagne risotto nachos quesadilla frankie spring plain tadka
+        kfc domino mcdonald starbuck subway haldiram
+        sev dahi papdi papri batata ghee tomato shahi saag sarson sabzi sabji bhurji lababdar jalfrezi kolhapuri vindaloo
+        rasgulla rasgolla sandesh peda katli shrikhand basundi payasam phirni rabri rabdi malpua ghevar gujiya
+        lollipop wings nuggets seekh galouti usal fafda khaman handvo pesarattu podi rasam kothu kerala malabar
+        sharbat thandai mojito mango lobster salmon tuna pomfret squid paan
+        """
+    )
 )
 DIET_WORDS = {"veg", "vegetarian", "jain"}
 # Ordinary words that are one letter away from a menu word: "price" is not a typing mistake for "rice".
@@ -62,7 +68,7 @@ _AND = re.compile(r"[.!?](?=\s)|,|\+|&|\band\b|\baur\b|\bwith\b|\bor\b")
 _NEXT_ONE = re.compile(  # "2 dosas 1 filter coffee"
     rf"(?<=[a-z])\s+(?=(?:\d{{1,2}}|{'|'.join(NUMBER_WORDS)})\s+(?:plates? (?:of )?)?([a-z]+)(?: ([a-z]+))?)"
 )
-_AMOUNT_LAST = re.compile(r"[a-z] (\d{1,2})\W*$")  # "gulab jamun 4"
+_AMOUNT_LAST = re.compile(r"[a-z] (?!65\b)(\d{1,2})\W*$")  # "gulab jamun 4", but "chicken 65" is a dish
 _EACH = re.compile(rf"\b{COUNT} (?:plates? )?(?:of )?each\b")  # "gulab jamun and rasmalai, 2 each"
 
 
@@ -165,6 +171,7 @@ def dishes_named(message: str) -> list[tuple[str, int | None]]:
     for part in _one_by_one(text):
         places, words = _PLACE.findall(part), re.findall(r"[a-z0-9]+", _PLACE.sub(" ", part))
         foods = [food for word in words if (food := as_food(word))]
+        foods += ["65"] if foods and "65" in words else []  # "chicken 65"
         if foods:
             # "veg biryani" is another dish than "biryani", and so is a large one. "Veg" alone is a diet
             foods = [word for word in words if word in DIET_WORDS | SIZES] + foods

@@ -43,6 +43,7 @@ CUISINE_WORDS = {
     "dessert": "Desserts",
     "sweet": "Desserts",
     "meetha": "Desserts",
+    "mithai": "Desserts",
     "healthy": "Healthy",
     "light": "Healthy",
     "halka": "Healthy",
@@ -191,8 +192,42 @@ _SPELLINGS = {
     "murgh": "chicken",
     "gosht": "mutton",
     "machli": "fish",
+    "shrimp": "prawn",
+    "jhinga": "prawn",
     "anda": "egg",
+    "karahi": "kadai",
+    "chana": "chole",
+    "channa": "chole",
+    "choco": "chocolate",
+    "szechuan": "schezwan",
+    "szechwan": "schezwan",
+    "pau": "pav",
 }
+# Dishes that go by two names. The menus use the one on the right.
+_OTHER_NAMES = [
+    (re.compile(pattern, re.IGNORECASE), name)
+    for pattern, name in (
+        (r"\bmutton rogan josh\b", "rogan josh"),
+        (r"\b(chicken|mutton|egg|paneer|hyderabadi) dum biryani\b", r"\1 biryani"),
+        (r"\b(?:murgh?|chicken) makhani\b|\b(?:butter chicken|chicken butter) masala\b", "butter chicken"),
+        (r"\bpaneer makh(?:a?ni|a?nwala)\b", "paneer butter masala"),
+        (r"\bfried fish\b", "fish fry"),
+        (r"\bras malai\b", "rasmalai"),
+        (r"\bchow m(?:ei|i)n\b", "chowmein"),
+        (r"\b(?:gol gapp[ae]s?|gup ?chup)\b", "pani puri"),
+        (r"\b([vw]ada) pao\b", r"\1 pav"),
+        (r"\bpao bhaji\b", "pav bhaji"),
+        (r"\b(?:white|steamed|boiled|basmati) rice\b", "plain rice"),
+        (r"\bcottage cheese\b", "paneer"),
+    )
+]
+
+
+def as_on_menus(text: str) -> str:
+    """'mutton rogan josh' -> 'rogan josh', 'chicken dum biryani' -> 'chicken biryani'"""
+    for other_name, name in _OTHER_NAMES:
+        text = other_name.sub(name, text)
+    return text
 
 
 def closest_spelling(words: Iterable[str], known: set[str]) -> list[str]:
@@ -265,10 +300,21 @@ def _match_words(rows: list[dict], want: Want) -> tuple[list[dict], bool]:
         ):
             if hits := [r for r in rows if is_match(r)]:
                 return hits, True
-    # Nothing has every word: offer dishes that have some of them, most words first.
-    overlap = {r["dish_id"]: len(set(want.words) & set(split_words(r["name"]))) for r in rows}
-    best = max(overlap.values(), default=0)
-    return [r for r in rows if best and overlap[r["dish_id"]] == best], False
+    # Nothing has every word: offer the dishes that come closest.
+    close = {r["dish_id"]: _in_common(set(want.words), r["name"]) for r in rows}
+    best = max(close.values(), default=0)
+    return [r for r in rows if best > 1 and close[r["dish_id"]] == best], False
+
+
+# Words that say little about a dish. "Prawn masala" is close to a prawn curry, and not to a masala dosa.
+_SAYS_LITTLE = {"masala", "curry", "fry", "fried", "butter", "bowl", "lemon", "special", "veg"}
+
+
+def _in_common(words: set[str], dish: str) -> int:
+    """How close a dish comes to what was asked for: two points for "prawn", and one for "masala"."""
+    name = set(split_words(dish))
+    both = words & (name | {"mutton"} if "rogan" in name else name)
+    return 2 * len(both - _SAYS_LITTLE) + len(both & _SAYS_LITTLE)
 
 
 def _names_restaurant(words: set[str], row: dict) -> bool:
@@ -286,8 +332,8 @@ def search(
 
     'dal makhani and jeera rice' looks for one restaurant that has both, because one order comes from one place.
     """
-    in_city = _city_rows(conn, user.city)
-    rows, rest = _restaurant_named(query or "", in_city)
+    query, in_city = as_on_menus(query or ""), _city_rows(conn, user.city)
+    rows, rest = _restaurant_named(query, in_city)
     places = {r["restaurant_name"] for r in rows} if len(rows) < len(in_city) else set()
     dishes = [f"{dish} {' '.join(places)}".strip() for dish in _dishes_in(rest, in_city)]
     if (

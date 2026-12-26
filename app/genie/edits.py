@@ -123,6 +123,18 @@ def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
     return None if any(many is None for _, many in changes) else changes
 
 
+_TOO_DEAR = re.compile(
+    r"\b(?:too|so|very|quite|really|bit|bahut|zyada) (?:costly|expensive|pricey|much|high|meh[ae]?ng[aie])\b"
+)
+
+
+def fewer_instead(complaint: str, rest: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
+    """ "Too costly, one is fine", with two on the bill, asks for one of them and not for another dish."""
+    if not _TOO_DEAR.search(complaint) or not (changes := amounts(rest, lines)):
+        return None
+    return changes if all(many < line["quantity"] for line, many in changes) else None
+
+
 def _new_amount(text: str, now: int) -> int | None:
     if times := re.search(r"\b(double|triple)\b", text):
         return now * (2 if times[1] == "double" else 3)
@@ -152,6 +164,7 @@ def understood(message: str) -> bool:
 
 PUT_BACK = re.compile(
     r"\bundo\b|\b(?:put|add|bring|get|change|switch) (?:it|that|them|the [a-z]+(?: [a-z]+)?) back\b|\bwapas (?:dal|daal|add|rakh)\w*|"
+    r"\b(?!(?:food|it|that|order|meal|everything) )[a-z]+ (?:one )?(?:was|were) (?:right|better|fine|ok(?:ay)?)\W*$|"  # "mutton was right"
     r"\bgo back\b(?! to (?:the )?(?:menu|start|options|list|other|others|beginning)\b)|\bprevious (?:one|version|cart|dish)\b"
 )
 
