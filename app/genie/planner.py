@@ -366,6 +366,10 @@ async def _edit(desk: Desk, text: str) -> str | None:
     theirs = _THEY_WANT.search(text) if len(lines) == 2 else None  # "she changed her mind, she wants bhel"
     if theirs and food_words(theirs[1]) and desk.each_has_their_own():
         return await _swap(desk, "hers", theirs[1], text)
+    kinds = dishes_named(text)
+    splits_it = new and len(lines) == 1 and len(kinds) > 1 and all(many for _, many in kinds)
+    if splits_it and (said := await _some_of_each(desk, kinds)):
+        return said
     if new and food_words(better := next(filter(None, new.groups()))) and not desk.on_bill(better):
         return await _swap(desk, "", better, text)
     if (kind := _KIND_ONE.search(text)) and len(lines) == 1:
@@ -386,6 +390,22 @@ async def _edit(desk: Desk, text: str) -> str | None:
         return await _swap(desk, "", " ".join(foods), text)  # "not that one, another paneer"
     gone = [food for food in food_words(text) if REMOVE.search(text) and not line_meant(food, lines)]
     return phrases.not_in_cart(gone[0], desk.hands.cart, desk.memory.hinglish) if gone else None
+
+
+async def _some_of_each(desk: Desk, kinds: list[tuple[str, int]]) -> str | None:
+    """ "Make it 2 chicken 2 mutton", with four chicken biryanis on the bill. None when their menu has no such dish."""
+    [line] = desk.hands.cart["lines"]
+    same = split_words(base_name(line["name"]))[-1]  # biryani
+    menu = await desk.hands.use("get_menu", {"restaurant_id": desk.hands.cart_restaurant}, desk.heard)
+    plates = []
+    for food, many in kinds:
+        words = set(split_words(food))
+        there = [d for d in menu.data["dishes"] if d["can_order"] and words <= set(split_words(d["name"]))]
+        there = [dish for dish in there if same in split_words(dish["name"])] or there
+        if not there:
+            return None
+        plates.append((max(there, key=lambda d: (d["dish_id"] == line["dish_id"], d["rating"])), many))
+    return await _fill_cart(desk, plates) or phrases.cart_now(desk.hands.cart, desk.memory.hinglish)
 
 
 async def _swap(desk: Desk, old: str, new: str, text: str) -> str:

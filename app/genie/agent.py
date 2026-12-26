@@ -263,7 +263,8 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     if new.diet:  # "something veg" after "I'm vegetarian" does not end that rule
         memory.diet_for_now = diet_for_now(message) and (memory.diet_for_now or not memory.heard["diet"])
     memory.add(new)
-    if (many := quantity(message) or 0) and many <= MAX_QUANTITY:
+    many = quantity(message) or (0 if hands.cart["lines"] else more(message)) or 0  # "yes, add 2", of a card
+    if 0 < many <= MAX_QUANTITY:
         memory.many = many
     named = {word for food in food_words(message) for word in split_words(food)}
     tired_of = set(split_words(not_wanted(message))) if _TIRED_OF.search(message.lower()) else set()

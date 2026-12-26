@@ -112,7 +112,8 @@ NUTRITION = Topic(
 )
 PORTION = Topic(
     _any(
-        r"\bis (?:it|this|that|one|one plate) (?:really |very )?(?:filling|a lot of food)\b|\bhow (?:big|large) (?:is|are) (?:it|they|(?:the |a |one )?[a-z]+)\b|\bportion sizes?\b|\bhow many pieces\b[^.!?]*",
+        r"\bis (?:it|this|that|one|one plate) (?:really |very )?(?:filling|a lot of food)\b|\bhow (?:big|large) (?:is|are) (?:it|they|(?:the |a |one )?[a-z]+)\b|\bportion sizes?\b|\bhow many pieces\b[^.!?]*|"
+        r"\bhow many [a-z]+ (?:come|comes|are|do (?:i|we|you) (?:get|give)) (?:there )?(?:with|in|on) (?:it|that|this|(?:one|a|the) plate)\b[^.!?]*",
         r"\b(?:is|are|isn't|won't) (?:it|this|that|they|these|those)(?: be)? (?:a bit |a little )?too (?:much|little)(?: food)?\b[^.!?]*|"
         r"\b(?:an? )?half (?:a )?(?:plate|portion)s?\b(?: of\b| possible\b)?|\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) (?:big |large )?enough(?: for)?\b[^.!?]*",
         r"\b(?:is there |do you have )?(?:an? |the )?(?:bigger|larger|smaller) (?:one|portion|size|plate|serving)s?\b[^.!?]*",

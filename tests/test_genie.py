@@ -1318,6 +1318,16 @@ def _plates(reply) -> dict[str, int]:
             ["2 dal makhani and jeera rice", "and skip the rice"],
             {"Dal Makhani": 2},
         ),
+        (
+            {"city": "Chennai", "diet": "nonveg", "budget": 1000},
+            ["4 chicken biryani", "hmm make it 2 chicken 2 mutton"],
+            {"Hyderabadi Chicken Biryani": 2, "Mutton Biryani": 2},
+        ),
+        (
+            {"city": "Hyderabad", "budget": 700},
+            ["is veg biryani available", "yes add 2"],
+            {"Veg Dum Biryani": 2},
+        ),
         # and this one got the help text
         ({"city": "Pune", "budget": 300}, ["i have 300 for two people, what can you do?"], {"Dabeli": 2}),
         # "The cheapest is Masala Dosa at ₹272": another limit is still about that dish
@@ -1339,6 +1349,8 @@ def test_the_bill_after_that(talk, user, messages, plates):
         ({"city": "Mumbai"}, ["dabeli", "what's the restaurant called"], "km away"),
         ({"city": "Pune"}, ["gulab jamun", "yes", "actually 2"], "can't be changed once it is placed"),
         ({"city": "Chennai"}, ["masala dosa", "undo"], "Your cart is empty now"),
+        ({"city": "Chennai"}, ["masala dosa", "what's the delivery time"], "about 26 minutes"),
+        ({"diet": "nonveg"}, ["butter chicken", "how many rotis come with it"], "how big a portion is"),
         ({"city": "Delhi", "budget": 700}, ["paneer butter masala with jeera rice", "how much for only the paneer"], "One plate: Paneer Butter Masala"),
         ({"budget": 800}, ["medu vada", "is it fried"], "Medu Vada: vegetarian"),
         ({"budget": 900}, ["rava upma", "is it veg"], "vegetarian, Jain friendly"),

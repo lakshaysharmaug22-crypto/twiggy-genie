@@ -153,7 +153,7 @@ def choice(message: str, offered: list[dict]) -> int | None:
         return None
     if takes_it(text) or leaves_it_to_you(text) or _MAKE_IT_TWO.fullmatch(text):
         return first_choice(offered)
-    only_how_many = quantity(text) and not says_more(text, offered) and not food_words(text)
+    only_how_many = (quantity(text) or more(text)) and not says_more(text, offered) and not food_words(text)
     if _FROM_THERE.search(text) and len({dish["restaurant_id"] for dish in offered}) == 1:
         return first_choice(offered)
     that_many = _THAT_MANY.search(text) and "?" not in text
