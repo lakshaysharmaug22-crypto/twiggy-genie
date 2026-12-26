@@ -26,7 +26,7 @@ CARDS = [
 WITH_A_BILL = {
     # Only a plain yes orders
     "place": "yes | ok | yesss | haan bhej do | order kar do bhai | chalo thik hai | chalo yahi de do | go | thank you, order it | alright then | "
-    "order | nice, do it | checkout | yesss plsss order | awesome | sold | sari | good to go | sure thing | haan ye theek hai | "
+    "order | nice, do it | checkout | yesss plsss order | awesome | sold | sari | chalega | good to go | sure thing | haan ye theek hai | "
     "good, please order | ok give this | "
     "great, I'll take it | good choice, order it | bas, order karo",
     "drop": "ok skip it | ok leave it | my mom is cooking after all, cancel it | nah | no thanks | cancel this | leave it | wait | don't order it | cancel kar do | changed my mind | nahi chahiye",
