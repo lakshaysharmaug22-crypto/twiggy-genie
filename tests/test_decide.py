@@ -50,7 +50,7 @@ WITH_A_BILL = {
     "has_meat": "is that chicken? | does it have mutton in it?",
     "facts": "spicy level? | isme kya hai? | what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai | "
     "wait, before that, is it spicy? | kya hai yeh | that sounds good but is it spicy?",
-    "not_in_it": "ok without coffee then | skip the naan | not biryani please",
+    "not_in_it": "no bhel puri, everyone's sick of it | ok without coffee then | skip the naan | not biryani please",
     "the_cart": "show cart | what's in my cart? | what did you pick for me?",
     "change_the_order": "can i change it after ordering?",
     "why": "is it popular? | which one would you eat? | what do most people start with? | why this one | do you recommend it | whats the rating of this place | why is it the best | is that the one you'd recommend?",
@@ -90,7 +90,7 @@ WITH_NOTHING = {
     "who_is_open": "anything open late night? | how many restaurants are there?",
     "what_kitchens": "what cuisines do you have? | what kind of food can I order?",
     "change_the_order": "I placed an order 10 min ago, can I add something?",
-    "track": "where is my order? | it's late | kitni der lagegi?",
+    "track": "where is my order? | how many minutes now? | it's late | kitni der lagegi?",
 }
 
 

@@ -79,6 +79,8 @@ FEES = Topic(
         r"\b(?:(?:what(?:'s| is| are)|is there|are there|any|a|the|no|without) )*(?:delivery|packing|packaging|platform|service|extra|hidden|other) "
         r"(?:fees?|charges?|costs?)\b|\bhow much (?:is|for)(?: the)? delivery\b|\bis (?:the )?delivery free\b|\bfree delivery\b|\b(?:gst|taxe?s?)\b(?! (?:bill|invoice))",
         r"\b(?:(?:what(?:'s| is)|is there|do you have) )?(?:the |a |any )?min(?:imum)?\.? (?:order|bill)(?: (?:value|amount|size))?\b",
+        r"\bdo you (?:guys )?(?:charge|take|add) (?:me |us )?(?:any(?:thing)? )?(?:more|extra|commission)\b[^.!?]*|"
+        r"\bare (?:your|the) prices (?:higher|more|the same|same)\b[^.!?]*",
     ),
     "There are no delivery fees, no taxes and no minimum: the total is what the dishes cost.",
     "Delivery fee, tax ya minimum order nahi hai: total sirf dishes ka daam hai.",

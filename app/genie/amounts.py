@@ -158,8 +158,8 @@ def some_of_them(message: str) -> int | None:
 
 _FEWER = re.compile(
     rf"\b{COUNT} (?:[a-z]+ )?(?:less|fewer|kam)\b|"
-    rf"\b(?:remove|delete|drop|take out|cancel|minus|get rid of) {COUNT}(?: (?:of )?[a-z]+(?: [a-z]+)?)?\W*$|"  # of three
-    rf"\btake {COUNT} (?:off|away|out)\b|\b{COUNT} hata\w*"
+    rf"\b(?:remove|delete|drop|take (?:out|off|away)|cancel|minus|get rid of) {COUNT}(?: (?:of )?(?:the )?[a-z]+(?: [a-z]+)?)?\W*$|"
+    rf"\btake {COUNT} (?:[a-z]+ ){{0,3}}(?:off|away|out)\b|\b{COUNT} hata\w*"  # "take one rice off", of two
 )
 
 

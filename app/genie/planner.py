@@ -207,6 +207,9 @@ def in_code(desk: Desk, message: str) -> bool:
         return True
     if desk.hands.cart["lines"] and one_for_them(message) and not food_words(message):
         return True
+    marked = re.search(r"\b(?:one|wal[aei]|then|instead)\b", message.lower())
+    if marked and _KIND_ONE.search(message.lower()) and len(desk.hands.cart["lines"]) == 1:
+        return True  # "the egg one" once came next to the mutton biryani
     swap = _SWAP.search(message.lower())
     return bool(
         swap and food_words(swap[2]) and any(map(desk.on_bill, food_words(swap[1]))) and understood(message)

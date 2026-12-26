@@ -365,6 +365,13 @@ def test_a_dish_that_contains_what_was_asked_about_can_be_exchanged_or_kept(talk
     assert [line["dish_id"] for line in ok.preview["cart"]["lines"]] == [without[0]["dish_id"]]
 
 
+def test_two_of_those_are_the_ones_that_were_asked_about(talk):
+    """ "Is the third one ok for my son?", then "2 of those", and two of the first one came."""
+    cards, _, two = talk(VEG, "something nice", "is the third one spicy?", "2 of those")
+    [line] = two.cart["lines"]
+    assert (line["dish_id"], line["quantity"]) == (cards.options[2]["dish_id"], 2)
+
+
 def test_whoever_wants_lunch_does_not_get_a_dessert(talk):
     [ideas] = talk(VEG, "something not spicy")
     assert "Desserts" not in {dish.get("cuisine") for dish in ideas.options}
@@ -413,6 +420,14 @@ def test_anything_but_what_was_named(talk):
     profile = {"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 800}
     [ask] = talk(profile, "not in the mood for biryani, get me something else")
     assert not any("Biryani" in line["name"] for line in ask.preview["cart"]["lines"])
+
+
+def test_the_egg_one_takes_the_place_of_the_mutton_one(site, make_user, run):
+    """The model put the egg biryani next to it. This needs no model."""
+    user = make_user(city="Mumbai")
+    _, _, memory = turn(site, user, "mutton biryani", NoModel("quota"))
+    turn(site, user, "the egg one", AssertionError("no model is needed"), memory=memory)
+    assert [catalog.base_name(line.name) for line in run(carts.view, user).lines] == ["Egg Biryani"]
 
 
 def test_another_kind_of_the_same_dish(talk):
@@ -1380,6 +1395,13 @@ def test_a_second_dish_is_not_bound_by_what_was_said_about_the_first(talk):
     assert "₹300" not in both.text, "that limit was given up by making it two"
 
 
+def test_it_is_the_dish_in_the_cart(site, make_user):
+    """ "I took Fish Fry out of your cart. It has a top 4.9 rating", and that was about the new dish."""
+    praise = call("add_to_cart", dish_id="D0005", reply="It has a lovely crisp edge.")
+    reply, _, _ = turn(site, make_user(), "idli sambar", praise)
+    assert reply.index("Your cart now has") < reply.index("It has a lovely crisp edge.")
+
+
 def test_only_code_asks_the_question_that_a_yes_answers(site, make_user):
     talkative = Step("Idli Sambar it is. Would you like a coffee with it? Shall I place it?", [])
     reply, _, _ = turn(site, make_user(), "idli sambar", call("add_to_cart", dish_id="D0005"), talkative)
@@ -1429,7 +1451,7 @@ def test_something_cheaper_has_to_be_cheaper(site, make_user, run):
     reply, script, _ = turn(site, user, "got anything cheaper?", menu, same_price, cheaper)
     assert script.results[1]["error"] == "NOT_WHAT_WAS_ASKED"
     assert [line.dish_id for line in run(carts.view, user).lines] == ["D0020"]
-    assert reply.startswith("This one costs less. Your cart now has 1 x Masala Dosa (Combo).")
+    assert reply.startswith("Your cart now has 1 x Masala Dosa (Combo). This one costs less.")
 
 
 def test_the_model_cannot_add_what_was_turned_down(site, make_user, run):

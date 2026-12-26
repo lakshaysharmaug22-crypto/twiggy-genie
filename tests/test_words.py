@@ -712,6 +712,10 @@ def test_a_rule_alone_is_not_a_request(message, nothing_else):
         ("one dosa less", -1),
         ("remove one", -1),
         ("remove one vada", -1),
+        ("take one rice off", -1),  # both of them went
+        ("take off one of the rices", -1),
+        ("remove one of the masala dosas", -1),
+        ("take the rice off", None),
         ("remove the dosa", None),
         ("one more thing, add a vada", None),
     ],
@@ -792,6 +796,7 @@ def test_every_word_on_a_menu_is_known():
         ("10 dosas, don't ask me again", RULES, "10 dosas"),
         ("can my roommate add something from his phone?", FRIENDS, ""),
         ("I want to order with friends, we are 5", FRIENDS, "I want to, we are 5"),
+        ("do you charge more than the restaurant does?", FEES, ""),
         ("how do I use you in Claude?", ASSISTANTS, ""),
         ("can I talk to you?", VOICE, ""),
         ("do you speak hindi?", LANGUAGES, ""),

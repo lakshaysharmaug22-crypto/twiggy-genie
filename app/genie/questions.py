@@ -128,7 +128,7 @@ _WHERE = re.compile(  # about the order, when there is nothing else on screen
     r"\bwhere(?:'s| is) (?:it|my|the)\b|^(?:(?:why|so|it's|its|it|is|that's|very|too|really|already|still|omg|ugh)?\W*)*late\b\W*(?:again|now|already)?\W*$|"
     r"^\W*(?:is it |it's |it is )?delayed\b|\b(?:order|food|delivery) (?:is |got |was )?delayed\b|\bstill waiting\b|\bnot (?:here|arrived|come)\b|"
     r"\bwas it (?:cancell?ed|placed|ordered)\b|\bdid (?:it|my order) (?:go through|get)\b|"
-    r"\bhow (?:long|soon|much longer)\b|\bwhen (?:will|does|is) (?:it|my)\b|\bkab (?:tak )?\w+ga\b|\bkitn[aei] (?:time|der)\b"
+    r"\bhow (?:long|soon|much longer|many min\w*)\b|\bwhen (?:will|does|is) (?:it|my)\b|\bkab (?:tak )?\w+ga\b|\bkitn[aei] (?:time|der)\b"
 )
 _ORDER_ID = re.compile(r"\bTWG-[A-Z0-9]{8}\b", re.IGNORECASE)
 
@@ -269,10 +269,16 @@ _CHANGE = re.compile(
 _LEFT_OUT = re.compile(r"\b(?:without|skip|no|not(?! (?:fried|grilled))|forget|leave out)\b")
 
 
+_REASON = re.compile(r",\s*(?:because|since|as|i|we|he|she|they|my \w+|every(?:one|body))\b[^,]*$")
+
+
 def _only_not(scene: Scene) -> str:
-    """'ok without coffee then' -> 'coffee', with a bill on screen and when the message says nothing else."""
-    unwanted = not_wanted(scene.text)
-    around = set(re.findall(r"[a-z']+", scene.text.replace(unwanted, "")))
+    """'ok without coffee then' -> 'coffee', with a bill on screen and when the message says nothing else. A reason
+    may follow: "no bhel puri, everyone's sick of it". The model once swapped a vada pav for that."""
+    unwanted, text = not_wanted(scene.text), scene.text
+    if (why := _REASON.search(text)) and not food_words(why[0]):
+        text = text[: why.start()]
+    around = set(re.findall(r"[a-z']+", text.replace(unwanted, "")))
     return unwanted if scene.lines and around <= _AROUND_ELSE else ""
 
 
@@ -548,6 +554,8 @@ _ON_THE_CARD = re.compile(
 )
 async def about_the_cards(desk: Desk, scene: Scene) -> str:
     """Said by code, because whether a dish has nuts in it is no question for a model."""
+    for card in scene.offered:  # "is the rogan josh ok for him?", and then "2 of those"
+        card["asked_about"] = scene.cards == [card]
     if scene.allergens:
         return phrases.contains(scene.cards, scene.allergens, desk.memory.hinglish)
     return phrases.labels(scene.cards)

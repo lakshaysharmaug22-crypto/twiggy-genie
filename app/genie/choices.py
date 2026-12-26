@@ -111,7 +111,7 @@ def choice(message: str, offered: list[dict]) -> int | None:
     if not offered or _TURNS_DOWN.match(text):
         return None
     if takes_it(text) or leaves_it_to_you(text) or _MAKE_IT_TWO.fullmatch(text):
-        return 0
+        return next((at for at, dish in enumerate(offered) if dish.get("asked_about")), 0)
     if len(offered) == 1 and (THE_OTHER.search(text) or (quantity(text) and not says_more(text, offered))):
         return 0  # "get 3", of the one dish on screen
     if ASKS.search(text) and not _ASKS_FOR.search(text):
