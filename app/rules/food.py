@@ -133,7 +133,7 @@ def read_allergens(names: Iterable[str]) -> list[str]:
 
 def unrecorded(allergens: Iterable[str]) -> list[str]:
     """Allergens the dataset says nothing about, so Twiggy cannot promise they are absent."""
-    return [a for a in allergens if a not in KNOWN_ALLERGENS]
+    return list(dict.fromkeys(a for a in allergens if a not in KNOWN_ALLERGENS))
 
 
 def label(allergen: str) -> str:

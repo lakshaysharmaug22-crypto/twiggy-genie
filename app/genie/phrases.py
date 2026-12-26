@@ -459,6 +459,12 @@ def how_many_fit(line: dict, many: int, limit: int, hinglish: bool) -> str:
     return f"{said} Shall I make it {many}?" if asks else said
 
 
+def in_budget(total: int, limit: int, hinglish: bool) -> str:
+    if hinglish:
+        return f"{rupees(total)} aapke {rupees(limit)} ke budget mein hai."
+    return f"{rupees(total)} is inside your {rupees(limit)} budget."
+
+
 def per_head(cart: dict, people: int, hinglish: bool) -> str:
     each = rupees(round(cart["total"] / people))
     return f"{people} logon mein {each} ek ka." if hinglish else f"That is {each} each, for {people} people."
@@ -653,6 +659,12 @@ def reason(message: str) -> str:
 
 
 _NEAREST = re.compile(r"\bThe (cheapest|fastest|highest rated) is (.+?) (?:at ₹|in |with )\d")
+
+
+def nearest_price(reply: str) -> int:
+    """'The cheapest is Idli Sambar at ₹184.' -> 184"""
+    found = re.search(r"\bThe cheapest is .+? at ₹([\d,]+)", reply)
+    return int(found[1].replace(",", "")) if found else 0
 
 
 def nearest_told(reply: str) -> str:

@@ -45,7 +45,7 @@ class Heard:
 _NOT_MONEY = r"(?!\s*(?:min|mins|minutes?|hours?|hrs?|km|stars?|people|log|plates?|k?cal|cals|calories|grams?|gms?|%)(?:\b|$))"
 _LIMIT_BEFORE = re.compile(  # "under 300", "not going above 300"; "for 300" and "around 300" need three digits
     r"\b(?:under|below|less than|lower than|within|up ?to|max(?:imum)?(?: of)?|at most|cheaper than|only have|"
-    r"(?:budget|limit|total)(?: is|'s| of| to|:)?|(?:spend|(?:stretch|keep)(?: it)? to|(?:go|going) (?:as high as|to)|afford)|"
+    r"(?:budget|limit|total)(?: is|'s| of| to|:)?|(?:spend(?: (?:exactly|only|just|about|around))?|(?:stretch|keep|increase|raise|bump|push)(?: (?:it|that|the (?:budget|limit)|my (?:budget|limit)))?(?: up)? to(?= ?(?:₹|rs)? ?\d{3})|(?:go|going) (?:as high as|to)|afford)|"
     r"(?:not|no|nothing|never|\w+n't) (?:[a-z]+ ){0,4}(?:above|over|beyond|more than|exceed\w*|cross)|"
     r"(?:for|around|about|approx(?:imately)?|roughly|almost|i have(?: only)?|i've got)(?= ?(?:₹|rs)? ?\d{3}))\s*(?:₹|rs\.?|inr|rupees?)?\s*(\d[\d,]*)\b"
     + _NOT_MONEY
@@ -95,12 +95,20 @@ _RATED = re.compile(  # "rated 4.5 or above", "4+ stars"
 )
 
 
+NO_LIMIT = re.compile(  # "ok forget the budget"
+    r"\b(?:forget|ignore|skip|never ?mind|leave) (?:about )?(?:the |my )?(?:budget|price limit|limit)\b|\bno (?:budget|price limit)\b|"
+    r"\b(?:budget|price|money|cost) (?:doesn't|does not|isn't|is not|is no|no) (?:matter|an? (?:issue|problem)|issue|problem|bar)\b"
+)
+
+
 def _money(text: str) -> dict:
     """The highest price, for the whole order or for each plate."""
     match = _LIMIT_BEFORE.search(text) or _LIMIT_AFTER.search(text) or _ANY_MONEY.search(text)
     if not match:
         return {}
     amount = int(next(filter(None, match.groups())).replace(",", ""))
+    if amount < 10 and not re.search(r"₹|\brs|\binr|\brup", match[0]):
+        return {}  # "max 2" are two of something
     return {"max_price" if _EACH.match(text[match.end() :]) else "max_total": amount}
 
 
@@ -124,7 +132,23 @@ def _minutes_until(clock: re.Match, now: datetime) -> int | None:
     return max(wait, 1) if wait <= _LONGEST_WAIT else None
 
 
+_SPICE_LEVEL = re.compile(  # "spice level max 2", "at most 3 spicy"
+    r"\bspic[ey]\w*(?: level)?(?P<how>(?: (?:is|of|at|should|be|to|max(?:imum)?|min(?:imum)?|up|most|least|not|no|more|less|than|under|below|above|over|around|about))*)"
+    r" (?P<level>[0-5])\b(?! ?(?:plates?|min\w*|x|people)\b)(?: ?(?:/|out of) ?5)?(?P<after> (?:max(?:imum)?|or (?:less|more|under|below|above|higher|up)))?|"
+    r"\b(?P<first>max(?:imum)?|at most|(?:not|no) more than|up ?to|at least|min(?:imum)?) (?P<number>[0-5]) spic[ey]\w*(?: level)?\b"
+)
+
+
 def _spice(text: str) -> dict:
+    if said := _SPICE_LEVEL.search(text):
+        level = int(said["level"] or said["number"])
+        words = f"{said['how'] or ''}{said['after'] or ''} {said['first'] or ''}"
+        if re.search(
+            r"\b(?:least|min\w*|higher|or up|or more|above|over)\b|(?<!not )(?<!no )\bmore than\b", words
+        ):
+            return {"min_spice": level}
+        exact = not re.search(r"\b(?:max\w*|most|less|under|below|up|more)\b", words)
+        return {"max_spice": level} | ({"min_spice": level} if exact and level else {})
     if _A_BIT_SPICY.search(text):
         return {"min_spice": 2, "max_spice": 3}
     if _MILD.search(text):
@@ -458,8 +482,15 @@ def listen(message: str, now: datetime | None = None, first: bool = False) -> He
     """
     everything = _on_one_line(message)
     sentences = re.split(r"(?<=[.?!])\s+", everything)
-    wishes = " ".join(s for s in sentences if not asks_about_it(s) and not _WHICH_ONE.match(s))
-    limits = re.sub(r"(?<=\d) ?ish\b", " tak", _FROM_TO.sub("", wishes))  # "200ish"
+    # "butter chicken or kung pao, which is less spicy" asks, too
+    sentences = [re.sub(r"(\bor\b.*)\bwhich (?:one |dish )?(?:is|has)\b.*", r"\1", s) for s in sentences]
+    asks = [
+        s
+        for s in sentences
+        if (asks_about_it(s) or _WHICH_ONE.match(s)) and not (_SPICE_LEVEL.search(s) and "?" not in s)
+    ]
+    wishes = " ".join(s for s in sentences if s not in asks)
+    limits = re.sub(r"(?<=\d) ?ish\b", " tak", _FROM_TO.sub("", _SPICE_LEVEL.sub(" ", wishes)))  # "200ish"
     return Heard(
         **_money(limits),
         **_wait(limits, now or datetime.now(INDIA)),
@@ -471,6 +502,7 @@ def listen(message: str, now: datetime | None = None, first: bool = False) -> He
 
 _WHICH_ONE = re.compile(r"(?:(?:and|so|ok|okay)\W+)*which (?:one|dish|of (?:them|these|those))\b")
 _UNDERSTOOD = (
+    _SPICE_LEVEL,
     *(
         _AVOID_BEFORE,
         _AVOID_AFTER,
@@ -706,7 +738,7 @@ _ORDINARY |= set(
 _YOUR_CALL = re.compile(
     r"\b(?:surprise me|(?<!would )(?<!do )(?<!did )you (?:choose|decide|pick)|your (?:choice|call|pick|favou?rite|suggestion|recommendation)|anything is fine|(?:does(?:n't| not)|don't) (?:matter|mind|care)|either(?: one)?(?: is fine)?|kuch bhi|dealer's choice|up to you|"
     r"what you(?:'d| would) (?:have|pick|get|order|eat)|"
-    r"whatever you (?:like|think|want|say|recommend|suggest))\b"
+    r"whatever (?:you (?:like|think|want|say|recommend|suggest|have|got)|you've got|is (?:there|available)))\b"
 )
 
 
@@ -834,7 +866,7 @@ def adds(message: str) -> bool:
 
 
 _USUAL = re.compile(
-    r"\b(?:my |the )?usual\b|\bwhat i (?:always|usually|normally) (?:have|get|order|eat|take)\b|\b(?:hamesha|roz) (?:wala|wali)\b"
+    r"\b(?:my |the )?usual\b(?! (?:size|way|price|amount|portion|place|time))|\bwhat i (?:always|usually|normally) (?:have|get|order|eat|take)\b|\b(?:hamesha|roz) (?:wala|wali)\b"
 )
 _LAST_ORDER = re.compile(
     r"\bsame (?:as|like) (?:last time|before|yesterday)\b|\b(?:the )?same (?:order |thing )?again\b|"

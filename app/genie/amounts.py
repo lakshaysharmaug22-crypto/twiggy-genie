@@ -124,12 +124,13 @@ _HOW_MANY = [
         rf"\b(?:make|change|set) (?!sure)(?:[a-z]+ ){{1,4}}?(?:to )?{COUNT}\b",
         rf"\b(?:quantity |x ?){COUNT}\b",
         rf"\b(?:only|just) {COUNT}\W*$",
-        r"^(?:(?:actually|but|no|nahi|wait|sorry|oh|ok|okay|hmm+|i|we|i'll|we'll|said|want|need|have|should|be|let's|do|can|could|make|get|give|me|"
+        r"^(?:(?:actually|but|no|nahi|wait|sorry|oh|ok|okay|hmm+|cool|nice|great|perfect|awesome|yum|yes|yeah|sure|fine|haan|"
+        r"i|we|i'll|we'll|said|want|need|have|should|be|let's|do|can|could|make|get|give|me|"
         r"take|order|send|go|with|increase|reduce|decrease|bump|it|up|down|to|then|sirf|bas|arre|yaar|confirm)\W+)+"
         rf"{COUNT}(?: only| hi| please| plz| then)*\W*$",
         rf"\b{COUNT} (?:is|are|was|were) (?:enough|fine|ok|okay|right|correct|good|better|perfect)\b",
         rf"\b{COUNT} ?x\b",
-        rf"[a-z][,.!] ?{COUNT}(?: (?:only|please|pls|plz|then|will do))*\W*$",  # "too many, 5", "sounds nice, 1 pls"
+        rf"[a-z][,.!] ?{COUNT}(?: (?:only|please|pls|plz|then|each|will do))*\W*$",  # "too many, 5", "sounds nice, 1 pls"
         # but "one of them can't eat gluten" is no amount
         rf"\b{COUNT}\s+(?:plates?|portions?|servings?|of (?:it|this|these|those|that|each|both|the (?:first|second|third|last))|of them(?=\W*$|\W*(?:please|then|and)\b))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans", "order 100 biryanis"
@@ -144,9 +145,16 @@ _DO_IS_TWO = re.compile(
 )
 
 
+_SO_MANY_OF_THEM = re.compile(  # "the kids are hungry, 3 of them"
+    rf"\b(kids|children|{_COMPANY}|people)\b[^.!?]*\b{COUNT} of them\b"
+)
+
+
 def people(message: str) -> int | None:
     """How many eat together: "dinner for 4", "me and 2 friends". Not "3 plates"."""
     text = message.lower().replace("’", "'")
+    if (guests := _SO_MANY_OF_THEM.search(text)) and not re.search(r"\bone of them\b", text):
+        return _number(guests[2]) + bool(re.fullmatch(_COMPANY, guests[1]))
     if everybody := _ALL_OF_US.search(text):
         kids = _KIDS_TOO.search(text)
         return _number(next(filter(None, everybody.groups()))) + (_number(kids[1] or "one") if kids else 0)
@@ -156,6 +164,9 @@ def people(message: str) -> int | None:
 def quantity(message: str) -> int | None:
     """How many plates: "10 paneer biryanis", "for two", "make it 3", "me and 2 friends". None when it is not said."""
     text = message.lower().replace("’", "'").strip()
+    text = re.sub(
+        r"\b(the|that|this) ([a-z]+) one\b", r"\1 \2", text
+    )  # "change the jain one" names no amount
     for words, number in _SAME_AS:
         text = words.sub(number, text)
     if len(shares := _SHARE.findall(text)) > 1:  # "one for me and one for my wife"
@@ -208,7 +219,7 @@ def only_mine(message: str) -> bool:
 
 
 _SOME_OF_THEM = re.compile(
-    rf"\b(?:(?:swap|change|replace) (?=(?:\w+) (?:for|with|to)\b)|(?=\w+ of (?:them|these|those|it)\b)){COUNT}\b"
+    rf"\b(?:(?:swap|change|replace) (?=(?:\w+)(?: plates?| of (?:them|those|these))? (?:for|with|to|by)\b)|(?=\w+ of (?:them|these|those|it)\b)){COUNT}\b"
 )
 
 
@@ -292,7 +303,7 @@ def all_different(message: str) -> tuple[int, str] | None:
 
 def without_people(message: str) -> str:
     """The message without the parts that say who eats, so that a "friend" is not taken for a dish."""
-    return _SOMEBODY.sub(" ; ", _ALL_OF_US.sub(" ; ", message))
+    return _SOMEBODY.sub(" ; ", _ALL_OF_US.sub(" ; ", _SO_MANY_OF_THEM.sub(" ; ", message)))
 
 
 # ------------------------------------------------------------ people who eat differently

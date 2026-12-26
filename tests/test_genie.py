@@ -1208,6 +1208,121 @@ def test_all_different(talk, user, message, kinds):
     assert ("has only 2 different ones" in reply.text) == message.startswith("6")
 
 
+def _plates(reply) -> dict[str, int]:
+    return {catalog.base_name(line["name"]): line["quantity"] for line in reply.cart["lines"]}
+
+
+@pytest.mark.parametrize(
+    ("user", "messages", "plates"),
+    [
+        # what is not there: "no curd?" was an allergy to dairy, and "leave it" dropped the whole order
+        (
+            {"city": "Delhi", "budget": 700},
+            ["two parathas and curd", "no curd? ok just parathas"],
+            {"Aloo Paratha": 2},
+        ),
+        ({}, ["medu vada", "add coffee", "no coffee? leave it"], {"Medu Vada": 1}),
+        (
+            {"city": "Mumbai"},
+            ["paneer salad", "hmm add a dessert", "fine without"],
+            {"Paneer Tikka Salad": 1},
+        ),
+        # amounts
+        ({}, ["masala dosa", "cool, get me two"], {"Masala Dosa": 2}),
+        (
+            {"city": "Mumbai"},
+            ["2 vada pav and 2 dabeli", "that's a lot, one each"],
+            {"Vada Pav": 1, "Dabeli": 1},
+        ),
+        ({"city": "Chennai", "budget": 900}, ["2 dosa one with extra masala"], {"Masala Dosa": 2}),
+        (
+            {"city": "Delhi", "diet": "nonveg", "budget": 1000},
+            ["butter chicken for 2 and one dal makhani for my mom"],
+            {"Butter Chicken": 2, "Dal Makhani": 1},
+        ),
+        # which of the two
+        (
+            {"city": "Hyderabad", "diet": "nonveg", "budget": 700},
+            ["1 chicken biryani, 1 mutton biryani", "remove the cheaper one"],
+            {"Mutton Biryani": 1},
+        ),
+        (
+            {"city": "Hyderabad", "diet": "nonveg", "budget": 900},
+            ["chicken biryani and veg biryani", "make the chicken one mutton"],
+            {"Veg Dum Biryani": 1, "Mutton Biryani": 1},
+        ),
+        (
+            {"city": "Hyderabad", "diet": "nonveg", "budget": 900},
+            ["biryani for 3, one is veg", "make the veg one paneer"],
+            {"Hyderabadi Chicken Biryani": 2, "Paneer Biryani": 1},
+        ),
+        # back to what was there, and from the start
+        (
+            {"city": "Delhi", "budget": 600},
+            ["something with paneer under 250", "another option", "no the first one was better"],
+            {"Chilli Paneer": 1},
+        ),
+        ({"city": "Pune"}, ["dabeli and vada pav", "start over with pani puri"], {"Pani Puri": 1}),
+        (
+            {"city": "Mumbai"},
+            ["pav bhaji", "no wait vada pav", "no both"],
+            {"Vada Pav": 1, "Pav Bhaji": 1},
+        ),
+        ({"city": "Mumbai"}, ["3 vada pav", "one of them hates vada"], {"Vada Pav": 2, "Pav Bhaji": 1}),
+        ({"city": "Mumbai", "diet": "nonveg"}, ["kathi roll with extra chicken"], {"Chicken Kathi Roll": 1}),
+        (
+            {"city": "Hyderabad", "diet": "nonveg"},
+            ["biryani but not from tiffin express 76"],
+            {"Veg Dum Biryani": 1},
+        ),
+        # "The cheapest is Masala Dosa at ₹272": another limit is still about that dish
+        ({}, ["dosa under 200", "hmm ok increase it to 300"], {"Masala Dosa": 1}),
+        ({}, ["idli under 100", "ok forget the budget"], {"Idli Sambar": 1}),
+    ],
+)
+def test_the_bill_after_that(talk, user, messages, plates):
+    """Found with a hundred new conversations on the last evening. Each of them had something else on the bill."""
+    *_, last = talk(VEG | {"allergens": []} | user, *messages)
+    assert _plates(last) == plates and last.preview
+
+
+@pytest.mark.parametrize(
+    ("user", "messages", "says"),
+    [
+        ({"city": "Hyderabad", "diet": "nonveg"}, ["mutton biryani", "that's over my budget isn't it"], "is inside your ₹500 budget"),
+        ({"diet": "nonveg", "budget": 1000}, ["party tonight, 6 of us, two are veg", "budget is 1500"], "Your cart fits that already"),
+        ({"city": "Mumbai"}, ["dabeli", "what's the restaurant called"], "km away"),
+        ({"city": "Pune"}, ["gulab jamun", "yes", "actually 2"], "can't be changed once it is placed"),
+        ({"city": "Chennai"}, ["masala dosa", "undo"], "Your cart is empty now"),
+        ({}, ["masala dosa", "yes", "how much did that cost"], "from Sweet Corner 85 for ₹272"),
+        ({}, ["dosa under 200", "250?"], "under ₹250. The cheapest is Masala Dosa"),
+        ({"city": "Pune", "diet": "nonveg"}, ["friends are coming over, 3 of them"], "For 4 people"),
+        ({"city": "Pune", "diet": "nonveg", "budget": 900}, ["butter chicken or kung pao chicken, which is less spicy"], "is the mildest"),
+    ],
+)  # fmt: skip
+def test_the_answer_to_that(talk, user, messages, says):
+    *_, last = talk(VEG | {"allergens": []} | user, *messages)
+    assert says in last.text
+
+
+def test_change_the_jain_one(talk):
+    """It offered dishes with onion, in place of what the two others had."""
+    in_mumbai = VEG | {"allergens": [], "city": "Mumbai", "budget": 700}
+    meal, cards, changed = talk(in_mumbai, "we're 3, one eats jain", "change the jain one", "ok")
+    [jain, others] = meal.cart["lines"]
+    assert all(dish["jain_friendly"] for dish in cards.options)
+    assert _plates(changed).get(catalog.base_name(others["name"])) == 2
+    assert catalog.base_name(jain["name"]) not in _plates(changed) and len(changed.cart["lines"]) == 2
+
+
+def test_something_else_in_hinglish(talk):
+    first, other = talk(
+        VEG | {"diet": "jain", "allergens": [], "city": "Mumbai"}, "kuch accha sa bhej do", "aur kya hai"
+    )
+    names = [{dish["name"] for dish in reply.options} for reply in (first, other)]
+    assert names[0] and names[1] and not names[0] & names[1]
+
+
 def test_only_one_kind(talk):
     [reply] = talk(VEG | {"allergens": [], "city": "Chennai", "budget": 600}, "2 different idlis")
     assert reply.cart["lines"][0]["quantity"] == 2 and "only one kind" in reply.text

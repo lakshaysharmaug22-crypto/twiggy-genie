@@ -55,6 +55,7 @@ from app.genie.questions import Scene, asked_about, goes_without, question
 from app.genie.spelling import in_latin, tidy
 from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
 from app.genie.words import (
+    NO_LIMIT,
     Heard,
     adds,
     diet_for_now,
@@ -74,6 +75,7 @@ from app.genie.words import (
     points_back,
     several_options,
     wants_meat,
+    without_rules,
 )
 from app.rules.food import unrecorded
 from app.rules.limits import MAX_QUANTITY, SECOND_YES_ABOVE
@@ -171,38 +173,58 @@ def _the_nearest_dish(desk: Desk, message: str) -> str:
     words = set(split_words(nearest))
     asked_about_it = not memory.on_screen and not desk.bill_was_waiting
     only_how_many = quantity(message) and not food_words(message)  # "then 1"
+    # "ok 300 then", after "The cheapest is Masala Dosa at ₹272", is still about that dosa
+    raised = listen(message).max_total if is_vague(without_rules(message)) else None
     takes_it = asked_about_it and (is_yes(message) or leaves_it_to_you(message) or only_how_many)
+    takes_it = takes_it or raised or NO_LIMIT.search(message.lower())
     names_it = set(split_words(message)) & words and not not_wanted(message)
     if not takes_it and not names_it:
         return message
     memory.heard |= {"max_total": None, "max_price": None, "max_eta": None, "min_rating": None}
+    if raised:
+        return f"{nearest} under {raised}"
     says_more = set(food_words(message)) - words
     desk.takes_nearest = not says_more
     return message if says_more else f"{quantity(message) or ''} {nearest}".strip()
 
 
+_UNDO = re.compile(r"\W*(?:undo|go back)(?: (?:it|that|this))?\W*")
+_FINE_WITHOUT = re.compile(  # after "there is no dessert restaurant"
+    r"\W*(?:(?:ok|okay|no|it's|that's|then)\W+)*(?:fine|good|ok|okay|great) without\b.{0,8}"
+)
 _SURELY_MILD = re.compile(  # asks, and does not wish for something milder
-    r"\W*(?:(?:hope |i hope )?(?:it|this|that)(?:'s| is)\W+)?not (?:(?:that|too|very|so|really) )?spicy\W+(?:right|no|na|is it|correct|i hope|hopefully)\W*"
+    r"\W*(?:(?:hope |i hope )?(?:it|this|that)(?:'s| is)\W+)?not (?:(?:that|too|very|so|really) )?spicy\W+"
+    r"(?:right|no|na|is it|correct|i hope|hopefully)\W*"
 )
 
 
 def _what_it_comes_to(desk: Desk, message: str) -> str:
     """ "My mom is eating too" asks for one more plate, and "no coffee? fine, order" says yes. In those plain words the
     rest of the code understands it."""
-    lines = desk.hands.cart["lines"]
+    lines, table = desk.hands.cart["lines"], desk.memory.table
+    message = goes_without(message, desk.history[-1][1], lines) if desk.history else message
+    if edits.START_WITH.search(message) and food_words(message):  # "start over with pani puri"
+        return edits.START_WITH.sub("clear the cart, " if lines else "", message)
     if not lines:
         return message
-    many = sum(line["quantity"] for line in lines)
+    text, many = message.lower(), sum(line["quantity"] for line in lines)
+    if _UNDO.fullmatch(text) and not desk.memory.before:  # before the first dish there was none
+        return "clear the cart"
+    if _FINE_WITHOUT.fullmatch(text):  # the bill once more
+        return ""
+    if _SURELY_MILD.fullmatch(text):
+        return "is it spicy?"
     if one_joins(message):
-        return "one more person" if desk.memory.table else "one more plate"
+        return "one more person" if table else "one more plate"
     if many > 1 and one_leaves(message):
-        return "one of them isn't coming" if desk.memory.table else "one less"
+        return "one of them isn't coming" if table else "one less"
     if many > 1 == len(lines) and only_mine(message):
         return "make it 1"
-    message = goes_without(message, desk.history[-1][1]) if desk.history else message
-    message = edits.takes_one_off(message, lines) or message
-    if _SURELY_MILD.fullmatch(message.lower()):
-        return "is it spicy?"
+    for in_plain_words in (edits.takes_one_off, edits.which_goes, edits.makes_one):
+        if plain := in_plain_words(message, lines):
+            return plain
+    if many > (some := edits.dislikes(message, lines)) > 0:  # "one of them hates vada"
+        return f"swap {some} of them for something else"
     # "the mutton one is for my dad, he likes it less spicy" says which plate it is
     says_which = food_words(message) or (len(lines) == 2 and desk.each_has_their_own())
     if many > (some := eat_mild(message)) > 0 and not says_which:
@@ -213,6 +235,8 @@ def _what_it_comes_to(desk: Desk, message: str) -> str:
 def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     """Limits, allergies and amounts for the rest of the chat. Returns what is new."""
     memory, hands = desk.memory, desk.hands
+    if NO_LIMIT.search(message.lower()):
+        memory.heard |= {"max_total": None, "max_price": None}
     if lifts_diet(as_typed) or (memory.diet_for_now and wants_meat(message)):
         memory.heard["diet"] = None
     new = listen(message, first=not hands.cart["lines"] and not memory.offered)
@@ -288,6 +312,8 @@ async def _take_first(desk: Desk, message: str) -> dict | None:
 
 async def _change_amounts(desk: Desk, message: str) -> dict:
     """ "Make it 2 and add a vada": the first part is done at once, the rest goes on. Nobody has to choose anything."""
+    if edits.BOTH.fullmatch(message.lower()) and (gone := edits.taken_off(desk)):  # "no, both"
+        return {"message": "", "note": await edits.change_amounts(desk, gone)}
     if desk.memory.before and edits.PUT_BACK.search(message.lower()):
         return {"message": "", "note": await edits.put_back(desk, message)}
     said, rest = "", re.sub(r"^(?:(?:oh|no|wait|sorry|actually)\W+)+(?=\w+ \w+)", "", message.lower())

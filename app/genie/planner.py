@@ -244,6 +244,12 @@ def meal_for(desk: Desk, message: str) -> Party | None:
     return group(message) or (party(message, desk.memory.many) if (desk.memory.many or 0) > 1 else None)
 
 
+def _only_a_limit(message: str) -> bool:
+    """ "My budget is 1500", "keep it under 600": and nothing else."""
+    rest = re.sub(r"\b(?:make|keep|it|within|sure|total)\b", " ", without_rules(message.lower()))
+    return listen(message) != Heard() and is_vague(rest) and "?" not in message
+
+
 def _costs_too_much(desk: Desk, message: str) -> bool:
     """Whether the bill is above a limit in this message."""
     said, cart = listen(message), desk.hands.cart
@@ -265,6 +271,13 @@ def in_code(desk: Desk, message: str) -> bool:
         return True  # "three different snacks", "how many idlis can I get for 500?": the rest is arithmetic
     if not lines and len(foods) > 1 and any(set(split_words(food)) & NOT_HERE for food, _ in foods):
         return True  # "butter chicken and naan": the butter chicken, and that nobody has naan
+    if (
+        lines
+        and _only_a_limit(message)
+        and _still_fits(desk)
+        and (desk.memory.table or not desk.may_cost_more)
+    ):
+        return True  # "budget is 1500", and the bill is 644
     genies_pick = len(lines) == 1 and not foods and not desk.asked_for(lines[0]["name"])
     says_how = sort_by(message.lower()) == "rating" or "milder" in _wishes(message.lower())
     if genies_pick and says_how and understood(message) and "?" not in message:
@@ -318,7 +331,7 @@ async def _do(desk: Desk, text: str) -> str:
         if _only_a_size(text) and (said := await _edit(desk, text)):
             return said
         another = (_ANOTHER.search(text) or _SHOW.search(text)) and listen(text) == Heard()
-        if another and not food_words(text) and not _wishes(text):
+        if another and not food_words(text) and not _wishes(text) and not some_of_them(text):
             return await something_else(desk, Scene(text, lines, offered))
         if asks_about_it(text) and not _wishes(text) and Scene(text, lines, offered).about_cart:
             return phrases.labels(lines)
@@ -429,7 +442,8 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
             return phrases.cart_now(outcome.data, hinglish)
         return phrases.swapped(line, best, hinglish)
     sorry = phrases.nothing_to_swap(line, menu.data["restaurant"]["name"], wanted, less, hinglish)
-    if less and len(desk.hands.cart["lines"]) > 1:
+    some = (some_of_them(text) or 0) < line["quantity"] > 1 and some_of_them(text)  # "one plate with dal"
+    if (less and len(desk.hands.cart["lines"]) > 1) or some:
         return sorry  # one from another restaurant would throw the other dishes out
     if wanted:
         said = await _offer_elsewhere(desk, heard, [{"query": wanted}], line, sorry)
@@ -670,7 +684,8 @@ async def _refine(desk: Desk, text: str) -> str:
     if sort_by(text) and len(lines) == 1 and not desk.asked_for(lines[0]["name"]):
         # "the best rated one", in place of what Genie chose
         return await _get(desk, text, [("", None)], None)
-    if listen(text) != Heard() and _still_fits(desk, quantity(text)) and not desk.may_cost_more:
+    may_cost_more = desk.may_cost_more and not desk.memory.table  # "budget is 1500", and six plates for 644
+    if listen(text) != Heard() and _still_fits(desk, quantity(text)) and not may_cost_more:
         return phrases.fits_already(lines, hinglish)
     if says_go(text) and not desk.may_cost_more:
         # "ok leave that, place the order" is no plain yes, so the bill once more
@@ -744,7 +759,8 @@ def _without(found: dict, unwanted: Sequence, food: str | None) -> dict:
         place | {"dishes": [d for d in place["dishes"] if not is_turned_down(d["name"], unwanted)]}
         for place in found["restaurants"]
     ]
-    left = [place for place in places if place["dishes"]]
+    # "biryani, but not from tiffin express 76"
+    left = [place for place in places if place["dishes"] and not is_turned_down(place["name"], unwanted)]
     if food and not left and found["exact_match"]:  # "dosa but not masala"
         found = found | {"message": phrases.all_have(food, unwanted)}
     return found | {"restaurants": left}

@@ -57,10 +57,8 @@ class Memory:
         limits = {k: v for k, v in asdict(new).items() if v is not None and k not in ("avoid", "diet")}
         diet = stricter(new.diet, old.diet) if new.diet else old.diet
         merged = asdict(old) | limits | {"diet": diet, "avoid": list(dict.fromkeys([*old.avoid, *new.avoid]))}
-        if new.max_spice is not None:
-            merged["min_spice"] = None
-        if new.min_spice is not None:
-            merged["max_spice"] = None
+        if new.max_spice is not None or new.min_spice is not None:  # "medium spicy" has both
+            merged |= {"min_spice": new.min_spice, "max_spice": new.max_spice}
         self.heard = merged
 
     def dish_is_found(self, over_limit: bool, late: bool, in_cart: set[str]) -> None:

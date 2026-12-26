@@ -10,6 +10,7 @@ import pytest
 from app.genie.amounts import Party, all_different, how_many_for, more, party, quantity
 from app.genie.choices import choice
 from app.genie.claims import without_budget_claims, without_questions, without_times, without_unknowns
+from app.genie.desk import Memory
 from app.genie.edits import amounts
 from app.genie.faq import (
     ADDRESS,
@@ -67,6 +68,27 @@ from app.genie.words import (
 from app.services.catalog import base_name, split_words
 
 INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_text())
+
+
+@pytest.mark.parametrize(
+    ("message", "least", "most", "rupees"),
+    [
+        ("something medium spicy", 2, 3, None),  # the chat once forgot both ends of it
+        ("biryani, spice level max 2", None, 2, None),  # and this meant "under ₹2"
+        ("not more than 2 spice level", None, 2, None),
+        ("spice level at least 4", 4, None, None),
+        ("something of spice level 3 under 300", 3, 3, 300),
+        ("what's the spice level?", None, None, None),
+        ("something spicy, 2 plates", 4, None, None),
+        ("i want to spend exactly 300", None, None, 300),
+        ("max 2", None, None, None),
+    ],
+)
+def test_spice_levels(message, least, most, rupees):
+    memory = Memory()
+    memory.add(listen(message))
+    heard = memory.heard
+    assert (heard["min_spice"], heard["max_spice"], heard["max_total"]) == (least, most, rupees)
 
 
 @pytest.mark.parametrize(

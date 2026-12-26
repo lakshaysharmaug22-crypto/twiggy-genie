@@ -170,7 +170,7 @@ _SAME_AS = (
 
 
 _SHORT = {
-    "u": "you", "ur": "your", "r": "are", "n": "and", "wat": "what", "wht": "what", "hav": "have", "hv": "have", "gud": "good",
+    "prize": "price", "prise": "price", "u": "you", "ur": "your", "r": "are", "n": "and", "wat": "what", "wht": "what", "hav": "have", "hv": "have", "gud": "good",
     "dont": "don't", "doesnt": "doesn't", "didnt": "didn't", "cant": "can't", "wont": "won't", "isnt": "isn't", "arent": "aren't",
     "im": "I'm", "ive": "I've", "lets": "let's", "thats": "that's", "whats": "what's", "shes": "she's", "hes": "he's", "theres": "there's",
     "sth": "something", "smth": "something", "smthing": "something", "abt": "about", "bcz": "because", "wid": "with",

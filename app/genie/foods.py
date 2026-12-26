@@ -163,8 +163,22 @@ _NOT_THERE = re.compile(
 )  # "roti nahi hai? toh rice"
 
 
+_ONE_WITH = re.compile(  # "2 dosa, one with extra masala" are two
+    rf"\b(?=(?:[2-9]|{'|'.join(word for word, many in NUMBER_WORDS.items() if many > 1)}) )({COUNT} [a-z ]+?),? (?:and )?(?:one|1) (?:with|without) "
+    r"(?:extra|more|less|no|any) [^.,;]*"
+)
+_WITH_EXTRA = re.compile(  # "kathi roll with extra chicken" is one dish
+    r"(?<=\w) with (?:some )?(?:extra|more|less|double|lots of|a lot of) [a-z]+(?: (?:and|&) [a-z]+)?\b"
+)
+_FOR_SOME = re.compile(  # "butter chicken for 2 and one dal makhani" are two and one
+    rf"\b([a-z]+(?: [a-z]+)?) for {COUNT}\b(?=\W*(?:and|aur|plus|&|,)\W+(?:{COUNT}|an?)\b)"
+)
+
+
 def dishes_named(message: str) -> list[tuple[str, int | None]]:
     """The dishes in a message, each with its own amount: 'two dosas and a brownie' -> dosa 2, brownie None."""
+    message = _ONE_WITH.sub(r"\1", _FOR_SOME.sub(r"\2 \1", message.lower()))
+    message = _WITH_EXTRA.sub("", message)
     text = re.sub(r"\bice[ -]cream\b", "icecream", without_rules(message))
     dish = SOMETHING_IN_IT.sub(" ", text)
     if dish != text and food_words(dish):  # "does dabeli have peanuts?" is about dabeli

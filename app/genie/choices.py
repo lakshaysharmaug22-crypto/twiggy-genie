@@ -79,6 +79,10 @@ _KEEPS = re.compile(  # "no, keep what I had"
     r"^\W*(?:(?:no|nah|nahi|ok|okay|actually|hmm+|then)\W+)*(?:i'll |let's |just )?(?:keep|stay with|stick (?:to|with)) "
     r"(?:it|mine|what (?:i|we) (?:had|have|picked|chose)|(?:this|that|the (?:old|same|current|previous)) (?:one|order|dish)|my (?:order|cart))\W*$"
 )
+_EARLIER_ONE = re.compile(  # "no, the first one was better", with other dishes on screen in place of the bill
+    r"^\W*(?:(?:no|nah|nahi|ok|okay|actually|hmm+)\W+)*(?:the |that )?(?:first|old|previous|last|earlier|original)(?: one| dish)? "
+    r"was (?:better|fine|good|right|ok|okay)\W*$"
+)
 
 
 _THAT_MANY = re.compile(  # "2 x Vada Pav, for ₹340. Shall I make it 2?", "ok get those"
@@ -109,7 +113,7 @@ def takes_what_is_there(message: str, lines: list[dict]) -> bool:
     return (
         takes_it(text)
         or any_will_do(text)
-        or bool((_FINE_WITH.search(text) and not named) or _KEEPS.search(text))
+        or bool((_FINE_WITH.search(text) and not named) or _KEEPS.search(text) or _EARLIER_ONE.search(text))
         or bool(len(lines) == 1 and which_option(text) in (0, -1) and not quantity(text))  # "the first one"
         or bool(names_it and not asks_for_more and not says_more(text, lines))
     )
@@ -139,7 +143,7 @@ def choice(message: str, offered: list[dict]) -> int | None:
     """Which of the dishes on screen is meant: 'the second one' -> 1, 'the vada please' or 'the cheaper one' ->
     wherever that is. None for a question, and for a message that says more than which one and how many."""
     text = re.sub(r"\s+(?:too|also|as well)\W*$", "", message.lower().replace("’", "'").strip())
-    if not offered or _TURNS_DOWN.match(text):
+    if not offered or _TURNS_DOWN.match(text) or _EARLIER_ONE.search(text):
         return None
     if takes_it(text) or leaves_it_to_you(text) or _MAKE_IT_TWO.fullmatch(text):
         return first_choice(offered)

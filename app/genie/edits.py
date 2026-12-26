@@ -7,7 +7,7 @@ once it wrote "I've removed the biryani for you" with the biryani still in the c
 import re
 
 from app.genie import phrases
-from app.genie.amounts import NUMBER_WORDS, is_number, more, quantity, without_people
+from app.genie.amounts import COUNT, NUMBER_WORDS, is_number, more, quantity, without_people
 from app.genie.desk import Desk
 from app.genie.foods import DIET_WORDS, ON_MENUS, dishes_named, food_words, not_wanted
 from app.genie.words import (
@@ -33,6 +33,9 @@ EVERYTHING = re.compile(
     r"\b(?:sab|cart) (?:kuch )?(?:hata do|hatao|khaali)\b|\bstart (?:over|again|a?fresh)\b|"
     r"^\W*(?:reset|new (?:order|cart)|forget everything)\W*$|"
     r"^\W*(?:please )?(?:empty|clear)(?: (?:it|that|out))*\W*(?:please)?\W*$"
+)
+START_WITH = re.compile(
+    r"\bstart (?:over|again|a?fresh)(?: (?:with|and (?:get|order|add)))?[,:]? (?=\w)", re.I
 )
 _ONLY_THE = re.compile(  # "just the dosa then", "remove everything except the dosa"
     r"\b(?:just|only|sirf) (?:the|that|this)\b|\beverything (?:except|but)\b|\bkeep (?:just|only)\b"
@@ -102,6 +105,52 @@ def line_meant(text: str, lines: list[dict]) -> dict | None:
 def takes_it_off(text: str) -> bool:
     """ "Take it off", with no dish in it."""
     return bool(REMOVE.search(text)) and not food_words(text) and ordinal(text) is None
+
+
+_THAT_KIND_OF = {  # "remove the cheaper one"
+    r"cheap(?:er|est)?|less expensive": (min, "unit_price"),
+    r"costl(?:y|ier|iest)|(?:more |most )?expensive|pric(?:y|ey|ier|iest)|dearer": (max, "unit_price"),
+    r"spic(?:y|ier|iest)|hot(?:ter|test)?": (max, "spice_level"),
+    r"mild(?:er|est)?|less spicy": (min, "spice_level"),
+}
+
+
+def which_goes(message: str, lines: list[dict]) -> str | None:
+    """'remove the cheaper one' -> 'remove the pani puri'. It once swapped the dearer one for something cheaper."""
+    text = message.lower()
+    if len(lines) < 2 or not REMOVE.search(text) or food_words(text):
+        return None
+    for words, (best, field) in _THAT_KIND_OF.items():
+        if re.search(rf"\bthe (?:{words}) (?:one|dish)\b", text):
+            return f"remove the {best(lines, key=lambda line: line[field])['name'].lower()}"
+    return None
+
+
+_ONE_DISLIKES = re.compile(
+    rf"\b{COUNT} of (?:them|us|my \w+|the \w+) (?:hates?|dislikes?|(?:doesn't|does not|don't|do not|won't|can't) (?:like|want|eat|have)|(?:is|are) (?:bored|tired|sick) of) "
+    r"(?:the )?([a-z]+(?: [a-z]+)?)\W*$"
+)
+
+
+def dislikes(message: str, lines: list[dict]) -> int:
+    """'one of them hates vada', with three vada pavs on the bill -> 1"""
+    found = _ONE_DISLIKES.search(message.lower().replace("’", "'"))
+    if not found or len(lines) > 1 or not food_words(found[2]):
+        return 0
+    there = set(split_words(" ".join(food_words(found[2])))) <= set(split_words(lines[0]["name"]))
+    return quantity(f"just {found[1]}") or 0 if there else 0
+
+
+_MAKE_ONE = re.compile(
+    r"\W*(?:(?:ok|okay|and|please|can you|could you|actually|then)\W+)*make (the [a-z]+(?: [a-z]+)? one|mine|his|hers) "
+    r"(?:an? |the |with )?([a-z ]+?)\W*(?:(?:please|instead|then)\W*)*"
+)
+
+
+def makes_one(message: str, lines: list[dict]) -> str | None:
+    """'make the veg one paneer' -> 'swap the veg one for paneer'. It once came on top."""
+    found = _MAKE_ONE.fullmatch(message.lower()) if len(lines) > 1 else None
+    return f"swap {found[1]} for {found[2]}" if found and food_words(found[2]) else None
 
 
 def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
@@ -209,6 +258,17 @@ PUT_BACK = re.compile(
     r"\b(?!(?:food|it|that|order|meal|everything) )[a-z]+ (?:one )?(?:was|were) (?:right|better|fine|ok(?:ay)?)\W*$|"  # "mutton was right"
     r"\bgo back\b(?! to (?:the )?(?:menu|start|options|list|other|others|beginning)\b)|\bprevious (?:one|version|cart|dish)\b"
 )
+
+
+BOTH = re.compile(
+    r"\W*(?:(?:no|nah|nahi|wait|actually|sorry|ok|okay|hmm+|i (?:want|wanted|meant|said|need)|give me|get me)\W+)*(?:both|dono)(?: of them)?\W*(?:(?:please|pls|chahiye)\W*)?"
+)
+
+
+def taken_off(desk: Desk) -> list[tuple[dict, int]]:
+    """What the last change took off: "vada pav", "no wait, pav bhaji", and then "no, both"."""
+    there = {line["dish_id"] for line in desk.hands.cart["lines"]}
+    return [(line, line["quantity"]) for line in desk.memory.before if line["dish_id"] not in there]
 
 
 async def put_back(desk: Desk, message: str) -> str:
