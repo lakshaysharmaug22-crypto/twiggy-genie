@@ -161,15 +161,16 @@
 }
 
 .trace-line {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.4rem;
+  position: relative;
+  padding-left: 1.2rem;
   color: var(--ink-soft);
   font-size: 0.95rem;
   text-align: left;
 
   svg {
+    position: absolute;
+    top: 0.3rem;
+    left: 0;
     transition: rotate 0.2s;
   }
 
@@ -178,6 +179,7 @@
   }
 
   em {
+    margin-left: 0.4rem;
     color: var(--chilli);
     font-style: normal;
     font-weight: 600;

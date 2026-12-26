@@ -38,10 +38,10 @@ def moment(now: datetime | None = None) -> Moment:
     if 11 <= hour < 16:
         return Moment("lunch", ("thali", "biryani", "dal makhani"))
     if 16 <= hour < 19:
-        return Moment("evening snack", ("pav bhaji", "sprouts chaat", "pani puri"))
+        return Moment("an evening snack", ("pav bhaji", "sprouts chaat", "pani puri"))
     if 19 <= hour < 23:
         return Moment("dinner", ("biryani", "paneer butter masala", "noodles"))
-    return Moment("late-night bite", ("fried rice", "khichdi", "masala dosa"))
+    return Moment("a late-night bite", ("fried rice", "khichdi", "masala dosa"))
 
 
 def by_weather(weather: Weather | None) -> tuple[str, ...]:

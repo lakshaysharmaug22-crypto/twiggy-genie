@@ -50,7 +50,7 @@ test("a new chat starts with ideas for this hour, and the usual", async ({ page 
   await openDemo(page, "hello");
   await expect(page.getByText(/^Hi Asha!/)).toBeVisible();
   await page.getByRole("button", { name: "New chat" }).click();
-  await expect(page.getByText(/^Time for (breakfast|lunch|evening snack|dinner|late-night bite)/)).toBeVisible();
+  await expect(page.getByText(/^Time for (breakfast|lunch|an evening snack|dinner|a late-night bite)/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Choose" })).toHaveCount(3);
   await page.getByRole("button", { name: /^Your usual, Masala Dosa/ }).click();
   await expect(bill(page).getByText(/^Masala Dosa/)).toBeVisible();
