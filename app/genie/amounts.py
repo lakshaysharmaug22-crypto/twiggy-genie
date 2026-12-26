@@ -146,14 +146,15 @@ _DO_IS_TWO = re.compile(
 
 
 _SO_MANY_OF_THEM = re.compile(  # "the kids are hungry, 3 of them"
-    rf"\b(kids|children|{_COMPANY}|people)\b[^.!?]*\b{COUNT} of them\b"
+    rf"\b(kids|children|{_COMPANY}|people)\b[^.!?]*\b{COUNT} of them\b(?=\W*(?:$|[,.;!?]|and\b|please\b))"
 )
 
 
 def people(message: str) -> int | None:
     """How many eat together: "dinner for 4", "me and 2 friends". Not "3 plates"."""
     text = message.lower().replace("’", "'")
-    if (guests := _SO_MANY_OF_THEM.search(text)) and not re.search(r"\bone of them\b", text):
+    guests = None if _ALL_OF_US.search(text) else _SO_MANY_OF_THEM.search(text)
+    if guests and guests[2] not in ("one", "1"):
         return _number(guests[2]) + bool(re.fullmatch(_COMPANY, guests[1]))
     if everybody := _ALL_OF_US.search(text):
         kids = _KIDS_TOO.search(text)
@@ -184,7 +185,7 @@ def quantity(message: str) -> int | None:
 
 _MORE = re.compile(
     r"^\W*(?:(?:and|add|ok|an?|one)\W+)*(?:another|extra) (?!restaurant|place|option|dish|thing|kind|type|kitchen|round)[a-z]+(?: [a-z]+)?\W*$|"
-    rf"\b{COUNT} (?:[a-z]+ )?(?:more\b(?! (?:thing|question|time|min|sec))|aur\W*$)|^(?:and|aur|plus) {COUNT} for (?:my|her|him)\b|"
+    rf"\b{COUNT} (?:[a-z]+ )?more\b(?! (?:thing|question|time|min|sec))|\b{COUNT} (?:[a-z]+ ){{0,3}}aur\W*$|^(?:and|aur|plus) {COUNT} for (?:my|her|him)\b|"
     rf"\banother(?: one| plate|(?= for\b)|\W*$)|\bek aur\b|\bone (?:for (?:him|her|them|my [a-z]+) )?(?:too|as well|also)\b|^(?:add|plus) {COUNT}\W*$|\b{COUNT} extra\W*$|\ban extra(?: one)?\W*$"
 )
 _ONE_JOINS = re.compile(

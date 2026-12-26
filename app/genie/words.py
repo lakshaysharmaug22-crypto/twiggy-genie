@@ -738,7 +738,7 @@ _ORDINARY |= set(
 _YOUR_CALL = re.compile(
     r"\b(?:surprise me|(?<!would )(?<!do )(?<!did )you (?:choose|decide|pick)|your (?:choice|call|pick|favou?rite|suggestion|recommendation)|anything is fine|(?:does(?:n't| not)|don't) (?:matter|mind|care)|either(?: one)?(?: is fine)?|kuch bhi|dealer's choice|up to you|"
     r"what you(?:'d| would) (?:have|pick|get|order|eat)|"
-    r"whatever (?:you (?:like|think|want|say|recommend|suggest|have|got)|you've got|is (?:there|available)))\b"
+    r"whatever (?:you (?:like|think|want|say|recommend|suggest|have|got)|you've got|is (?:there|available|(?:the )?(?:closest|nearest|most similar))))\b"
 )
 
 

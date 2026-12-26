@@ -1275,6 +1275,43 @@ def _plates(reply) -> dict[str, int]:
             ["biryani but not from tiffin express 76"],
             {"Veg Dum Biryani": 1},
         ),
+        (
+            {"city": "Hyderabad", "budget": 900},
+            ["veg biryani for me and paneer biryani for my brother", "he wants two"],
+            {"Veg Dum Biryani": 1, "Paneer Biryani": 2},
+        ),
+        (
+            {"city": "Pune"},
+            ["bhai ek plate vada pav aur ek plate bhel", "ek vada pav aur"],
+            {"Vada Pav": 2, "Bhel Puri": 1},
+        ),
+        (  # it was heard as an allergy to fish
+            {"city": "Chennai", "diet": "nonveg", "budget": 900},
+            ["prawn curry", "no fish only", "fish fry then"],
+            {"Fish Fry": 1},
+        ),
+        ({"city": "Mumbai"}, ["vada pav", "cancel that, dabeli"], {"Dabeli": 1}),
+        (
+            {"city": "Chennai", "diet": "nonveg", "budget": 1000},
+            ["2 chicken biryani", "and one of them should be mutton"],
+            {"Hyderabadi Chicken Biryani": 1, "Mutton Biryani": 1},
+        ),
+        (
+            {"city": "Hyderabad", "diet": "nonveg", "budget": 900},
+            ["any biryani under 250 with chicken"],
+            {"Hyderabadi Chicken Biryani": 1},
+        ),
+        (
+            {"city": "Chennai", "budget": 900},
+            ["1 masala dosa, my wife will have idli", "she says make hers 2"],
+            {"Masala Dosa": 1, "Idli Sambar": 2},
+        ),
+        ({"city": "Delhi", "budget": 900}, ["paneer for 2", "kadai paneer"], {"Kadai Paneer": 2}),
+        (
+            {"city": "Delhi", "diet": "nonveg", "budget": 900},
+            ["mutton curry", "whatever is closest to that"],
+            {"Rogan Josh": 1},
+        ),
         # "The cheapest is Masala Dosa at ₹272": another limit is still about that dish
         ({}, ["dosa under 200", "hmm ok increase it to 300"], {"Masala Dosa": 1}),
         ({}, ["idli under 100", "ok forget the budget"], {"Idli Sambar": 1}),
@@ -1294,6 +1331,9 @@ def test_the_bill_after_that(talk, user, messages, plates):
         ({"city": "Mumbai"}, ["dabeli", "what's the restaurant called"], "km away"),
         ({"city": "Pune"}, ["gulab jamun", "yes", "actually 2"], "can't be changed once it is placed"),
         ({"city": "Chennai"}, ["masala dosa", "undo"], "Your cart is empty now"),
+        ({"city": "Delhi", "budget": 700}, ["paneer butter masala with jeera rice", "how much for only the paneer"], "One plate: Paneer Butter Masala"),
+        ({"budget": 800}, ["medu vada", "is it fried"], "Medu Vada: vegetarian"),
+        ({"budget": 900}, ["rava upma", "is it veg"], "vegetarian, Jain friendly"),
         ({}, ["masala dosa", "yes", "how much did that cost"], "from Sweet Corner 85 for ₹272"),
         ({}, ["dosa under 200", "250?"], "under ₹250. The cheapest is Masala Dosa"),
         ({"city": "Pune", "diet": "nonveg"}, ["friends are coming over, 3 of them"], "For 4 people"),
@@ -1321,6 +1361,14 @@ def test_something_else_in_hinglish(talk):
     )
     names = [{dish["name"] for dish in reply.options} for reply in (first, other)]
     assert names[0] and names[1] and not names[0] & names[1]
+
+
+def test_order_from_there(talk):
+    """With one dish on screen it asked what they are in the mood for."""
+    in_pune = VEG | {"allergens": [], "city": "Pune", "budget": 700}
+    card, bill = talk(in_pune, "is the bhel spicy?", "ok order from there")
+    assert len(card.options) == 1 and bill.preview
+    assert bill.cart["lines"][0]["dish_id"] == card.options[0]["dish_id"]
 
 
 def test_only_one_kind(talk):

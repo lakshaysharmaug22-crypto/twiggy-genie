@@ -91,6 +91,12 @@ _THAT_MANY = re.compile(  # "2 x Vada Pav, for ₹340. Shall I make it 2?", "ok 
 )
 
 
+_FROM_THERE = re.compile(  # "Tiffin Express 76 has the best biryani", "order from there"
+    r"^\W*(?:(?:ok|okay|yes|great|then|please|cool)\W+)*(?:(?:i'll|let's|i want to|can (?:i|we)) )?(?:order|get|take|have|buy|go with)(?: it| one| something| food)? "
+    r"from (?:there|them|that (?:place|restaurant|one)|this (?:place|restaurant|one))\W*(?:then|please)?\W*$"
+)
+
+
 def takes_it(message: str) -> bool:
     return bool(_TAKE_IT.search(message.lower()))
 
@@ -148,6 +154,8 @@ def choice(message: str, offered: list[dict]) -> int | None:
     if takes_it(text) or leaves_it_to_you(text) or _MAKE_IT_TWO.fullmatch(text):
         return first_choice(offered)
     only_how_many = quantity(text) and not says_more(text, offered) and not food_words(text)
+    if _FROM_THERE.search(text) and len({dish["restaurant_id"] for dish in offered}) == 1:
+        return first_choice(offered)
     that_many = _THAT_MANY.search(text) and "?" not in text
     if len(offered) == 1 and (THE_OTHER.search(text) or only_how_many or that_many):
         return 0  # "get 3", of the one dish on screen

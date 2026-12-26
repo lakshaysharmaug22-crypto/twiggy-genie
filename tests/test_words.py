@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.genie.amounts import Party, all_different, how_many_for, more, party, quantity
+from app.genie.amounts import Party, all_different, how_many_for, more, party, people, quantity
 from app.genie.choices import choice
 from app.genie.claims import without_budget_claims, without_questions, without_times, without_unknowns
 from app.genie.desk import Memory
@@ -47,6 +47,7 @@ from app.genie.faq import (
     fixed_answers,
 )
 from app.genie.foods import DIET_WORDS, ON_MENUS, dishes_named, food_words
+from app.genie.questions import goes_without
 from app.genie.spelling import tidy
 from app.genie.words import (
     Heard,
@@ -68,6 +69,43 @@ from app.genie.words import (
 from app.services.catalog import base_name, split_words
 
 INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_text())
+
+
+@pytest.mark.parametrize(
+    ("message", "many"),
+    [
+        ("kids are hungry, 3 of them, nothing spicy", 3),
+        ("friends are coming over, 3 of them", 4),
+        ("lunch for 8 people, 3 of them are vegetarian", 8),
+        ("6 friends are here, 2 of them don't eat meat", 7),
+        ("my friends are here, one of them is jain", None),
+    ],
+)
+def test_how_many_people(message, many):
+    assert people(message) == many
+
+
+@pytest.mark.parametrize(
+    ("message", "avoid"),
+    [
+        ("no fish only", []),  # after "prawn?"
+        ("no egg only veg please", ["egg"]),
+        ("no egg", ["egg"]),
+        ("no fish please", ["fish"]),
+    ],
+)
+def test_no_fish_only(message, avoid):
+    assert listen(tidy(message)).avoid == avoid
+
+
+def test_no_curd_after_nothing_matches_curd():
+    said = "Nothing in Delhi matches 'curd'. The total is ₹682."
+    assert (
+        goes_without("no curd?", said, []) == "" and goes_without("no curd? ok rice", said, []) == "add rice"
+    )
+    for rule in ("no curd please", "no curd? i'm allergic to it", "no nuts?"):
+        assert goes_without(rule, said, []) == rule
+    assert goes_without("no curd?", "I picked Aloo Paratha.", []) == "no curd?", "then it is a rule"
 
 
 @pytest.mark.parametrize(

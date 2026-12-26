@@ -114,13 +114,22 @@ class Desk:
     def heard(self) -> Heard:
         return Heard(**self.memory.heard)
 
-    def asked_for(self, dish: str) -> bool:
-        """Whether the user named this dish and has not just said no to its bill. If not, "idli!" takes its place."""
+    def asked_for(self, dish: str) -> set[str]:
+        """What the user said of this dish: 'paneer' of a Paneer Butter Masala. Nothing when Genie chose it, or when they
+        have just said no to its bill. Then "idli!" takes its place."""
         messages = [text for who, text in self.history if who == "user"]
         if messages and is_no(messages[-1]) and len(self.hands.cart["lines"]) == 1:
-            return False
+            return set()
         said = {word for text in messages for word in split_words(tidy(text))}  # "पनीर" is paneer
-        return bool(said & set(split_words(base_name(dish))))
+        return said & set(split_words(base_name(dish)))
+
+    def says_which(self, food: str) -> bool:
+        """ "Paneer", a bill with Paneer Butter Masala, and then "kadai paneer": that one was meant."""
+        lines = self.hands.cart["lines"]
+        if len(lines) != 1 or self.on_bill(food):
+            return False
+        asked = self.asked_for(lines[0]["name"])
+        return bool(asked) and asked < set(split_words(food))
 
     def each_has_their_own(self) -> bool:
         """ "Butter chicken for me and dal for my wife": then the first line is theirs who writes, and the second hers."""

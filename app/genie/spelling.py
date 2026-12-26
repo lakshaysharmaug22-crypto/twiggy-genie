@@ -163,6 +163,13 @@ _SAME_AS = (
     (re.compile(r"\b[ae]l+[aei]r[gj]i(?:c|k|ck)\b", re.I), "allergic"),  # "alergik", "allergick"
     (re.compile(r"\b[ae]l+[aei]r[gj](?:i|ee?)\b", re.I), "allergy"),
     (re.compile(r"\bintol\w*nt\b", re.I), "intolerant"),
+    (
+        re.compile(
+            r"^\W*(no|nah|nahi) (fish|chicken|mutton|paneer|prawns?|egg|veg) only(?=\W*(?:please|pls)?\W*$)",
+            re.I,
+        ),
+        r"\1, \2 only",
+    ),
     (re.compile(r"\b(idl[iy]) ([vw]ada)\b", re.I), r"\1 and \2"),  # two dishes that are named in one breath
     (re.compile(r"\b(daa?l|chole) (rice|chawal)\b", re.I), r"\1 and rice"),
     (re.compile(r"\b(?:not|nothing)(?: (?:too|so|very|that))? heavy\b|\bhalka[- ]phulka\b", re.I), "light"),

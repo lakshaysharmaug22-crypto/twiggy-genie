@@ -126,6 +126,24 @@ def which_goes(message: str, lines: list[dict]) -> str | None:
     return None
 
 
+_SHOULD_BE = re.compile(
+    rf"\b{COUNT} of (?:them|these|those) (?:should|must|has to|have to|needs? to|to) be (?:an? |the |with )?([a-z ]+?)\W*(?:(?:please|instead|then)\W*)*$"
+)
+_NOT_THAT = re.compile(
+    r"\W*(?:(?:no|wait|actually|ok|okay|oh|sorry)\W+)*(?:cancel|scrap|forget|leave|skip|remove) (?:that|it|this)\W+"
+    r"(?:(?:and|then|just)\W+)*(?:(?:get|give|make|i want|i'll have|i'd like|order)(?: me| it)? )?([a-z ]+?)\W*"
+)
+
+
+def instead(message: str, lines: list[dict]) -> str | None:
+    """'cancel that, dabeli' -> 'dabeli instead', and 'one of them should be mutton' -> 'swap one of them for mutton'."""
+    text = message.lower()
+    if (some := _SHOULD_BE.search(text)) and food_words(some[2]):
+        return f"swap {some[1]} of them for {some[2]}"
+    found = _NOT_THAT.fullmatch(text) if len(lines) == 1 else None
+    return f"{found[1]} instead" if found and food_words(found[1]) and "instead" not in text else None
+
+
 _ONE_DISLIKES = re.compile(
     rf"\b{COUNT} of (?:them|us|my \w+|the \w+) (?:hates?|dislikes?|(?:doesn't|does not|don't|do not|won't|can't) (?:like|want|eat|have)|(?:is|are) (?:bored|tired|sick) of) "
     r"(?:the )?([a-z]+(?: [a-z]+)?)\W*$"

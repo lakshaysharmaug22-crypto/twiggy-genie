@@ -47,9 +47,8 @@ class Scene:
     @property
     def _dishes(self) -> list[str]:
         """The dishes it names, without "nuts" or "dessert"."""
-        return [
-            f for f in food_words(self.text) if unrecorded(read_allergens([f])) and f not in CUISINE_WORDS
-        ]
+        no_dish = {*CUISINE_WORDS, "fried", "grilled"}  # "is it fried?"
+        return [f for f in food_words(self.text) if unrecorded(read_allergens([f])) and f not in no_dish]
 
     @property
     def about_cart(self) -> bool:
@@ -358,6 +357,8 @@ def goes_without(message: str, last_reply: str, lines: list[dict]) -> str:
     not_there = f"matches '{asks[1]}'" in last
     if not not_there and (is_rule or asks[1] not in last):  # "no nuts?"
         return message
+    if re.search(r"allerg|intoler|can't|cannot|avoid", rest.lower()):  # "no curd? I can't have it"
+        return message
     if (instead := food_words(rest)) and not not_wanted(rest):
         there = lines and all(line_meant(food, lines) for food in instead)
         return rest if there else f"add {' and '.join(instead)}"
@@ -528,7 +529,7 @@ _WHOSE = re.compile(  # "which one is the jain one?"
     r"\b(?:which\b.*|what\b.*\bfor the )\b(jain|veg|vegetarian|non[ -]?veg)\b"
 )
 _WHY = re.compile(
-    r"\b(?:good|nice|decent|reliable|trusted) (?:restaurant|place|kitchen)\b|\bdo you (?:really )?recommend (?:it|this|that)\b|\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
+    r"\b(?:good|nice|decent|reliable|trusted) (?:restaurant|place|kitchen)\b|\bis (?:that|this|the) (?:restaurant|place|kitchen) (?:any |really )?(?:good|nice|ok|okay|clean|reliable)\b|\bdo you (?:really )?recommend (?:it|this|that)\b|\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
     r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bpopular\b|\bwhich (?:one )?would you (?:eat|pick|choose|have|get|order|take)\b|\b(?:how many|any|the|good) reviews?\b|\bpeople (?:say|think|like|order\w*|have ordered|start|usually|normally)\b|\bis (?:this|that|it) (?:really )?(?:the (?:one|best|top|highest)\b|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
 )
 _HOW_FAR = re.compile(
@@ -542,7 +543,7 @@ _IN_IT = re.compile(
 )
 _FACT = re.compile(
     r"\btell me (?:more |something )?about (?:it|this|that|these)\b|\bdescribe (?:it|this|that)\b|"
-    r"\b(?:(?:ok|okay|fine|good|alright|safe) for|spic\w+|teekha|tikha|veg|vegetarian|vegan|jain|meat|in it|inside|ingredients?|"
+    r"\b(?:(?:ok|okay|fine|good|alright|safe) for|spic\w+|teekha|tikha|fried|grilled|baked|veg|vegetarian|vegan|jain|meat|in it|inside|ingredients?|"
     r"kya hai (?:yeh?|woh?)|(?:yeh?|woh?) kya hai|is ?me(?:in)? kya)\b"
 )
 _ELSEWHERE = re.compile(
@@ -565,6 +566,25 @@ async def how_many_fit(desk: Desk, scene: Scene) -> str:
         desk.offer([dish | place], line["dish_id"])
         desk.memory.many = many
     return phrases.how_many_fit(line, many, limit, desk.memory.hinglish)
+
+
+_ONLY_THAT = re.compile(
+    r"\bhow much (?:is|for|would be)(?: just| only)? (?:the |one |a )?(?!it\b|this\b|that\b|all\b)[a-z]+"
+)
+
+
+@_when(
+    lambda s: (
+        len(s.lines) > 1
+        and _ONLY_THAT.search(s.text)
+        and not listen(s.text).max_price
+        and len(food_words(s.text)) == 1
+        and s.about_cart
+    )
+)
+async def that_plate(desk: Desk, scene: Scene) -> str:
+    """ "How much for only the paneer?", with rice next to it. It once swapped the paneer for another."""
+    return phrases.one_plate([line_meant(scene.text, scene.lines)], desk.memory.hinglish)
 
 
 @_when(lambda s: s.lines and _ONE_PLATE.search(s.text))

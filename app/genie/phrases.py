@@ -386,7 +386,7 @@ def labels(dishes: list[dict]) -> str:
     for dish in dishes:
         contains = ", ".join(label(a) for a in dish["allergens"])
         kind = {"veg": "vegetarian", "egg": "with egg", "nonveg": "non-veg"}[dish["veg_type"]]
-        kind = "Jain friendly" if dish["jain_friendly"] else kind
+        kind = f"{kind}, Jain friendly" if dish["jain_friendly"] else kind  # "is it veg?"
         allergens = f"contains {contains}" if contains else "no labelled allergens"
         card = (
             f"{rupees(dish['price'])}, rated {dish['rating']}, " if "price" in dish else ""

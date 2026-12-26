@@ -170,6 +170,9 @@ _ONE_WITH = re.compile(  # "2 dosa, one with extra masala" are two
 _WITH_EXTRA = re.compile(  # "kathi roll with extra chicken" is one dish
     r"(?<=\w) with (?:some )?(?:extra|more|less|double|lots of|a lot of) [a-z]+(?: (?:and|&) [a-z]+)?\b"
 )
+_WITH_THAT = re.compile(  # "any biryani under 250 with chicken" is a chicken biryani
+    r"\b(biryani|roll|rice|noodles?|curry|thali|salad)\b([^.!?,;]*?) with (?:some )?(chicken|mutton|paneer|egg|prawns?|fish)\b(?! (?:biryani|roll|curry|tikka|65))"
+)
 _FOR_SOME = re.compile(  # "butter chicken for 2 and one dal makhani" are two and one
     rf"\b([a-z]+(?: [a-z]+)?) for {COUNT}\b(?=\W*(?:and|aur|plus|&|,)\W+(?:{COUNT}|an?)\b)"
 )
@@ -178,7 +181,7 @@ _FOR_SOME = re.compile(  # "butter chicken for 2 and one dal makhani" are two an
 def dishes_named(message: str) -> list[tuple[str, int | None]]:
     """The dishes in a message, each with its own amount: 'two dosas and a brownie' -> dosa 2, brownie None."""
     message = _ONE_WITH.sub(r"\1", _FOR_SOME.sub(r"\2 \1", message.lower()))
-    message = _WITH_EXTRA.sub("", message)
+    message = _WITH_THAT.sub(r"\3 \1\2", _WITH_EXTRA.sub("", message))
     text = re.sub(r"\bice[ -]cream\b", "icecream", without_rules(message))
     dish = SOMETHING_IN_IT.sub(" ", text)
     if dish != text and food_words(dish):  # "does dabeli have peanuts?" is about dabeli

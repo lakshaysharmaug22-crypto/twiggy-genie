@@ -278,6 +278,8 @@ def in_code(desk: Desk, message: str) -> bool:
         and (desk.memory.table or not desk.may_cost_more)
     ):
         return True  # "budget is 1500", and the bill is 644
+    if len(foods) == 1 and desk.says_which(foods[0][0]) and understood(message) and not adds(message):
+        return True  # "paneer", and then "kadai paneer"
     genies_pick = len(lines) == 1 and not foods and not desk.asked_for(lines[0]["name"])
     says_how = sort_by(message.lower()) == "rating" or "milder" in _wishes(message.lower())
     if genies_pick and says_how and understood(message) and "?" not in message:
@@ -610,6 +612,7 @@ async def _one_by_one(desk: Desk, text: str, named: list[tuple[str, int | None]]
     said, keep_cart, unwanted = [], bool(lines) and more, turned_down(text)
     # When Genie chose the dish on the bill, the one that the user names now takes its place.
     genies_pick = len(lines) == 1 and not more and not desk.asked_for(lines[0]["name"])
+    genies_pick = genies_pick or (not more and len(named) == 1 and desk.says_which(named[0][0]))
     for food, amount in named:
         instead_of = lines[0]["dish_id"] if genies_pick and not said else None
         same = None if more else desk.on_bill(food)

@@ -29,7 +29,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from app.genie import choices, edits, phrases
-from app.genie.amounts import eat_mild, more, one_joins, one_leaves, only_mine, quantity
+from app.genie.amounts import COUNT, eat_mild, more, one_joins, one_leaves, only_mine, quantity
 from app.genie.claims import (
     amounts_in,
     claims_removal,
@@ -192,6 +192,13 @@ _UNDO = re.compile(r"\W*(?:undo|go back)(?: (?:it|that|this))?\W*")
 _FINE_WITHOUT = re.compile(  # after "there is no dessert restaurant"
     r"\W*(?:(?:ok|okay|no|it's|that's|then)\W+)*(?:fine|good|ok|okay|great) without\b.{0,8}"
 )
+_SHE_SAYS = re.compile(
+    r"^\W*(?:s?he|they|my \w+) (?:says?|said|asks?|asked)(?: (?:me )?to)? (?=(?:make|add|remove|swap|change|take)\b)",
+    re.I,
+)
+_SHE_WANTS = re.compile(
+    rf"\W*(?:(?:ok|okay|oh|and|wait|actually)\W+)*s?he (?:wants|needs|will have|gets) {COUNT}\W*"
+)
 _SURELY_MILD = re.compile(  # asks, and does not wish for something milder
     r"\W*(?:(?:hope |i hope )?(?:it|this|that)(?:'s| is)\W+)?not (?:(?:that|too|very|so|really) )?spicy\W+"
     r"(?:right|no|na|is it|correct|i hope|hopefully)\W*"
@@ -203,6 +210,7 @@ def _what_it_comes_to(desk: Desk, message: str) -> str:
     rest of the code understands it."""
     lines, table = desk.hands.cart["lines"], desk.memory.table
     message = goes_without(message, desk.history[-1][1], lines) if desk.history else message
+    message = _SHE_SAYS.sub("", message)
     if edits.START_WITH.search(message) and food_words(message):  # "start over with pani puri"
         return edits.START_WITH.sub("clear the cart, " if lines else "", message)
     if not lines:
@@ -220,7 +228,9 @@ def _what_it_comes_to(desk: Desk, message: str) -> str:
         return "one of them isn't coming" if table else "one less"
     if many > 1 == len(lines) and only_mine(message):
         return "make it 1"
-    for in_plain_words in (edits.takes_one_off, edits.which_goes, edits.makes_one):
+    if len(lines) == 2 and (theirs := _SHE_WANTS.fullmatch(text)) and desk.each_has_their_own():
+        return f"make hers {theirs[1]}"
+    for in_plain_words in (edits.takes_one_off, edits.which_goes, edits.makes_one, edits.instead):
         if plain := in_plain_words(message, lines):
             return plain
     if many > (some := edits.dislikes(message, lines)) > 0:  # "one of them hates vada"
