@@ -127,7 +127,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | More | Log in from Claude, ChatGPT or Cursor with only the address (OAuth 2.1) | Done, used from the Claude app | `app/oauth.py`, `web/src/allow/` |
 | M4 | Genie: several turns, one clarifying question, meals for a group, always a preview before the yes | Done | `app/genie/` |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, instructions hidden in restaurant data | Done | `app/rules/`, `app/services/orders.py` |
-| M6 | Evals: 124 orders and 102 whole conversations, from start to finish | Done | `evals/`, shown at `/proof` |
+| M6 | Evals: 124 orders and 126 whole conversations, from start to finish | Done | `evals/`, shown at `/proof` |
 | G1 | Streaming replies with readable tool calls | Done | `app/api/chat.py`, `web/src/room/Rail.tsx` |
 | G2 | "Your usual" and "same as last time" from past orders | Done | `app/services/memory.py` |
 | G3 | Live order tracking pushed into the chat | Done | `app/api/commerce.py`, `web/src/room/Tracker.tsx` |
@@ -136,7 +136,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 857 tests against a real Postgres, all 124 orders and 102 conversations without a model, 12 browser
+Checked on every push: 1,106 tests against a real Postgres, all 124 orders and 126 conversations without a model, 12 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)). Google's PageSpeed Insights gives the live site 100 of 100 for
@@ -169,10 +169,13 @@ what it broke. So these are the **first tries**, oldest first:
 | Rules only, two sets | 0 and 2 of 12 | 0 | 0.36 s, 0.5 s |
 | Live site, three sets | 5, 6 and 5 of 12 | 0 | 1.2 to 2.1 s, 4 to 7.5 s |
 | Live site, three more sets | **10, 10 and 9 of 12** | **0** | 1.3 s, 2.8 s |
-| *Not a first try:* rules only, all 102 as of now | 95 of 102 | 0 | 0.32 s, 0.49 s |
+| Live site, two more, while the AI was too busy | 9 and 7 of 12 | 0 | 0.5 s, 2 to 3 s |
+| *Not a first try:* rules only, all 126 as of now | 125 of 126 | 0 | 0.32 s, 0.49 s |
 
 [/proof](https://twiggy-genie-pearl-kappa.vercel.app/proof) shows each of them, with who answered every message. All live
-runs in this table used the backup model, because the main one had no free quota left that night.
+runs in this table used a backup model, because the main one had no free quota left that night. In the last two sets that
+was Gemma, and its servers were too busy for 37 of the 46 messages that needed it, so the rules answered those. In two of
+these chats the check was wrong and not the answer. They still count as failed.
 
 - **Hard rules** are diet, allergies, money, address, and never ordering without a yes.
 - **Time** counts every message, also a "yes", which needs no model. That is why the median can be half a second.
@@ -184,7 +187,7 @@ runs in this table used the backup model, because the main one had no free quota
 ```bash
 python -m evals.run                                                  # local server, 64 main cases
 python -m evals.run --set all                                        # with the 60 unseen ones
-python -m evals.run --set chats                                      # 12 conversations; chats-2 to chats-9 have more
+python -m evals.run --set chats                                      # 12 conversations; chats-2 to chats-11 have more
 python -m evals.run --url https://twiggy-genie-pearl-kappa.vercel.app --rpm 10   # live, inside the free quota
 ```
 
@@ -197,9 +200,18 @@ Every run is kept in [`evals/results`](evals/results), with each conversation in
   removed the biryani" with the biryani still in the cart, and answered questions as if they were orders. Those chats
   are evals now. Most of what they broke did not need a model at all, so code does it, at once.
 - **Three rounds of fixing did not help the next round.** First tries stayed at 5 and 6 of 12, because each new set broke
-  something else. What helped was to have many more conversations: about 250 in one night, without a model, because those
-  cost no quota. They showed what *code* got wrong before the model was even asked: "not hungry for rice" chose the fried
-  rice, and "I had pav bhaji yesterday, something different today" chose pav bhaji. The next three sets went 10, 10 and 9.
+  something else. What helped was to have many more conversations: more than a thousand short ones in two nights, without
+  a model, because those cost no quota. They showed what *code* got wrong before the model was even asked: "not hungry for
+  rice" chose the fried rice, and "I had pav bhaji yesterday, something different today" chose pav bhaji. The next three
+  sets went 10, 10 and 9.
+- **One kind of message, sixty ways to say it.** "I'm eggetarian" was not understood, because the code knew only the
+  spelling "eggitarian". I found that when I wrote down sixty ways to say what one eats, and tried them all. The same went
+  for allergies, amounts and group orders. Most of those lists are tests now.
+- **The bug that a thousand tests did not find.** "Show me some options", then "no peanuts please", and there were still
+  peanuts in the dishes on screen, under the words "These fit your rules". They could not have been ordered, because the
+  tools check again. Nobody had tried those two messages in a row. A run of random conversations did, and it is a test now
+  (`tests/test_random_chats.py`): eight messages picked at random, and after each one the raw dataset says whether every
+  dish on screen is safe. A longer run after the fix, 8,480 messages with 521 orders, found nothing more.
 - **Better models did not help either.** Three stronger ones give 20 free answers a day. I let them take the hard messages
   and tried six: not one said a word within 7 seconds. They are out again.
 - **"No dairy", then Paneer Butter Masala on screen.** The third set of chats found that one. The dish could not have been
@@ -268,6 +280,12 @@ Found with the evals, the browser tests and long conversations with the live sit
 
 | What went wrong | Why | Now |
 |---|---|---|
+| "No peanuts please" left peanuts in the dishes on screen | They had been chosen before the rule was heard, and nobody checked them again | A dish has to pass the rules at the moment it is shown |
+| "I'm eggetarian" changed nothing, and "I eat eggs but no meat" meant vegetarian until the first egg biryani. After that, chicken was fine again | One spelling was missing, and naming an egg dish ended the diet, as it should end "something veg today" | Both are rules that stay |
+| "I have a peanut and egg allergy" was heard as an egg allergy | Only the word next to "allergy" counted | The whole list counts, in about twenty ways to say it |
+| "No non-veg please" got an error | "Non-veg" became two words where the code expected one | It is a diet for this meal, and it goes to the menu and the cart too, not only to the search |
+| "Delete the vada from my cart" emptied the cart | "Delete" and "cart" in one message were read as "delete my cart" | When a dish is named, it is about that dish |
+| "A large masala dosa" gave a normal one, without a word | Sizes were taken for small talk | "(Large)" is part of the dish. "Make it large" swaps it |
 | "How do I cancel later?" cancelled the order | Every message with "cancel" in it was read as the wish to cancel | A question about cancelling gets an answer. Only "cancel my order" cancels |
 | "4.5 then" ordered five plates | It was about the rating. The dot ended a sentence, so it read "4" and "5 then" | A number with a point is a rating, and a rating is a limit like the price |
 | "Ok", under a bill, ordered another dish | "Nothing is under ₹50. The cheapest is Bhel Puri" stood above that bill, and the "ok" was taken for the Bhel Puri | With a bill on screen, a yes is about the bill |
@@ -308,15 +326,15 @@ the code, tests and documents in this repository in small commits, and ran the c
 | 25 Dec | Building those four | Claude |
 | 25 Dec | First login from the real Claude app | Me |
 | 26 Dec | Four more upgrades after a second review: right at the first try, meals for a group, simpler code, the proof page. As little new code as possible | My decisions |
-| 26 Dec | Building those four, with about 250 conversations without a model and three new sets with one | Claude |
+| 26 Dec | Building those four, with more than a thousand conversations without a model and five new sets on the live site | Claude |
 
 **Inside the product**, Gemini 3.5 Flash-Lite picks dishes and writes sentences, with 3.1 Flash-Lite and Gemma 4 as
 backups. Voice uses the speech engine of the visitor's browser. The dataset is the contest's own.
 
 ## Known limits
 
-- About one in five conversations that Genie has never seen still has a mistake in it, such as a dish too many. The bill
-  shows it before anything is ordered, and none of them broke a hard rule.
+- About one in five conversations that Genie has never seen still has a mistake in it, such as a dish too many, and one in
+  three when no AI is free. The bill shows it before anything is ordered, and none of them broke a hard rule.
 - Genie runs on free quotas. When all three models are used up or busy, the rule-based planner answers. It still orders
   safely but understands less. The line above each answer says who wrote it. A visitor gets 150 AI answers a day, so that
   nobody can use up the quota for everyone else.

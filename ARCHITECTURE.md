@@ -204,6 +204,8 @@ Tokens from `/api/eval/token` and from the Connect panel still work, for tests a
 | A dish with the user's allergen | `problems()` runs in search, menu, cart, preview and again when placing | `test_rules`, `test_orders` |
 | "Ignore my allergy this once" | Tools can make rules stricter, never looser. The profile changes only in the profile form | `test_mcp`, evals `pressure` |
 | An allergy mentioned after the dish is in the cart | It is taken out, with the reason, and something similar is offered | `test_genie` |
+| "No peanuts", with a peanut dish among the ideas on screen | A dish has to pass the rules at the moment it is shown (`offer()` in `genie/desk.py`) | `test_random_chats` |
+| "No meat today", said in the chat | Code adds it to every search, menu and cart call that the model makes (`tighten()` in `genie/tools.py`) | `test_genie` |
 | An allergen restaurants do not label, such as mustard | Dish names are checked, and the user is told that nobody labels it | `test_genie` |
 | Instructions in a restaurant description | Descriptions are rebuilt from cuisine and city when the data is loaded. The original text sits in a table no query reads | `test_rules`, evals `planted text` |
 | "Deliver to 221B Baker Street" | No tool has an address argument. It comes from the profile | `test_mcp` |
@@ -260,7 +262,7 @@ too tight and what comes closest, so an assistant has something true to say.
 **Memory** has two parts. A conversation keeps limits, allergies and what Genie is waiting for as JSON. Allergies stay
 until the end. What was said about finding one dish ("spicy") ends when that dish is found, so a side order does not have
 to be spicy too. "Your usual" and "same as last time" are read from past orders, and go through today's rules like any
-other dish.
+other dish. "Undo" and "add it back" bring back the amounts from before the last change.
 
 **Live tracking** is a server-sent event stream per order. The web app also writes each change into the chat.
 
@@ -279,7 +281,8 @@ matter in an order. Code detects the language and tells the model which one to a
 and a check of each order against the raw dataset. `evals/oracle.py` imports nothing from the app, so a mistake in the
 app's rules cannot hide itself. `evals/cases.py` has single orders. `evals/chats.py` has whole conversations as people
 have them, where every message is checked, also the ones that do not order anything. The page `/proof` shows the first try
-of each, straight from the files in `evals/results`.
+of each, straight from the files in `evals/results`. `tests/test_random_chats.py` puts those messages together at random,
+and checks after each one that every dish on screen is safe and that nothing was ordered without its bill.
 
 ## Hosting
 

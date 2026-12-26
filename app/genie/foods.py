@@ -108,9 +108,8 @@ def dishes_named(message: str) -> list[tuple[str, int | None]]:
     for part in _one_by_one(text):
         places, words = _PLACE.findall(part), re.findall(r"[a-z0-9]+", _PLACE.sub(" ", part))
         foods = [food for word in words if (food := as_food(word))]
-        if (
-            foods
-        ):  # "veg biryani" is another dish than "biryani", and so is a large one; "veg" alone is a diet
+        if foods:
+            # "veg biryani" is another dish than "biryani", and so is a large one. "Veg" alone is a diet
             foods = [word for word in words if word in DIET_WORDS | SIZES] + foods
         if foods or places:
             name = " ".join(dict.fromkeys([*foods, *places])).replace("icecream", "ice cream")

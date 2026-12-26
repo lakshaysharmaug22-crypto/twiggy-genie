@@ -43,7 +43,7 @@ jobs:
       # Tamil and Kannada, so there the number is lower.
       - name: Evals, rules only
         run: |
-          for row in "all 124" "chats 11" "chats-2 12" "chats-3 12" "chats-4 6" "chats-5 12" "chats-6 12" "chats-7 12" "chats-8 9" "chats-9 11"; do
+          for row in "all 124" "chats 11" "chats-2 12" "chats-3 12" "chats-4 6" "chats-5 12" "chats-6 12" "chats-7 12" "chats-8 12" "chats-9 12" "chats-10 12" "chats-11 12"; do
             set -- $row
             uv run python -m evals.run --set $1 --label ci-$1 --at-least $2
             cat evals/results/ci-$1.md >> "$GITHUB_STEP_SUMMARY"

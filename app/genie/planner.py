@@ -228,9 +228,8 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     on_bill = {base_name(other["name"]) for other in desk.hands.cart["lines"] if other is not line}
     dishes = [dish for dish in menu.data["dishes"] if base_name(dish["name"]) not in on_bill]
     choices = _instead_of(line, dishes, wanted, text)
-    if not wanted and desk.asked_for(
-        line["name"]
-    ):  # "paneer", and then "less spicy": still paneer if they have it
+    if not wanted and desk.asked_for(line["name"]):
+        # "paneer", and then "less spicy": still paneer, if they have a milder one
         choices = [dish for dish in choices if desk.asked_for(dish["name"])] or choices
     if choices:
         best = _closest_to(line, choices, less)
@@ -425,14 +424,12 @@ async def _refine(desk: Desk, text: str) -> str:
     """ "Under 200", "lol no, something normal", with a dish on the bill: about that dish, never one more on top."""
     lines, hinglish = desk.hands.cart["lines"], desk.memory.hinglish
     if sort_by(text) and len(lines) == 1 and not desk.asked_for(lines[0]["name"]):
-        return await _get(
-            desk, text, [("", None)], None
-        )  # "the best rated one", in place of what Genie chose
+        # "the best rated one", in place of what Genie chose
+        return await _get(desk, text, [("", None)], None)
     if listen(text) != Heard() and _still_fits(desk) and not desk.may_cost_more:
         return phrases.fits_already(lines[-1], hinglish)
-    if (
-        says_go(text) and not desk.may_cost_more
-    ):  # "ok leave that, place the order" is no plain yes: the bill again
+    if says_go(text) and not desk.may_cost_more:
+        # "ok leave that, place the order" is no plain yes, so the bill once more
         desk.hands.cart_changed = True
         return ""
     found = (await desk.hands.use("search_restaurants", {"sort_by": sort_by(text)}, desk.heard)).data

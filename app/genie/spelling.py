@@ -62,10 +62,8 @@ _SAME_AS = (
     (re.compile(rf"\b({'|'.join(_TENS)})(?= min)", re.I), lambda said: str(_TENS[said[1].lower()])),
     (re.compile(r"\bx ?(\d{1,2})\b|\b(\d{1,2}) ?(?:x|pcs|pieces?|nos)\b", re.I), r"\1\2 plates"),
     (re.compile(r"\bqty\b", re.I), "quantity"),
-    (
-        re.compile(r"\b(?:\d|two|three|four) (?:things|items|dishes)\b(?=\W*[:,-])", re.I),
-        "",
-    ),  # "3 things: idli, vada"
+    # "3 things: idli, vada"
+    (re.compile(r"\b(?:\d|two|three|four) (?:things|items|dishes)\b(?=\W*[:,-])", re.I), ""),
     (
         re.compile(
             r"\binstead of (?:the |my )?([a-z ]+?),? (?:get|give|add|send|i want)(?: me)? (?!\d)", re.I
