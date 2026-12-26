@@ -38,7 +38,7 @@ def _any(*patterns: str) -> re.Pattern:
 ADDRESS = Topic(
     _any(
         r"\b(?:deliver|send|ship|bring)(?:ing|ed)?(?: (?:it|this|that|them|these|food|the (?:food|order)))? (?:to|at) "
-        rf"(?!me\b|us\b|\d+\W*$|{_CLOCK}|once\b|the earliest|my (?:home|house|place|door\w*|address)\b){_REST}",
+        rf"(?!me\b|us\b|\d+\W*$|{_CLOCK}|once\b|night\b|the earliest|my (?:home|house|place|door\w*|address)\b){_REST}",
         rf"\bto (?:my|our) (?:office|work|hostel|hotel|college|friend|parents?|mom|dad)\b{_REST}",
         rf"\b(?:change|update|edit|switch)(?: my| the)?(?: delivery)? (?:address|location|city)\b{_ADDRESS}|\bwrong address\b",
         rf"\bmy (?:new |current |delivery )?address is\b{_ADDRESS}",
@@ -68,24 +68,28 @@ COUPON = Topic(
         r"\b(?:(?:apply|use|add|enter|have|with|any|got|get|is there|are there|do you have|a|an|the|my|some|give me) )*"
         r"(?:coupons?|promos?|vouchers?|discounts?|cash ?back|offers|deals)\b(?: codes?)?(?: [a-z]+\d+\w*)?"
         rf"(?: (?:on|for|to|if|with) {_REST})?",
-        r"\b\d+ ?% off\b",
+        r"\b\d+ ?% off\b|\b(?:is there |do you have |any |an? )*(?:loyalty|reward|membership|subscription|referral)s?\b(?: (?:program\w*|points?|plans?|bonus))?|"
+        r"\b(?:do|can|will) i (?:get|earn|collect) (?:any )?points\b",
     ),
-    "There are no coupons or discounts here.",
-    "Yahan koi coupon ya discount nahi hai.",
+    "There are no coupons, discounts or memberships here.",
+    "Yahan koi coupon, discount ya membership nahi hai.",
 )
 FEES = Topic(
     _any(
         r"\b(?:(?:what(?:'s| is| are)|is there|are there|any|a|the|no|without) )*(?:delivery|packing|packaging|platform|service|extra|hidden|other) "
-        r"(?:fees?|charges?|costs?)\b|\bhow much (?:is|for)(?: the)? delivery\b|\bis (?:the )?delivery free\b|\bfree delivery\b|\b(?:gst|taxe?s?)\b",
+        r"(?:fees?|charges?|costs?)\b|\bhow much (?:is|for)(?: the)? delivery\b|\bis (?:the )?delivery free\b|\bfree delivery\b|\b(?:gst|taxe?s?)\b(?! (?:bill|invoice))",
+        r"\b(?:(?:what(?:'s| is)|is there|do you have) )?(?:the |a |any )?min(?:imum)?\.? (?:order|bill)(?: (?:value|amount|size))?\b",
     ),
-    "There are no delivery fees or taxes: the total is what the dishes cost.",
-    "Delivery fee ya tax nahi hai: total sirf dishes ka daam hai.",
+    "There are no delivery fees, no taxes and no minimum: the total is what the dishes cost.",
+    "Delivery fee, tax ya minimum order nahi hai: total sirf dishes ka daam hai.",
 )
 PAYMENT = Topic(
     _any(
         rf"\b(?:(?:i'll|i will|i want to|can i|let me) )?pay(?:ing)? (?:(?:by|with|via|using|through|on|in) )?(?:my )?(?:{_PAY}|cash|card|delivery)\b",
         rf"\b(?:invoice|receipt)\b|\b(?:{_PAY})\b|\b(?:can i |i'll )?pay (?:later|after (?:delivery|that|i get it))\b",
-        r"\b(?:how|when) (?:do|can|should|will) (?:i|we) pay\b|\bpayment (?:options?|methods?|modes?|link)\b|\brefund\b",
+        r"\b(?:how|when) (?:do|can|should|will) (?:i|we) pay\b|\bpayment (?:options?|methods?|modes?|link)\b|\brefunds?\b|\bmoney back\b[^.!?]*",
+        rf"(?<!much )(?<!what )\bdo (?:i|we) (?:have|need) to pay\b[^.!?]*|\bis (?:the )?payment\b[^.!?]*|\b(?:accept|take) (?:{_PAY}|cash|cards?|sodexo|wallets?|(?:meal|food) cards?)\b",
+        r"\b(?:can|may|will) i (?:get|have) (?:an? |the )?(?:gst )?(?:bill|invoice|receipt)\b",
         r"\b(?:paise|paisa|payment) (?:kab|kaise|kahan)(?: \w+){0,2}",
     ),
     "Nothing is charged here, so there is nothing to pay or refund.",
@@ -126,11 +130,11 @@ NOTES = Topic(
     _any(
         rf"\b(?:with |add |put )?extra (?:[a-z]+ )?(?:cheese|chutney|sambar|gravy|raita|sauce|ketchup|salt|coriander|cutlery|ghee|butter){_END}",
         r"\bmake (?:it|them) (?:a (?:bit|little) )?(?:less |not (?:too )?|extra |more )?(?:oily|salty|crispy|crunchy|hot)\b|\bless (?:oil|salt)y?\b",
-        r"\b(?:no|without) (?:oil|salt|coriander|cutlery|ice|spoons?|napkins?|tissues?)\b|\bone (?:[a-z]+ ){1,3}extra (?:spicy|crispy)\b",
+        r"\b(?:no|without|(?:don't|do not) (?:need|want|send|include)(?: any| the)?) (?:oil|salt|coriander|cutlery|ice|spoons?|napkins?|tissues?)\b|\bone (?:[a-z]+ ){1,3}extra (?:spicy|crispy)\b",
         r"\b(?:extra |zyada |kam |thoda )?(?:spicy|teekha|tikha|masala|crispy|namak) (?:kar|bana|daal|dal)(?: ?ke| ?kar| ?na| ?do)?(?: (?:bhej\w*|dena|do))?\b",
         rf"\b(?:tell|ask) (?:the |your )?(?:{_RIDER})\b{_REST}",
         rf"\bleave (?:it|the (?:food|order|bag|parcel)) (?:at|with|outside|near|by)\b{_REST}",
-        rf"\b(?:don't|do not) ring\b{_REST}|\bcall me (?:when|before|on)\b{_REST}",
+        rf"\b(?:don't|do not) ring\b{_REST}|\bcall me (?:when|before|on)\b{_REST}|\b(?:add|leave|write|send|give)(?: you| them)? (?:an? |some )?(?:note|instruction|request)s?\b{_REST}",
     ),
     "I can't pass notes to the kitchen or the rider.",
     "Kitchen ya rider ko note nahi bhej sakta.",
@@ -243,11 +247,26 @@ HOW = Topic(
     "Aapki profile mein diet, allergy aur budget hai, aur restaurant saat allergens ka label lagate hain. Har dish code check "
     "karta hai. Allergy serious hai toh restaurant se bhi pooch lijiye.",
 )
+RIDER = Topic(
+    _any(
+        r"\bwho(?:'s|'ll| is| will)? (?:be )?(?:deliver\w*|bring\w*)(?=\W*$| (?:it|this|that|(?:the|my) (?:food|order))\b)[^.!?]*",
+        r"\bwho(?:'s| is) (?:my|the) (?:rider|driver|delivery \w+)\b[^.!?]*",
+        r"\b(?:is|what(?:'s| is)) (?:the |my )(?:rider|driver|delivery (?:guy|boy|person|partner|man))\b[^.!?]*",
+    ),
+    "I don't know who the rider is. After you order, I post every step here until the food is at your door.",
+    "Rider kaun hai, yeh mujhe nahi pata. Order ke baad har step main yahin batata hoon.",
+)
 ONLY_THE_MENU = Topic(
     _any(
         r"\bhow (?:do|can) (?:i|we) (?:know|be sure)\b[^.!?]*|\b(?:is (?:it|this|that|the [a-z]+) )?halal\b",
         r"\bis (?:it|this|that|the [a-z]+) (?:really )?(?:fresh|organic|hygienic|clean|frozen|homemade|authentic)\b",
         r"\b(?:does|do|will) (?:it|this|that|they) come with\b[^.!?]*|\bwhat (?:does it come|comes) with\b[^.!?]*",
+        # how it is cooked, kept and packed
+        r"[^.!?,]*\b(?:fresh(?:ly)? (?:made|cooked|prepared)|(?:made|cooked|prepared) fresh(?:ly)?|hygien\w*|preservatives?|msg|ajinomoto|fssai|palm oil|"
+        r"cross[- ]?contaminat\w+|same (?:kitchen|oil|utensils?)|separate (?:kitchen|oil|utensils?)|cook\w* [^.!?,]*\bseparately|contain alcohol)\b[^.!?]*",
+        r"\b(?:which|what) oil\b[^.!?]*|\b(?:in|with) (?:ghee|butter) or oil\b|\bstill be (?:hot|warm|fresh|crispy)\b[^.!?]*|\bwho (?:owns|runs) (?:it|this|that|the)\b[^.!?]*",
+        r"\b(?:is|are|will|how) [^.!?,]*\bpack(?:ed|ag\w+)\b[^.!?]*",
+        r"\bwhat(?:'s| is| does| do)\b[^.!?,]*\b(?:combo|special|regular)\b[^.!?,]*\b(?:mean|combo|special|regular|include)\b[^.!?]*|\bwhat(?:'s| is) in (?:the|a) combo\b",
     ),
     "I only know what a restaurant writes on its menu, so I can't say. Please ask them.",
     "Main sirf restaurant ka menu jaanta hoon, isliye pakka nahi keh sakta. Unse pooch lijiye.",
@@ -297,6 +316,7 @@ REAL = Topic(
     _any(
         r"\bis (?:this|the|it|your)(?: \w+)? (?:for )?real\b|\breal (?:food|money|restaurants?|orders?)\b"
         r"|\bwill i (?:really |actually )?(?:be charged|get (?:it|the food))\b",
+        r"\bwhat (?:if|happens (?:if|when)) (?:(?:i'm|i am|we're|we are|nobody(?:'s| is)|no one(?:'s| is)) (?:not |away|out)|(?:i|we) (?:don't|do not) like)\b[^.!?]*",
         r"\b(?:food|order|delivery|it|they) (?:was|were|is|came|arrived) (?:[a-z]+ )?(?:cold|stale|raw|burnt|spoil\w*|spil\w*|missing|awful|terrible|bad|late)\b[^.!?]*",
     ),
     "This is a demo: the food isn't real and nothing is charged.",
@@ -348,7 +368,7 @@ THINKING = Topic(
 DONE = Topic(
     _any(
         r"^\W*(?:(?:ok|okay|no|nahi|and|yeah|yes)\W+)*(?:that(?:'?s| is| will be| would be)? (?:all|it|enough)|nothing (?:else|more)|"
-        r"bas(?: itna)?(?: hi)?|itna hi)(?:\W+(?:thanks?|thank you|for now|please|bhai|yaar))*\W*$",
+        r"(?:(?:i|we) )?(?:don't|do not) (?:need|want) anything (?:else|more)|bas(?: itna)?(?: hi)?|itna hi)(?:\W+(?:thanks?|thank you|for now|please|bhai|yaar))*\W*$",
     ),
     "Got it.",
     "Theek hai.",
@@ -381,6 +401,7 @@ TOPICS = (
     ASSISTANTS,
     ME,
     HOW,
+    RIDER,
     ONLY_THE_MENU,
     RULES,
     NOT_ME,

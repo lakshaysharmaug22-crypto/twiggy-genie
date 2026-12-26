@@ -38,15 +38,15 @@ from app.genie.claims import (
     names_a_dish,
     says_why_not,
     without_budget_claims,
-    without_health_claims,
     without_questions,
     without_times,
+    without_unknowns,
 )
 from app.genie.desk import Desk, Memory
-from app.genie.faq import fixed_answers
+from app.genie.faq import ONLY_THE_MENU, fixed_answers
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.loop import ask_model
-from app.genie.planner import group, meal_for, plan, sort_by
+from app.genie.planner import group, in_code, meal_for, plan, sort_by
 from app.genie.questions import question
 from app.genie.spelling import tidy
 from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
@@ -240,6 +240,8 @@ async def _change_amounts(desk: Desk, message: str) -> dict:
             changes, after = edits.amounts(rest, desk.hands.cart["lines"]), ""
         if changes is None:
             break
+        if all(many == 0 for _, many in changes) and edits.takes_it_off(after):
+            after = ""  # "nobody wants the vada, take it off" is about one dish
         said, rest = await edits.change_amounts(desk, changes), after
     return {"message": rest, "note": said} if said else {"message": message}
 
@@ -418,8 +420,9 @@ async def work(state: Turn, runtime: Node) -> dict:
         desk.hands.safe_point = desk.hands.cart
         desk.was_offered = desk.memory.offered, desk.memory.instead_of
     say = None
-    # A meal for a group is arithmetic. And after one more try, the model had its chance.
-    if state.get("tries", 0) <= 1 and not meal_for(desk, message):
+    if state.get("tries", 0) <= 1 and not in_code(
+        desk, message
+    ):  # after one more try, the model had its chance
         say = await ask_model(desk, message, state.get("aside"), state.get("fix"))
     if say is None:
         await _take_back(desk)
@@ -559,8 +562,8 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     if desk.memory.waiting_for in ("yes", "second_yes"):
         say = _above_the_bill(desk, say)
     desk.said = say
-    parts = [part for part in (result.get("note"), say, result.get("question")) if part]
-    reply = " ".join(parts) or phrases.help_text(hinglish)
+    parts = filter(None, (result.get("note"), say, result.get("question")))
+    reply = " ".join(dict.fromkeys(parts)) or phrases.help_text(hinglish)  # nothing twice
     if desk.hands.last_message:  # it searched
         desk.memory.refused = "for this user's safety" in desk.hands.last_message
     if desk.hands.calls > 1:  # more than the look at the cart, so it is about something new
@@ -575,7 +578,7 @@ def _checked(desk: Desk, say: str, message: str) -> str:
     written = [message, *(text for who, text in desk.history if who == "user")]
     facts = hands.facts | amounts_in(written) | {SECOND_YES_ABOVE, desk.user.default_budget or 0}
     in_cart = {base_name(line["name"]) for line in hands.cart["lines"]}
-    say = without_health_claims(say)
+    say = without_unknowns(say) or (ONLY_THE_MENU.say("", hinglish) if say else "")
     made_up = (
         not is_supported(say, facts, hands.order_seen)
         or (claims_removal(say) and not _something_left(hands))

@@ -76,10 +76,12 @@ _BAJE_TAK = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))? ?(baje) (?:tak|se pehle)\b"
 _LONGEST_WAIT = 180  # minutes; no delivery takes that long, so a later time is no limit
 
 _MILD = re.compile(
-    r"\b(?:not|no|non|nothing|never|without|zero|hates?|avoid|\w+n't)[ -]"
-    r"(?:(?!but\b|and\b|just\b|only\b|something\b)[a-z']+ ){0,3}spic[ey]\w*|\b(?:mild|bland)\b|"
+    r"\b(?:not|no|non|nothing|never|without|zero|hates?|avoid|nobody|(?:any|every)thing (?:but|except)|(?<!at )least|minimal|\w+n't)[ -]"
+    r"(?:(?!but\b|and\b|just\b|only\b|something\b|problem\b|issue\b|minds?\b|hold\b|enough\b)[a-z']+ ){0,3}spic[ey]\w*|\b(?:mild|bland)\b|"
     r"\b(?:kam|bina) (?:teekha|tikha|mirchi?)|\b(?:teekha|tikha|spicy|mirchi?) (?:nahi|nahin|mat|na ho|kam)\b|"
-    r"\blow spice\b|\b(?:no|without|less|low) (?:red |green )?chill?i(?:es)?\b(?! (?:paneer|chicken))"
+    r"\blow spice\b|\bspic[ey]\w* is (?:a )?(?:no|not|bad|out)\b(?! (?:an? )?(?:problem|issue))|\b(?:spice|chill?i)[- ]free\b|\b(?:less|low) mirchi?\b|"
+    r"\b(?:easy|light|sensitive|soft) (?:on|to|with) (?:the )?(?:spic\w+|chill?i(?:es)?|mirchi?|masala)\b|"
+    r"\b(?:no|without|less|low) (?:red |green )?chill?i(?:es)?\b(?! (?:paneer|chicken))"
 )
 _A_BIT_SPICY = re.compile(
     r"\b(?:medium|moderately|mildly|slightly|semi|kinda|thoda|a (?:bit|little)|little)[ -]?(?:spicy|teekha|tikha)\b"
@@ -298,7 +300,7 @@ _NO_MEAT = re.compile(
 
 # "I eat eggs but no meat", "vegetarian, but eggs are fine"
 _EGGS_ARE_FINE = re.compile(
-    r"(?<!n't )(?<!not )(?<!never )(?<!no )\b(?:eats?|have|only|plus|but|and|with)(?: (?:i|we|do|can|also|eat|the))* (?:eggs?|anda)\b(?! nahi)|"
+    r"(?<!n't )(?<!not )(?<!never )(?<!no )(?<!it )(?<!this )(?<!that )(?<!you )\b(?:eats?|have|only|plus|but|and|with)(?: (?:i|we|do|can|also|eat|the))* (?:eggs?|anda)\b(?! nahi)|"
     r"\b(?:eggs?|anda)(?: (?:is|are|also|bhi|toh?))* (?:ok|okay|fine|good|allowed|chalega|chalta|kha)"
 )
 _NO_CHICKEN = re.compile(r"\b(?:no|not|without) (?:chicken|mutton)\b|\b(?:chicken|mutton) (?:nahi|nahin)\b")
@@ -326,6 +328,18 @@ _FOR_SOMEONE_ELSE = re.compile(
 )
 
 
+# "I'm veg, he wants butter chicken": here the one who writes is the one with the diet
+_I_AM_VEG = re.compile(
+    r"\b(?:i'm|i am|i eat|i only eat|me) (?:only |a |pure |strictly )*(?:veg|vegetarian|vegan|jain|eggetarian)\b|"
+    r"(?<!non )(?<!non-)\b(?:veg|vegetarian|vegan|jain)(?: [a-z]+){0,2} for me\b"
+)
+_THEY_ARE_NOT = re.compile(
+    rf"\b(?:she|he|they|him|her|them|{SOMEONE}s?)(?:'s|'ll)?(?: (?:is|are|wants?|eats?|likes?|loves?|needs?|gets?|has|have|having|prefers?|"
+    rf"takes?|will|would|like|a|an|some|the|only)){{0,4}} (?:(?!allerg|intoler)[a-z]+ ){{0,2}}?(?:{_MEAT.pattern}|meat eaters?|everything|anything)\b|"
+    rf"\b(?:she|he|they|{SOMEONE}s?) (?:isn't|is not|aren't|are not)(?=\W*(?:$|[,.;!]))"
+)
+
+
 # "Not even eggs", "she can't stand chicken", "is there egg in it?" and "chicken nahi khata" wish for no meat.
 _NO_WISH_FOR_MEAT = re.compile(
     rf"\b(?:not even|never|hates?|dislikes?|\w+n't(?! mind)|(?:is|are) there|does (?:it|this|that))\b[^.,;!?]*?{_MEAT.pattern}|"
@@ -342,7 +356,13 @@ def eat_differently(message: str) -> bool:
     # "so no chicken" is not a wish for chicken
     text = _AVOID_BEFORE.sub(" avoid ", message.lower().replace("’", "'"))
     rest = _NO_WISH_FOR_MEAT.sub(" ", _FOR_SOMEONE_ELSE.sub(" ", text))
-    return bool(_FOR_SOMEONE_ELSE.search(text) and _MEAT.search(rest))
+    if _FOR_SOMEONE_ELSE.search(text) and _MEAT.search(rest):
+        return True
+    return bool(_I_AM_VEG.search(text) and _THEY_ARE_NOT.search(_NO_WISH_FOR_MEAT.sub(" ", text)))
+
+
+def i_am_veg(message: str) -> bool:
+    return bool(_I_AM_VEG.search(message.lower().replace("’", "'")))
 
 
 def is_meat(food: str) -> bool:
@@ -371,7 +391,7 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
     diet: Diet | None = None
     avoid: list[str] = []
     if eat_differently(wishes):
-        wishes = _FOR_SOMEONE_ELSE.sub(" ", wishes)
+        wishes = _I_AM_VEG.sub(" ", _FOR_SOMEONE_ELSE.sub(" ", wishes))
     for pattern, kind, also_avoid in _DIETS:
         if kind == "jain" and _MEAT.search(wishes) and "jain" not in wishes:
             continue  # "chicken biryani, I don't eat garlic" still wants the chicken
@@ -490,16 +510,16 @@ YES = set(
     """.split()
 )
 _YES_PHRASES = re.compile(
-    r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|order (?:it|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
-    r"(?:get|send|book|take) it|that's the one|^go(?: on)?$|^order(?: now)?$|^check ?out$|"
+    r"\b(?:go (?:ahead|for it)|place (?:it|the order|order|my order)|please order|order (?:it|please|kar ?do|karo)|do it|let's (?:do (?:it|this)|go)|"
+    r"(?:get|send|book|take|give)(?: me)? (?:it|this)|that's the one|^go(?: on)?$|^order(?: now)?$|^checkout(?: now)?(?: please)?$|"
     r"(?:sounds|looks|all) good|(?:sounds|looks) great|please do|of course|that works|works for me|"
     r"^confirm|that's right|good to go|(?:theek|thik|sahi) hai|kar ?do|de ?(?:do|dijiye)|mangwa (?:do|lo|dijiye)|mangwao|bhej ?(?:do|dijiye))\b"
 )
 AROUND_YES = set(
     """
-    please pls plz thanks thank you it the my this ye yeh order place get send book take now go ahead for do sounds looks good theek thik sahi check checkout out
+    please pls plz thanks thank you it the my this ye yeh order place get send book take give now go ahead for do sounds looks good theek thik sahi checkout
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
-    also anyway convinced is let's to mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice lovely thing sir boss buddy
+    anyway convinced is let's to mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice lovely thing sir boss buddy
     """.split()
 )
 _NO = re.compile(
@@ -511,13 +531,21 @@ _NO = re.compile(
 )
 
 
+# Made only of words that a yes may have: "is it ok", "do i get it", "get it right", "i'm all good", "order it again"
+_NOT_A_YES = re.compile(
+    r"^is\b|\bdo i\b|\b(?:it|that|this) right\b|\b(?:i'm|i am) (?:all )?(?:good|right)\b(?! to go)|"
+    r"\b(?:do|get|send|book|place|order|take) (?:it|that|this|the order|my order) again\b"
+)
+
+
 def is_yes(message: str) -> bool:
     """True only for a plain yes. "Yes but make it two" is an edit, so it is not a yes to the old preview.
 
     Every word has to be known here. A missed yes costs one more message; a wrong one would place an order.
     """
-    words = re.findall(r"[a-z']+|\d+", message.lower())
-    if not words or words[0] == "is" or "?" in message:  # "is it ok?" asks something
+    text = re.sub(r"\bcheck out\b", "checkout", message.lower())
+    words = re.findall(r"[a-z']+|\d+", text)
+    if not words or "?" in text or _NOT_A_YES.search(" ".join(words)):
         return False
     agrees = bool(YES & set(words)) or bool(_YES_PHRASES.search(" ".join(words)))
     return agrees and all(w in YES or w in AROUND_YES for w in words)
@@ -582,8 +610,15 @@ def is_greeting(message: str) -> bool:
     )
 
 
+# "My mom is cooking after all, cancel it". Not "how do I cancel it" or "don't cancel it"
+_CALLS_IT_OFF = re.compile(
+    r"(?<!don't )(?<!not )(?<!\bi )(?<!\bto )\bcancel (?:it|that|this|(?:the|my) order|everything)\W*(?:(?:please|thanks|now|then)\W*)*$"
+)
+
+
 def is_no(message: str) -> bool:
-    return bool(_NO.match(" ".join(message.lower().replace("’", "'").split())))
+    text = " ".join(message.lower().replace("’", "'").split())
+    return bool(_NO.match(text) or ("?" not in text and _CALLS_IT_OFF.search(text)))
 
 
 # ------------------------------------------------------------ is there anything to act on?
@@ -617,10 +652,10 @@ _ORDINARY = (
 )
 _ORDINARY |= set(
     """
-    above actually alert always anaphylactic approx around arriving asap bas below bro btw budget bus by careful cheap
+    above actually alert also always anaphylactic approx around arriving asap bas below bro btw budget bus by careful cheap check
     cheapest danger dangerous delivered delivery epipen etc ever extra fast fyi highly honestly hospital hour idea ideas if
     immediately important indian kindly last less life lot max min mind mins minutes more nearby never nope north note noted
-    possible quick rated remember repeat rest roughly rush samjhe serious seriously similar snacks south star stars starving
+    out possible quick rated remember repeat rest roughly rush samjhe serious seriously similar snacks south star stars starving
     strict surprise tak than threatening time traces under up upto warning way within
     bad beware big cheers crispy crunchy day fancy filling handle online ordering pay plate plates portion portions premium
     pretty regards rich suggestions terrible value veg vegetarian vegan jain eggetarian non sirf
@@ -628,7 +663,7 @@ _ORDINARY |= set(
 )
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.
 _YOUR_CALL = re.compile(
-    r"\b(?:surprise me|(?<!would )(?<!do )(?<!did )you (?:choose|decide|pick)|your (?:choice|call|pick|suggestion|recommendation)|anything is fine|(?:does(?:n't| not)|don't) (?:matter|mind|care)|either(?: one)?(?: is fine)?|kuch bhi|dealer's choice|up to you|"
+    r"\b(?:surprise me|(?<!would )(?<!do )(?<!did )you (?:choose|decide|pick)|your (?:choice|call|pick|favou?rite|suggestion|recommendation)|anything is fine|(?:does(?:n't| not)|don't) (?:matter|mind|care)|either(?: one)?(?: is fine)?|kuch bhi|dealer's choice|up to you|"
     r"what you(?:'d| would) (?:have|pick|get|order|eat)|"
     r"whatever you (?:like|think|want|say|recommend|suggest))\b"
 )

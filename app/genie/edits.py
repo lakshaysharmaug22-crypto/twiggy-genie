@@ -24,7 +24,7 @@ from app.services.catalog import CUISINE_WORDS, FILLER, SPICY_WORDS, closest_spe
 
 REMOVE = re.compile(  # also "cancel the vada pav", but not "cancel the order"
     r"\b(?:remove|delete|drop|skip|leave out|take (?:[a-z]+ ){0,3}(?:out|off|away)|get rid of|minus|hata ?o|hata do|nikal do|chh?odo|"
-    r"rehne do|mat (?:dena|dalna|bhejna)|(?<=\w )nahi chahiye|hold (?:the|my)|"
+    r"rehne do|mat (?:dena|dalna|bhejna)|(?<=\w )nahi chahiye|hold (?:the|my)|(?:is|are) not needed|"
     r"cancel (?!(?:the |my |this |that |last )*(?:order|it|that|this|kar\w*)\b)(?=\w))"
 )
 EVERYTHING = re.compile(
@@ -49,6 +49,7 @@ _KNOWN = set(
         nahi nahin hi aur chhodo chodo rehne keep except
         arrive arriving deliver delivery fast quick soon time cancel lot bit
         said increase reduce decrease bump up down extra get rid away plus minus triple dena dalna bhejna mat dono
+        nobody want wants need needs needed scrap ditch about mind changed also check
         first 1st second 2nd third 3rd last without don t dont forget anymore any hold
         """
     )
@@ -59,7 +60,7 @@ _KNOWN = set(
     for word in split_words(w)
 }
 _NEXT_PART = re.compile(  # "ek aur" is one more, and so is "and one for my wife"
-    r"(?<=\S)\s*(?:[,;!]|\.(?!\d)|\band\b|\baur\b(?!\W*$)|\bthen\b)+\s*"
+    r"(?<=\S)\s*(?:[,;!]|\.(?!\d)|\band\b|(?<!\bek )\baur\b(?!\W*$)|\bthen\b)+\s*"
 )
 
 
@@ -67,6 +68,9 @@ def first_part(message: str) -> tuple[str, str]:
     """'make it 2 and add a vada' -> 'make it 2', 'add a vada'."""
     pieces = [piece for piece in _NEXT_PART.split(message.lower(), maxsplit=1) if piece.strip()]
     return (pieces[0], pieces[1] if len(pieces) > 1 else "") if pieces else ("", "")
+
+
+WHOSE = re.compile(r"\b(mine|for me)\b|\b(?:his|hers|theirs|for (?:him|her|my \w+))\b")
 
 
 def line_meant(text: str, lines: list[dict]) -> dict | None:
@@ -80,10 +84,15 @@ def line_meant(text: str, lines: list[dict]) -> dict | None:
         return line
     if (place := ordinal(text)) is not None:
         return (lines[place:] or [None])[0]
-    if len(lines) == 2 and (whose := re.search(r"\b(?:mine|his|hers|theirs)\b", text)):
+    if len(lines) == 2 and (whose := WHOSE.search(text)):
         # "a biryani for me and a dosa for my wife", and then "make mine two"
-        return lines[0] if whose[0] == "mine" else lines[1]
+        return lines[0] if whose[1] else lines[1]
     return lines[-1] if lines and not food_words(text) else None
+
+
+def takes_it_off(text: str) -> bool:
+    """ "Take it off", with no dish in it."""
+    return bool(REMOVE.search(text)) and not food_words(text) and ordinal(text) is None
 
 
 def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:

@@ -9,14 +9,14 @@ import math
 import re
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from app.genie import phrases
 from app.genie.amounts import Party, is_number, joined, party, people, quantity, some_of_them
 from app.genie.choices import ASKS, best_by
 from app.genie.claims import without_questions
 from app.genie.desk import Desk
-from app.genie.edits import REMOVE, amounts, change_amounts, line_meant
+from app.genie.edits import REMOVE, WHOSE, amounts, change_amounts, line_meant, understood
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.questions import Scene, something_else
 from app.genie.tools import Outcome, different_dishes
@@ -27,6 +27,7 @@ from app.genie.words import (
     clauses,
     cuisine_named,
     eat_differently,
+    i_am_veg,
     is_meat,
     is_vague,
     listen,
@@ -34,7 +35,7 @@ from app.genie.words import (
     says_go,
     without_rules,
 )
-from app.rules.food import Diet, problems
+from app.rules.food import Diet, problems, stricter
 from app.services.catalog import MEAT, SIZES, base_name, closest_spelling, split_words
 
 _SWAP = re.compile(
@@ -45,7 +46,7 @@ _NO_RATHER = re.compile(  # "actually no, chicken"
     r"^(?:(?:lol|ha(?:ha)+|hmm+|oh|arre|yaar|ugh|eww?|no|sorry)\W+)*(?:actually|no|nahi|wait|i (?:said|meant?|asked for))\b\W*(?:no\b\W*)?(.+)$"
 )
 _SHOW = re.compile(
-    r"\b(?:show|dikhao|list|options|choices|ideas|menu|compare|closest|similar|what else|restaurants|what does [a-z0-9 ]+ have|which (?:[a-z]+ ){0,2}(?:restaurants?|places?|dish(?:es)?)|"
+    r"\b(?:show|dikhao|list|options|choices|ideas|menu|compare|closest|similar|popular|famous|special dishes|what else|restaurants|what does [a-z0-9 ]+ have|which (?:[a-z]+ ){0,2}(?:restaurants?|places?|dish(?:es)?)|"
     r"what (?:else )?(?:do (?:they|you)|can i)|do (?:you|they) (?:have|sell|serve)|available|milega|milta hai|(?:toh|aur|kya) kya hai)\b"
 )
 _ANOTHER = re.compile(
@@ -76,7 +77,7 @@ _WISHES: list[tuple[str, re.Pattern, Callable[[dict, dict], bool]]] = [
     (
         _CHEAPER,
         re.compile(
-            r"\b(?:cheaper|cheapest|(?<!most )(?:expensive|costly|pricey)|sast[aei]|too much money|too much\W*$|meh[ae]?nga|"
+            r"\b(?:cheaper|cheapest|(?:less|low|lower|lesser) (?:rupees?|rs|price|cost|money|rate)|kam (?:paise|paisa|daam|rate|price)|(?<!most )(?:expensive|costly|pricey)|sast[aei]|too much money|too much\W*$|meh[ae]?nga|"
             r"affordable|(?:budget|pocket)[- ]friendly|on a (?:tight )?budget)\b"
         ),
         lambda new, old: new["price"] < old["unit_price"],
@@ -118,6 +119,12 @@ def sort_by(text: str) -> str | None:
     return asked[0] if len(asked) == 1 else None
 
 
+def new_dish(message: str) -> list[str]:
+    """The food that a message wants: in "change the rice to dal makhani" only the dal makhani."""
+    swap = _SWAP.search(message.lower())
+    return (food_words(swap[2]) if swap else []) or food_words(message)
+
+
 def _wishes(text: str) -> list[str]:
     return [wish for wish, pattern, _ in _WISHES if pattern.search(text)]
 
@@ -136,11 +143,23 @@ def wish_not_met(message: str, new: dict, old: dict) -> str | None:
 def group(message: str) -> Party | None:
     """'1000 rupees for the 4 of us, one is jain' -> a meal to plan. None for one or two people who eat the same, and
     when it says more about the food than that, because then somebody has to choose."""
-    if everybody := party(message):
+    if everybody := party(message) or two_diets(message):
         return everybody
     many = people(message) or 0
     says_more = food_words(message) or not is_vague(without_rules(message))
     return Party(many, {}) if many > 2 and not says_more else None
+
+
+def two_diets(message: str) -> Party | None:
+    """ "I'm vegetarian, my husband eats meat". When two people name a dish, `_order` finds one for the other."""
+    many = max(people(message) or 2, 2)
+    if not eat_differently(message) or (many == 2 and food_words(message)):
+        return None
+    return Party(many, {_the_diet(message): 1})
+
+
+def _the_diet(message: str) -> Diet:
+    return "jain" if "jain" in split_words(message) else "veg"
 
 
 # ------------------------------------------------------------ one message
@@ -151,7 +170,18 @@ def meal_for(desk: Desk, message: str) -> Party | None:
     table, plates = desk.memory.table, sum(line["quantity"] for line in desk.hands.cart["lines"])
     if table and plates == table["people"]:
         return joined(message, Party(**table))
-    return party(message, plates) if plates else group(message)
+    return party(message, plates) or two_diets(message) if plates else group(message)
+
+
+def in_code(desk: Desk, message: str) -> bool:
+    """What needs no model: a meal for a group, one dish for each of two people, and "change the rice to dal makhani",
+    which names both dishes. A model once left the rice there and took the paneer."""
+    if meal_for(desk, message) or eat_differently(message):
+        return True
+    swap = _SWAP.search(message.lower())
+    return bool(
+        swap and food_words(swap[2]) and any(map(desk.on_bill, food_words(swap[1]))) and understood(message)
+    )
 
 
 async def plan(desk: Desk, message: str, gone: list[str]) -> str:
@@ -162,7 +192,7 @@ async def plan(desk: Desk, message: str, gone: list[str]) -> str:
     if gone:
         return await _replace_lost(desk, message, base_name(gone[0]))
     if everybody := meal_for(desk, message):
-        return await _serve(desk, everybody, food_words(message))
+        return await _serve(desk, everybody, message)
     # "Add a vada and swap the dosa" is two edits. With an empty cart it is one order, looked up together.
     parts = clauses(message) if desk.hands.cart["lines"] else [message.lower()]
     said, lost = [await _do(desk, part) for part in parts], phrases.lost(desk.memory.hinglish)
@@ -210,7 +240,9 @@ async def _edit(desk: Desk, text: str) -> str | None:
     if new and food_words(new[1] or new[2]):
         return await _swap(desk, "", new[1] or new[2], text)
     if _wishes(text) and all(map(desk.on_bill, foods)):  # "too expensive", "the crab is too expensive"
-        return await _swap(desk, " ".join(foods), "" if foods else text, text)
+        whose = WHOSE.search(text)  # "something cheaper for me"
+        old = " ".join(foods) or (whose[0] if whose else "")
+        return await _swap(desk, old, "" if foods else text, text)
     rather = rather and not any(map(desk.on_bill, foods))  # "I mean idli and dosa both"
     if (rather or _ANOTHER.search(text)) and foods and not adds(text):
         return await _swap(desk, "", " ".join(foods), text)  # "not that one, another paneer"
@@ -224,8 +256,9 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     line = line_meant(old, desk.hands.cart["lines"])
     if line is None:
         return phrases.not_in_cart(food_words(old)[0], desk.hands.cart, hinglish)
-    menu = await desk.hands.use("get_menu", {"restaurant_id": desk.hands.cart_restaurant}, desk.heard)
     wanted = " ".join(food_words(new))
+    heard = _for_this_plate(desk, line, wanted)
+    menu = await desk.hands.use("get_menu", {"restaurant_id": desk.hands.cart_restaurant}, heard)
     on_bill = {base_name(other["name"]) for other in desk.hands.cart["lines"] if other is not line}
     dishes = [dish for dish in menu.data["dishes"] if base_name(dish["name"]) not in on_bill]
     choices = _instead_of(line, dishes, wanted, text)
@@ -244,35 +277,45 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
             "mode": "set",
             "replace_dish_id": line["dish_id"],
         }
-        outcome = await exchange(desk, change, some_of_them(text))
+        outcome = await exchange(desk, change, text)
         if not outcome.ok:
             return phrases.for_people(outcome.data["message"])
         if len(outcome.data["lines"]) > 1:
             return phrases.cart_now(outcome.data, hinglish)
         return phrases.swapped(line, best, hinglish)
-    sorry = phrases.nothing_to_swap(line, menu.data["restaurant"]["name"], wanted, hinglish)
+    sorry = phrases.nothing_to_swap(line, menu.data["restaurant"]["name"], wanted, less, hinglish)
+    if less and len(desk.hands.cart["lines"]) > 1:
+        return sorry  # one from another restaurant would throw the other dishes out
     if wanted:
-        return await _offer_elsewhere(desk, [{"query": wanted}], line, sorry)
+        return await _offer_elsewhere(desk, heard, [{"query": wanted}], line, sorry)
     want = {"max_price": line["unit_price"] - 1, "sort_by": "price"}
     same_kind = want | {"cuisine": menu.data["restaurant"]["cuisine"]}  # a cheaper dessert is a dessert
-    return await _offer_elsewhere(desk, [same_kind, want] if less else [], line, sorry)
+    return await _offer_elsewhere(desk, heard, [same_kind, want] if less else [], line, sorry)
 
 
-async def exchange(desk: Desk, change: dict, some: int | None) -> Outcome:
+async def exchange(desk: Desk, change: dict, message: str) -> Outcome:
     """Swap a dish for another, or only some plates of it: "swap one of them for something mild"."""
-    old = next(
-        (line for line in desk.hands.cart["lines"] if line["dish_id"] == change["replace_dish_id"]), None
-    )
+    old, some = desk.line(change["replace_dish_id"]), some_of_them(message)
+    heard = _for_this_plate(desk, old, " ".join(new_dish(message))) if old else desk.heard
     if not old or not some or some >= old["quantity"]:
-        return await desk.hands.use("add_to_cart", change, desk.heard)
+        return await desk.hands.use("add_to_cart", change, heard)
     rest = {"dish_id": old["dish_id"], "quantity": old["quantity"] - some, "mode": "set"}
-    new = await desk.hands.use("add_to_cart", {"dish_id": change["dish_id"], "quantity": some}, desk.heard)
+    new = await desk.hands.use("add_to_cart", {"dish_id": change["dish_id"], "quantity": some}, heard)
     return await desk.hands.use("add_to_cart", rest, desk.heard) if new.ok else new
 
 
 def _only_a_size(text: str) -> str | None:
     """'do you have a large one?' -> 'large'. None when a dish is named as well."""
     return next((word for word in split_words(text) if word in SIZES and not food_words(text)), None)
+
+
+def _for_this_plate(desk: Desk, line: dict, wanted: str) -> Heard:
+    """What the dish that takes its place has to meet. The plate of the one who is vegetarian stays vegetarian."""
+    diets = (desk.memory.table or {}).get("diets", {})
+    for diet in ("jain", "veg"):
+        if diet in diets and not problems(line, diet, []) and not is_meat(wanted):
+            return replace(desk.heard, diet=stricter(diet, desk.heard.diet))
+    return desk.heard
 
 
 def _instead_of(line: dict, menu: list[dict], wanted: str, text: str) -> list[dict]:
@@ -303,10 +346,10 @@ def _closest_to(line: dict, choices: list[dict], cheapest: bool) -> dict:
     return min(choices, key=lambda d: d["price"])
 
 
-async def _offer_elsewhere(desk: Desk, wants: list[dict], line: dict, sorry: str) -> str:
+async def _offer_elsewhere(desk: Desk, heard: Heard, wants: list[dict], line: dict, sorry: str) -> str:
     """No paneer at the dosa place: show who has some. Another restaurant means a new cart, so the user picks."""
     for want in wants:
-        found = (await desk.hands.use("search_restaurants", want, desk.heard)).data
+        found = (await desk.hands.use("search_restaurants", want, heard)).data
         options = different_dishes(found["restaurants"], 4) if found["exact_match"] else []
         if "max_price" not in want and not SIZES & set(split_words(want["query"])):
             # "another one with paneer" is not the same dish from somewhere else
@@ -335,10 +378,11 @@ async def _order(desk: Desk, text: str, many: int | None) -> str:
         named = [("veg", many)]  # "add something veg", "one veg please"
     if named:
         if eat_differently(text):  # "he's vegetarian, I want chicken": one of each
-            theirs = "jain" if "jain" in split_words(text) else "veg"
             named, many = [(food, amount or 1) for food, amount in named], None
+            desk.memory.table = asdict(Party(2, {_the_diet(text): 1}))
             if all(is_meat(food) for food, _ in named):  # and no "paneer for him"
-                named.append((theirs, 1))
+                # The first dish is for the one who writes, so "something cheaper for me" is about that one
+                named.insert(0 if i_am_veg(text) else len(named), (_the_diet(text), 1))
         return await _get(desk, text, named, many)
     if unwanted := not_wanted(text):
         return await _anything_but(desk, unwanted, many or 1)
@@ -556,8 +600,9 @@ async def _order_together(desk: Desk, named: list[tuple[str, int | None]]) -> st
 Plate = tuple[dict, int, Diet | None]  # a dish, for how many, and the diet they all have
 
 
-async def _serve(desk: Desk, everybody: Party, foods: list[str]) -> str:
+async def _serve(desk: Desk, everybody: Party, message: str) -> str:
     """ "1000 rupees, 4 people, one is jain": a plate for each from one restaurant, inside the budget."""
+    foods = food_words(message)
     groups: list[tuple[Diet | None, int]] = list(everybody.diets.items())
     if rest := everybody.people - sum(everybody.diets.values()):
         groups.append((None, rest))
@@ -654,7 +699,7 @@ async def _fill_cart(desk: Desk, dishes: list[tuple[dict, int]]) -> str | None:
         many.setdefault(line["dish_id"], 0)
     for dish_id, amount in sorted(many.items(), key=lambda dish: dish[1] == 0):  # what goes comes last
         change = {"dish_id": dish_id, "quantity": amount, "mode": "set", "start_new_cart": True}
-        if amount or any(line["dish_id"] == dish_id for line in desk.hands.cart["lines"]):
+        if amount or desk.line(dish_id):
             outcome = await desk.hands.use("add_to_cart", change, desk.heard)
             if not outcome.ok:
                 return phrases.for_people(outcome.data["message"])

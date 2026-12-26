@@ -120,7 +120,9 @@ _TRACK = re.compile(
     r"\b(?:hasn't|has not|not) arrived\b|\btime left\b"
 )
 _MY_ORDER = re.compile(r"\b(?:show|view|see|check|what(?:'?s| is) in)\b.*\border\b")
-_CHANGE_IT = re.compile(r"\b(?:change|edit|modify|update|add [a-z ]+ to) (?:my |the )?order\b")
+_CHANGE_IT = re.compile(
+    r"\b(?:change|edit|modify|update|add [a-z ]+ to) (?:my |the )?order\b|\b(?:change|edit|add)\b.*\bafter (?:(?:i|we) )?order(?:ing|ed)?\b"
+)
 _WHERE = re.compile(  # about the order, when there is nothing else on screen
     r"\bwhere(?:'s| is) (?:it|my|the)\b|(?<!i'm )(?<!am )(?<!running )\blate\b(?! (?:for|night|lunch|dinner|breakfast|snack|evening)\b)|"
     r"\b(?:delayed|still waiting)\b|\bnot (?:here|arrived|come)\b|"
@@ -147,7 +149,9 @@ async def cancel(desk: Desk, scene: Scene) -> str:
     return await _about_order(desk, "cancel_order", scene)
 
 
-@_when(lambda s: not s.lines and _CHANGE_IT.search(s.text) and not food_words(s.text))
+@_when(
+    lambda s: _CHANGE_IT.search(s.text) and (not s.lines or " after " in s.text) and not food_words(s.text)
+)
 async def change_the_order(desk: Desk, scene: Scene) -> str:
     return phrases.no_changes(desk.memory.hinglish)
 
@@ -175,10 +179,12 @@ async def track(desk: Desk, scene: Scene) -> str:
 _OPEN = re.compile(
     r"\b(?:open|closed|khul[aie]|band|tell me about|what kind of|how (?:is|good)|any good|details|describe|description)\b"
 )
-_PLACE = re.compile(r"\b[a-z]+ [a-z]+ \d{1,3}\b")  # every restaurant here has a name like Sweet Corner 85
+# every restaurant here has a name like Sweet Corner 85
+_PLACE = re.compile(r"\b(?!you\b)[a-z]+ (?!open\b)[a-z]+ \d{1,3}\b(?! ?(?:hours?|hrs?|x)\b)")
 _ANYONE_OPEN = re.compile(
     r"\b(?:any(?:thing|one|body|where)|(?:which|what|any) (?:restaurants?|places?|kitchens?))\b.*\b(?:open|closed)\b|"
-    r"\b(?:who|what)(?:'?s| is) (?:still )?open\b|\bkuch khul[aie]\b|\bhow many (?:restaurants?|places?)\b"
+    r"\b(?:who|what)(?:'?s| is) (?:still )?open\b|\bkuch khul[aie]\b|\bhow many (?:restaurants?|places?)\b|"
+    r"\bare you (?:guys |still )*open\b|\bdo you deliver (?:at night|late|now|on \w+days?|24)\b"
 )
 _KITCHENS = re.compile(
     r"\b(?:what|which)(?: (?:all|other|kinds?|types?|sorts?|of))* (?:cuisines?|kitchens?|food)\b.*\b(?:have|get|there|available|order|serve)\b"
@@ -381,7 +387,8 @@ _CART = re.compile(
 _TOTAL = re.compile(r"^(?:(?:so|and|ok|what(?:'?s| is))\W+)*(?:the |my )?(?:total|bill)\b(?! of)")
 _BILL = re.compile(  # the total and the time are on it
     r"\btotal\b|^(?:the |my )?bill\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
-    r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how much\W*$|\bhow long\b|"
+    r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how (?:much|many rupees)\W*$|\bhow long\b|"
+    r"\bkab (?:tak )?(?:aa\w+|pahunch\w*|mil\w+|deliver\w*)\b|"
     r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come(?! with)|arrive|get here|be here)\b|"
     r"\bhow much (?:did you say|was (?:it|that))\b"
 )
@@ -399,7 +406,7 @@ _ONE_PLATE = re.compile(  # "how much is one?", with ten of them on the bill
 _WHOSE = re.compile(r"\bwhich\b.*\b(jain|veg|vegetarian|non[ -]?veg)\b")  # "which one is the jain one?"
 _WHY = re.compile(
     r"\bdo you (?:really )?recommend (?:it|this|that)\b|\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
-    r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bis (?:this|that|it) (?:the one|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
+    r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bpopular\b|\b(?:how many|any|the|good) reviews?\b|\bpeople (?:say|think|like|order\w*|have ordered)\b|\bis (?:this|that|it) (?:the one|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
 )
 _HOW_FAR = re.compile(
     r"\bhow (?:far|close|near)\b|\bdistance\b|\bwho (?:makes|made|cooks|sells) (?:it|this)\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b|"

@@ -1524,7 +1524,7 @@ CHATS_12 = _set(
             _user("Chennai"),
             [
                 Line("sir i am wanting dosa", (shows("dosa"),)),
-                Line("how many rupees?", (says(r"\d{3}"),)),
+                Line("how many rupees?", (total, same_cart)),
                 Line("less rupees dosa is there?", (shows("dosa"), cheaper)),
                 Line("ok give this", (one_dish_or_order,), yes=True),
             ],
@@ -1550,7 +1550,11 @@ CHATS_12 = _set(
                 ),
                 Line(
                     "something cheaper for me",
-                    (plates(2, 2, veg=1), has("butter chicken", 1, 2000), costs_less),
+                    (
+                        plates(2, 2, veg=1),
+                        has("butter chicken", 1, 2000),
+                        lambda a: costs_less(a) and says("nothing cheaper|cheapest")(a),
+                    ),
                 ),
                 Line("great, order", (ordered,), yes=True),
             ],

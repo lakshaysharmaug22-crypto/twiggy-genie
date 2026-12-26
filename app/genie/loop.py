@@ -8,7 +8,7 @@ import json
 import re
 
 from app.genie import phrases
-from app.genie.amounts import more, quantity, some_of_them, without_people
+from app.genie.amounts import more, quantity, without_people
 from app.genie.desk import Desk
 from app.genie.edits import understood
 from app.genie.foods import food_words
@@ -17,6 +17,7 @@ from app.genie.planner import (
     changes_asked_for,
     cheaper,
     exchange,
+    new_dish,
     sort_by,
     wants_food,
     wants_other_dish,
@@ -114,7 +115,7 @@ def _first_calls(desk: Desk, message: str) -> list[ToolCall]:
     Code makes them before the model is asked. The model can then choose at once, so an order takes one call to it and
     not two. It may still search again in its own words.
     """
-    text, foods, cart = message.lower(), food_words(message), desk.hands.cart
+    text, foods, cart = message.lower(), new_dish(message), desk.hands.cart
     calls = []
     if cart["lines"] and (adds(message) or wants_other_dish(text)):
         calls.append(ToolCall("get_menu", {"restaurant_id": cart["restaurant_id"]}, "first_menu"))
@@ -186,6 +187,17 @@ def _with_reply(tool: dict) -> dict:
     return tool | {"parameters": schema}
 
 
+def _in_its_place(desk: Desk, change: dict, leaves: str, message: str) -> None:
+    """What the model forgets when one dish takes the place of another: which one goes, and how many plates it was."""
+    new = desk.hands.seen.get(change.get("dish_id"), {})
+    if new.get("restaurant_id") == desk.hands.cart_restaurant and new["dish_id"] != leaves:
+        change.setdefault("replace_dish_id", leaves)
+    goes = change.get("replace_dish_id") or (change.get("start_new_cart") and leaves)
+    if (old := desk.line(goes)) and not quantity(message):
+        # eight gulab jamuns make room for eight brownies. It once put one in
+        change["quantity"] = old["quantity"]
+
+
 async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
     """One tool call from the model, and what it gets to read about it."""
     leaves = _makes_room(desk, message)
@@ -197,11 +209,9 @@ async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
     if no := await _stopped(desk, call, message):
         return no
     if call.name == "add_to_cart" and leaves:
-        new = desk.hands.seen.get(call.arguments.get("dish_id"), {})
-        if new.get("restaurant_id") == desk.hands.cart_restaurant and new["dish_id"] != leaves:
-            call.arguments.setdefault("replace_dish_id", leaves)
+        _in_its_place(desk, call.arguments, leaves, message)
     if call.arguments.get("replace_dish_id"):
-        outcome = await exchange(desk, call.arguments, some_of_them(message))
+        outcome = await exchange(desk, call.arguments, message)
     else:
         outcome = await desk.hands.use(call.name, call.arguments, desk.heard, desk.memory.many or 1)
     # An allergy the model noticed and code did not (another language, say) also stays for the rest of the chat.
@@ -220,7 +230,7 @@ def _show(desk: Desk, dish_ids: list[str], instead_of: str | None, message: str)
     known = [
         desk.hands.seen[id] for id in dish_ids if id in desk.hands.seen and desk.hands.seen[id]["can_order"]
     ]
-    old = next((line for line in desk.hands.cart["lines"] if line["dish_id"] == instead_of), None)
+    old = desk.line(instead_of)
     if old and wants_other_dish(message.lower()):
         fits = [d for d in known if d["dish_id"] != instead_of and not wish_not_met(message, d, old)]
         if not cheaper(message):  # a smaller portion of the same dish is fine then, and only then
@@ -296,7 +306,7 @@ def _other_cuisine(desk: Desk, change: dict, message: str) -> dict | None:
 def _wish_missed(desk: Desk, change: dict, message: str) -> dict | None:
     """ "Something cheaper" was once swapped for a dish at the same price."""
     leaving = change.get("replace_dish_id")
-    old = next((line for line in desk.hands.cart["lines"] if line["dish_id"] == leaving), None)
+    old = desk.line(leaving)
     new = desk.hands.seen.get(change.get("dish_id"))
     if not old or not new or not (wish := wish_not_met(message, new, old)):
         return None

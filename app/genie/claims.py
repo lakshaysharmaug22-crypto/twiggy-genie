@@ -14,9 +14,10 @@ _CLAIMS_ORDER = re.compile(
 
 
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
-_ABOUT_HEALTH = re.compile(
+_UNKNOWN = re.compile(  # health, how it is cooked, and money that goes back
     r"\b(?:diabet\w*|sugar|protein|calori\w*|carbs?|nutriti\w*|low[- ]fat|cholesterol|blood pressure|stomach|digest\w*|"
-    r"fever|immunity|healthy (?:for|choice)|(?:is|are|it's|completely|perfectly) safe)\b",
+    r"fever|immunity|healthy (?:for|choice)|(?:is|are|it's|completely|perfectly) safe|fresh(?:ly)? (?:made|cooked|prepar\w+)|(?:made|cooked|prepar\w+) (?:it )?fresh(?:ly)?|"
+    r"hygien\w*|preservatives?|halal|refund\w*|payment method)\b",
     re.IGNORECASE,
 )
 _SAYS_NO = re.compile(r"\b(?:can't|cannot|can not|don't|do not|doesn't|no)\b", re.IGNORECASE)
@@ -59,9 +60,9 @@ def without_budget_claims(text: str) -> str:
     return _IN_BUDGET.sub("", text)
 
 
-def without_health_claims(text: str) -> str:
-    """Restaurants label allergens, not sugar or protein. "Good for your diabetes" would be made up."""
-    return " ".join(s for s in _SENTENCE.split(text) if not _ABOUT_HEALTH.search(s) or _SAYS_NO.search(s))
+def without_unknowns(text: str) -> str:
+    """No tool knows this, so it would be made up: "good for your diabetes", "every order is freshly prepared"."""
+    return " ".join(s for s in _SENTENCE.split(text) if not _UNKNOWN.search(s) or _SAYS_NO.search(s))
 
 
 def is_supported(text: str, facts: set[int], order_seen: bool) -> bool:

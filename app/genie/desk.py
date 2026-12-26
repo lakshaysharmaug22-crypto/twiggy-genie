@@ -122,6 +122,10 @@ class Desk:
         lines = self.hands.cart["lines"] if words else []
         return next((line for line in lines if words <= set(split_words(line["name"]))), None)
 
+    def line(self, dish_id: str | None) -> dict | None:
+        """The line of the cart with this dish."""
+        return next((line for line in self.hands.cart["lines"] if line["dish_id"] == dish_id), None)
+
     def problems_with(self, dish: dict) -> list[Problem]:
         """Why this user may not eat it: their profile, and what they said in this chat."""
         diet = stricter(self.user.diet, self.heard.diet)

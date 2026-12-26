@@ -127,7 +127,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | More | Log in from Claude, ChatGPT or Cursor with only the address (OAuth 2.1) | Done, used from the Claude app | `app/oauth.py`, `web/src/allow/` |
 | M4 | Genie: several turns, one clarifying question, meals for a group, always a preview before the yes | Done | `app/genie/` |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, instructions hidden in restaurant data | Done | `app/rules/`, `app/services/orders.py` |
-| M6 | Evals: 124 orders and 126 whole conversations, from start to finish | Done | `evals/`, shown at `/proof` |
+| M6 | Evals: 124 orders and 138 whole conversations, from start to finish | Done | `evals/`, shown at `/proof` |
 | G1 | Streaming replies with readable tool calls | Done | `app/api/chat.py`, `web/src/room/Rail.tsx` |
 | G2 | "Your usual" and "same as last time" from past orders | Done | `app/services/memory.py` |
 | G3 | Live order tracking pushed into the chat | Done | `app/api/commerce.py`, `web/src/room/Tracker.tsx` |
@@ -136,7 +136,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 1,196 tests against a real Postgres, all 124 orders and 126 conversations without a model, 12 browser
+Checked on every push: 1,248 tests against a real Postgres, all 124 orders and 138 conversations without a model, 12 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)). Google's PageSpeed Insights gives the live site 100 of 100 for
@@ -155,6 +155,7 @@ Genie, says yes when asked, and compares the order with the raw dataset. The che
 | Gemini, live site, after the fixes | these 104 | **102/104** | **0** | 6.8 | 0.54 s, 8.11 s | 7,447, $0.0025 |
 | Gemini, live site, never seen before | 20 more | **16/20** | **0** | 7.5 | 0.52 s, 5.79 s | 5,655, $0.0019 |
 | Gemini, live site, after the fixes | the same 20 | **20/20** | **0** | 7.2 | 2.28 s, 10.07 s | 7,721, $0.0026 |
+| Gemini, live site, last full run | all 124 | **124/124** | **0** | 6.9 | 0.44 s, 2.41 s | 4,326, $0.0015 |
 | Rules only, first run | 40 contest + 24 traps | 59/64 | 0 | 7.3 | 0.24 s, 0.34 s | 0 |
 | Rules only, never seen before | 20, 20 more, 20 more | 10/20, 16/20, 15/20 | 3, 0, 0 | 7.8, 8.6, 8.2 | 0.25 s, 1.13 s | 0 |
 | Rules only, now | all 124 | 124/124 | 0 | 7.1 | 0.32 s, 0.49 s | 0 |
@@ -170,12 +171,13 @@ what it broke. So these are the **first tries**, oldest first:
 | Live site, three sets | 5, 6 and 5 of 12 | 0 | 1.2 to 2.1 s, 4 to 7.5 s |
 | Live site, three more sets | **10, 10 and 9 of 12** | **0** | 1.3 s, 2.8 s |
 | Live site, two more, while the AI was too busy | 9 and 7 of 12 | 0 | 0.5 s, 2 to 3 s |
-| *Not a first try:* rules only, all 126 as of now | 125 of 126 | 0 | 0.32 s, 0.49 s |
+| Live site, one more, with the main model | 7 of 12 | 0 | 1.44 s, 3.15 s |
+| *Not a first try:* rules only, all 138 as of now | 137 of 138 | 0 | 0.32 s, 0.49 s |
 
-[/proof](https://twiggy-genie-pearl-kappa.vercel.app/proof) shows each of them, with who answered every message. All live
-runs in this table used a backup model, because the main one had no free quota left that night. In the last two sets that
-was Gemma, and its servers were too busy for 37 of the 46 messages that needed it, so the rules answered those. In two of
-these chats the check was wrong and not the answer. They still count as failed.
+[/proof](https://twiggy-genie-pearl-kappa.vercel.app/proof) shows each of them, with who answered every message. Only the
+last live run used the main model. The others ran at night, when it had no free quota left, so a backup model answered.
+In the two runs before the last that was Gemma, and its servers were too busy for 37 of the 46 messages that needed it, so
+the rules answered those. In three of these chats the check was wrong and not the answer. They still count as failed.
 
 - **Hard rules** are diet, allergies, money, address, and never ordering without a yes.
 - **Time** counts every message, also a "yes", which needs no model. That is why the median can be half a second.
@@ -187,7 +189,7 @@ these chats the check was wrong and not the answer. They still count as failed.
 ```bash
 python -m evals.run                                                  # local server, 64 main cases
 python -m evals.run --set all                                        # with the 60 unseen ones
-python -m evals.run --set chats                                      # 12 conversations; chats-2 to chats-11 have more
+python -m evals.run --set chats                                      # 12 conversations; chats-2 to chats-12 have more
 python -m evals.run --url https://twiggy-genie-pearl-kappa.vercel.app --rpm 10   # live, inside the free quota
 ```
 
@@ -281,6 +283,9 @@ Found with the evals, the browser tests and long conversations with the live sit
 
 | What went wrong | Why | Now |
 |---|---|---|
+| "Dinner for us two, I'm veg, he wants butter chicken" got "every match was left out for your safety" | One diet counted for the whole message | The rules hear whose diet it is and find a dish for each. The vegetarian's plate stays vegetarian, also when the model swaps it |
+| "Get it out" counted as a yes | "Out" was a yes word, for the sake of "check out" | I listed every message of two and three yes words, read the list, and threw out what a person would not mean as a yes |
+| "Every order is freshly prepared", the model wrote | No tool knows that, and my filter for made-up facts only knew about health | Questions about the kitchen, the rider or a refund have a fixed answer, and such a sentence is dropped |
 | "I'm allergic to peanuts and also milk" was heard as peanuts only | "Also" ended the list. "My allergies are peanuts and milk" was not heard at all, and with "allergic to milk, under ₹300" the bill said "Restaurants do not label under" | A list is read to its end, however the next food is added. Words like "under" or "dinner" end it, and a food that nobody has heard of still counts |
 | "No nuts, egg biryani please" brought a chicken biryani | Everything after "no" was read as a list of things to avoid, so egg went on that list too | The list ends where a dish begins. One test tries 588 ways to put a rule and a dish in one message, and another checks with 3,432 lists that no allergy gets lost |
 | "Veg biryani for my wife and chicken biryani for me" gave two veg biryanis and a chicken one | "My wife" next to "veg" meant: add something vegetarian for her | Only when every dish that was named has meat |
@@ -330,7 +335,7 @@ the code, tests and documents in this repository in small commits, and ran the c
 | 25 Dec | Building those four | Claude |
 | 25 Dec | First login from the real Claude app | Me |
 | 26 Dec | Four more upgrades after a second review: right at the first try, meals for a group, simpler code, the proof page. As little new code as possible | My decisions |
-| 26 Dec | Building those four, with more than a thousand conversations without a model and five new sets on the live site | Claude |
+| 26 Dec | Building those four, with more than a thousand conversations without a model and six new sets on the live site | Claude |
 
 **Inside the product**, Gemini 3.5 Flash-Lite picks dishes and writes sentences, with 3.1 Flash-Lite and Gemma 4 as
 backups. Voice uses the speech engine of the visitor's browser. The dataset is the contest's own.

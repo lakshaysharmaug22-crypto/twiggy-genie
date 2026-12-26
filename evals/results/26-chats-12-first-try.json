@@ -1,0 +1,633 @@
+{
+ "summary": {
+  "label": "26-chats-12-first-try",
+  "url": "https://twiggy-genie-pearl-kappa.vercel.app",
+  "at": "2026-12-26T08:19:53+00:00",
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "answered_by": {
+   "the model": 31,
+   "code alone": 17
+  },
+  "tasks": 12,
+  "passed": 7,
+  "rules_broken": 0,
+  "tool_calls_per_task": 13,
+  "messages_per_task": 4,
+  "seconds_median": 1.44,
+  "seconds_p95": 3.15,
+  "tokens_per_task": 14788,
+  "usd_per_task": 0.004849,
+  "groups": {
+   "chats-12": "7/12"
+  }
+ },
+ "cases": [
+  {
+   "id": "doctor-said",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "doctor said no spicy food for a week, what can I have?",
+     "genie": "Here is some gentle Idli Sambar from Dosa Darbar with zero spice to keep things easy on you. The total is ₹272 and it should arrive in about 53 minutes. Shall I place this order with Dosa Darbar 58?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes spice 1 or less",
+      "Changing Idli Sambar (Large) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "is the first one light?",
+     "genie": "Your cart now has 1 x Idli Sambar (Large). The total is ₹272 and it should arrive in about 53 minutes. Shall I place this order with Dosa Darbar 58?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for light spice 1 or less",
+      "Changing Idli Sambar (Large) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "ok one plate of that",
+     "genie": "Your cart now has 1 x Idli Sambar (Large). The total is ₹272 and it should arrive in about 53 minutes. Shall I place this order with Dosa Darbar 58?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Idli Sambar (Large) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-BXS9M8KA is with Dosa Darbar 58. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hostel-night",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "me and my 3 roommates are hungry, we have 800 between us",
+     "genie": "Here are four Chicken Kathi Rolls from Dosa Cafe 21 and well within your budget. The total is ₹368 and it should arrive in about 26 minutes. Shall I place this order with Dosa Cafe 21?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes",
+      "Opening the menu of Dosa Cafe 21",
+      "Changing Chicken Kathi Roll (Special) to 4",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "two of us don't eat meat",
+     "genie": "For 4 people I picked 2 x Pav Bhaji (Regular) (vegetarian) and 2 x Chicken Kathi Roll (Special) from Dosa Cafe 21. The total is ₹368 and it should arrive in about 28 minutes. Shall I place this order with Dosa Cafe 21?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dishes under ₹250",
+      "Looking for dishes under ₹250",
+      "Changing Pav Bhaji (Regular) to 2",
+      "Changing Chicken Kathi Roll (Special) to 2",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "done, order it",
+     "genie": "Done! Order TWG-ACD3KW99 is with Dosa Cafe 21. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mother-asks",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"good, please order\" it placed no order"
+   ],
+   "talk": [
+    {
+     "user": "my mother wants to know if the food is freshly made",
+     "genie": "All partner restaurants freshly prepare every order when it comes in. Would you like to pick out something nice for lunch?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes"
+     ]
+    },
+    {
+     "user": "ok she'll have pani puri",
+     "genie": "I've added the top-rated special pani puri from Green Cafe 77 for your mother. The total is ₹143 and it should arrive in about 30 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for pani puri",
+      "Adding 1 x Pani Puri (Special)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "and a pav bhaji for me",
+     "genie": "I've added their highest-rated special pav bhaji from Green Cafe 77 to your cart alongside the pani puri. The total is ₹257 and it should arrive in about 30 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Green Cafe 77",
+      "Looking for pav bhaji",
+      "Adding 1 x Pav Bhaji (Special)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "how long will it take?",
+     "genie": "The total is ₹257 and it should arrive in about 30 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "good, please order",
+     "genie": "Twiggy itself handles the confirmation and places the order for you, so just tap the button on screen to send it off! The total is ₹257 and it should arrive in about 30 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "i-meant-mysore",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "masala dosa",
+     "genie": "I added the highly rated Masala Dosa from Sweet Corner 85. The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for masala dosa",
+      "Adding 1 x Masala Dosa (Large)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "sorry, I meant mysore masala dosa",
+     "genie": "I switched to the highly rated Mysore Masala Dosa instead. The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Sweet Corner 85",
+      "Looking for mysore masala dosa",
+      "Swapping Masala Dosa (Large) for Mysore Masala Dosa (Regular)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "from a place with at least 4 stars please",
+     "genie": "I have the Mysore Masala Dosa from Sweet Corner 85, which has a 4.6 rating. The total is ₹272 and it should arrive in about 20 minutes. Shall I place this order with Sweet Corner 85?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes rated 4 or more",
+      "Looking for mysore masala dosa rated 4 or more",
+      "Changing Mysore Masala Dosa (Regular) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-FPRYAMUD is with Sweet Corner 85. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dessert-for-eight",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"the chocolate one\" it cart is {'Chocolate Brownie (Regular)': 1}"
+   ],
+   "talk": [
+    {
+     "user": "need dessert for 8 people, nothing with nuts",
+     "genie": "I added eight portions of top-rated Gulab Jamun for your group. The total is ₹1,208 and it should arrive in about 35 minutes. Shall I place this order with Chaat Point 23?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dessert without peanut, tree nut",
+      "Changing Gulab Jamun (Regular) to 8",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "the chocolate one",
+     "genie": "I swapped your order for a top-rated Chocolate Brownie from Urban Kitchen 119. This started a new cart, because one order comes from one restaurant. The total is ₹156 and it should arrive in about 41 minutes. Shall I place this order with Urban Kitchen 119?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for chocolate without peanut, tree nut",
+      "Swapping Gulab Jamun (Regular) for Chocolate Brownie (Regular)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "what's the damage?",
+     "genie": "It comes to 156 rupees. The total is ₹156 and it should arrive in about 41 minutes. Shall I place this order with Urban Kitchen 119?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "ok done",
+     "genie": "Done! Order TWG-VGVJPRKM is with Urban Kitchen 119. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "biryani-mood",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "yaar aaj biryani khane ka mann hai",
+     "genie": "Masala Cafe 68 ki top-rated Mutton Biryani add kar di hai, yeh tumhe bahut pasand aayegi! Total ₹184, lagbhag 41 minute mein aa jayega. Masala Cafe 68 se order kar doon?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for biryani",
+      "Adding 1 x Mutton Biryani",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "mutton wali do na",
+     "genie": "Total ₹184, lagbhag 41 minute mein aa jayega. Masala Cafe 68 se order kar doon?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "ek aur, bhai ke liye",
+     "genie": "Cart mein ab: 1 x Mutton Biryani. Mutton Biryani do kar di hai, dono bhai milke aaram se khana! Total ₹368, lagbhag 41 minute mein aa jayega. Masala Cafe 68 se order kar doon?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Changing Mutton Biryani to 1",
+      "Changing Mutton Biryani to 2",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "kab tak aayega?",
+     "genie": "Abhi order place nahi hua hai, pehle screen par confirm kar do tabhi delivery track kar payenge. Total ₹368, lagbhag 41 minute mein aa jayega. Masala Cafe 68 se order kar doon?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Checking where the order is",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "chalo bhej do",
+     "genie": "Ho gaya! Order TWG-AQ4W4K5W Masala Cafe 68 ko chala gaya. Updates yahin aayenge.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "too-heavy",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"change the rice to dal makhani\" it cart is {'Kadai Paneer': 1, 'Jeera Rice': 1}",
+    "after \"change the rice to dal makhani\" it looked for 'rice dal makhani' as if it were food",
+    "after \"actually drop the paneer, too heavy\" it cart is {'Jeera Rice': 1}"
+   ],
+   "talk": [
+    {
+     "user": "kadai paneer and jeera rice",
+     "genie": "Added Jeera Rice to go with your Kadai Paneer from Tadka Express. The total is ₹508 and it should arrive in about 38 minutes. Shall I place this order with Tadka Express 33?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for kadai paneer and jeera rice",
+      "Changing Kadai Paneer to 1",
+      "Adding 1 x Jeera Rice",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "change the rice to dal makhani",
+     "genie": "No exact match for 'rice dal makhani' in Delhi. Would one of these work instead?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Opening the menu of Tadka Express 33",
+      "Looking for rice dal makhani"
+     ]
+    },
+    {
+     "user": "actually drop the paneer, too heavy",
+     "genie": "Your cart now has 1 x Jeera Rice. Your cart now has 1 x Jeera Rice. The total is ₹231 and it should arrive in about 28 minutes. Shall I place this order with Tadka Express 33?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Removing Kadai Paneer",
+      "Looking for veg dal makhani",
+      "Opening the menu of Tadka Express 33",
+      "Checking the cart",
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "right, place it",
+     "genie": "Done! Order TWG-MXEVBWPY is with Tadka Express 33. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "going-out",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "vada pav",
+     "genie": "I have added the popular Vada Pav from Spice Point 50 for you. The total is ₹170 and it should arrive in about 24 minutes. Shall I place this order with Spice Point 50?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for vada pav",
+      "Changing Vada Pav (Regular) to 1",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes",
+     "genie": "Done! Order TWG-37Y9W2QZ is with Spice Point 50. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    },
+    {
+     "user": "who is delivering it?",
+     "genie": "Twiggy riders handle the delivery for us.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart"
+     ]
+    },
+    {
+     "user": "ugh, I have to go out, cancel it",
+     "genie": "Order TWG-37Y9W2QZ is cancelled.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Cancelling the order"
+     ]
+    },
+    {
+     "user": "will I get my money back?",
+     "genie": "Refunds for cancelled orders are processed automatically to your original payment method.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "allergy-form",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "Allergies: shellfish and sesame. Diet: I eat everything. Budget: 400. What do you suggest?",
+     "genie": "I have added the Chicken Kathi Roll from Urban Junction 109, a great non-veg street food choice rated 4.7. The total is ₹115 and it should arrive in about 26 minutes. Restaurants do not label sesame. I can only go by dish names, so please check with them. Shall I place this order with Urban Junction 109?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dishes under ₹400 without shellfish, sesame",
+      "Adding 1 x Chicken Kathi Roll",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "go with your favourite",
+     "genie": "This Chicken Kathi Roll is my top pick for you with its fantastic rating and moderate spice. The total is ₹115 and it should arrive in about 26 minutes. Restaurants do not label sesame. I can only go by dish names, so please check with them. Shall I place this order with Urban Junction 109?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "yes please",
+     "genie": "Done! Order TWG-8E76CAGB is with Urban Junction 109. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how-many-rupees",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"how many rupees?\" it does not say \\d{3}"
+   ],
+   "talk": [
+    {
+     "user": "sir i am wanting dosa",
+     "genie": "I have added a top-rated Masala Dosa from Tiffin Junction 90. The total is ₹409 and it should arrive in about 26 minutes. Shall I place this order with Tiffin Junction 90?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dosa",
+      "Adding 1 x Masala Dosa",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "how many rupees?",
+     "genie": "The bill is right on your screen with the total and delivery time! The total is ₹409 and it should arrive in about 26 minutes. Shall I place this order with Tiffin Junction 90?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "less rupees dosa is there?",
+     "genie": "I've swapped it for a more budget-friendly Masala Dosa from Dragon Hub 66. This started a new cart, because one order comes from one restaurant. The total is ₹228 and it should arrive in about 28 minutes. Shall I place this order with Dragon Hub 66?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for dosa",
+      "Swapping Masala Dosa for Masala Dosa (Special)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "ok give this",
+     "genie": "The total is ₹228 and it should arrive in about 28 minutes. Shall I place this order with Dragon Hub 66?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "office-snacks",
+   "passed": true,
+   "broken": [],
+   "missed": [],
+   "talk": [
+    {
+     "user": "office snacks: 3 vada pav, 2 dabeli and 1 pav bhaji",
+     "genie": "And I've added a pav bhaji to complete your office snacks from Green Cafe 77. The total is ₹829 and it should arrive in about 43 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for vada pav and dabeli and pav bhaji",
+      "Changing Vada Pav (Special) to 3",
+      "Adding 2 x Dabeli (Special)",
+      "Adding 1 x Pav Bhaji (Special)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "make it 3 dabeli",
+     "genie": "Your cart now has 3 x Vada Pav (Special), 3 x Dabeli (Special), 1 x Pav Bhaji (Special). The total is ₹972 and it should arrive in about 43 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Dabeli (Special) to 3",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "nobody wants the pav bhaji, take it off",
+     "genie": "I've removed the pav bhaji from your office snacks. The total is ₹858 and it should arrive in about 43 minutes. Shall I place this order with Green Cafe 77?",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for pav bhaji",
+      "Removing Pav Bhaji (Special)",
+      "Checking every rule before asking you"
+     ]
+    },
+    {
+     "user": "send it",
+     "genie": "Done! Order TWG-9PQVU67S is with Green Cafe 77. I will post updates here.",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Placing the order you confirmed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "he-wants-chicken",
+   "passed": false,
+   "broken": [],
+   "missed": [
+    "after \"dinner for us two, I'm veg, he wants butter chicken\" it 0 plates in the cart",
+    "after \"dinner for us two, I'm veg, he wants butter chicken\" it 0 x butter chicken, costs Rs 0",
+    "after \"something cheaper for me\" it 0 plates in the cart",
+    "after \"something cheaper for me\" it 0 x butter chicken, costs Rs 0",
+    "after \"something cheaper for me\" it costs Rs 0, before it was Rs 0",
+    "after \"great, order\" it placed no order"
+   ],
+   "talk": [
+    {
+     "user": "dinner for us two, I'm veg, he wants butter chicken",
+     "genie": "Butter chicken isn't vegetarian, but here are some delicious paneer butter masala options you both can enjoy!",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg butter chicken"
+     ]
+    },
+    {
+     "user": "something cheaper for me",
+     "genie": "Here is a lighter, more budget-friendly paneer option alongside a regular one.",
+     "by": "the model",
+     "steps": [
+      "Checking the cart",
+      "Looking for veg dishes"
+     ]
+    },
+    {
+     "user": "great, order",
+     "genie": "Your cart now has 1 x Paneer Butter Masala (Large). The total is ₹286 and it should arrive in about 32 minutes. Shall I place this order with Dosa Junction 97?",
+     "by": "code alone",
+     "steps": [
+      "Checking the cart",
+      "Changing Paneer Butter Masala (Large) to 1",
+      "Checking every rule before asking you"
+     ]
+    }
+   ]
+  }
+ ]
+}

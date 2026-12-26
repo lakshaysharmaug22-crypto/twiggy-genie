@@ -575,6 +575,8 @@ def test_another_dish_for_everyone_is_as_many_plates(talk):
     ("edit", "left"),
     [
         ("no vada", {"Masala Dosa": 1}),
+        ("we don't need the vada", {"Masala Dosa": 1}),
+        ("nobody wants the vada, take it off", {"Masala Dosa": 1}),  # and it took the dosa off too
         ("get rid of the vada", {"Masala Dosa": 1}),
         ("delete medu vada from my cart", {"Masala Dosa": 1}),  # it emptied the cart
         ("remove the second one", {"Masala Dosa": 1}),
@@ -1087,14 +1089,49 @@ def test_a_reply_does_not_end_a_half_finished_order(site, make_user, run):
 
 
 def test_two_people_with_different_diets_get_a_dish_each(site, make_user, run):
-    """ "She is vegetarian" once made the chicken biryani impossible as well."""
+    """ "She is vegetarian" once made the chicken biryani impossible as well, and so did "I'm veg, he wants butter
+    chicken". Code finds both dishes, and the one who writes comes first."""
+    ask_nobody = AssertionError("no model is needed")
+
+    def ordered(message: str) -> list[str]:
+        user = make_user()
+        turn(site, user, message, ask_nobody)
+        return [line.veg_type for line in run(carts.view, user).lines]
+
+    assert ordered("dinner for two. she is vegetarian, I want chettinad chicken") == ["nonveg", "veg"]
+    assert ordered("dinner for us two, i'm veg, he wants chettinad chicken") == ["veg", "nonveg"]
+    assert sorted(ordered("i'm vegetarian, my husband eats meat")) == ["nonveg", "veg"]
+
+
+def test_the_vegetarian_plate_stays_vegetarian(site, make_user, run):
+    """Two people share a cart, and only one of them eats meat. So the rule is about a plate, and not about the user."""
     user = make_user()
-    his = call("add_to_cart", dish_id="D0002", reply="Chettinad Chicken for you.")
-    hers = call("add_to_cart", dish_id="D0005", reply="And idlis for her.")
-    message = "dinner for two. she is vegetarian, I want chettinad chicken"
-    reply, _, _ = turn(site, user, message, his, hers)
-    assert {line.dish_id for line in run(carts.view, user).lines} == {"D0002", "D0005"}
-    assert reply.startswith("And idlis for her.")
+    _, _, memory = turn(site, user, "dinner for us two, i'm veg, he wants chettinad chicken")
+    mine, his = run(carts.view, user).lines
+    chicken = "D0002"
+    assert his.dish_id != chicken
+    swap = call("add_to_cart", dish_id=chicken, replace_dish_id=mine.dish_id, reply="Chicken for you.")
+    _, script, _ = turn(site, user, "something cheaper for me", swap, memory=memory)
+    assert script.results[0]["error"] == "DIET"
+    assert [line.dish_id for line in run(carts.view, user).lines] == [mine.dish_id, his.dish_id]
+
+
+def test_a_dish_that_takes_the_place_of_eight_comes_eight_times(site, make_user, run):
+    """ "The chocolate one", with eight gulab jamuns in the cart. The model once put one brownie there."""
+    user = make_user()
+    run(carts.add, user, "D0005", 8)
+    swap = call("add_to_cart", dish_id="D0001", replace_dish_id="D0005", reply="Dosas it is.")
+    turn(site, user, "hmm, something crispy", swap)
+    assert [(line.dish_id, line.quantity) for line in run(carts.view, user).lines] == [("D0001", 8)]
+
+
+def test_a_swap_that_names_both_dishes_needs_no_model(site, make_user, run):
+    """ "Change the rice to dal makhani": the model once kept the rice and took out the paneer."""
+    user = make_user()
+    run(carts.add, user, "D0005")
+    turn(site, user, "change the idli to a masala dosa", AssertionError("no model is needed"))
+    [line] = run(carts.view, user).lines
+    assert "Masala Dosa" in line.name
 
 
 def test_a_model_that_stops_halfway_is_reminded_once(site, make_user, run):
@@ -1102,7 +1139,7 @@ def test_a_model_that_stops_halfway_is_reminded_once(site, make_user, run):
     one = call("add_to_cart", dish_id="D0002", reply="Chettinad Chicken for you.")
     talk_only = Step("Your wife can enjoy the idlis.", [])
     other = call("add_to_cart", dish_id="D0005", reply="And idlis for your wife.")
-    message = "dinner for two. my wife is vegetarian, I want chettinad chicken"
+    message = "chettinad chicken for me and idlis for my wife"
     reply, script, _ = turn(site, user, message, one, talk_only, other)
     assert "you changed 1" in script.results[1]
     assert len(run(carts.view, user).lines) == 2

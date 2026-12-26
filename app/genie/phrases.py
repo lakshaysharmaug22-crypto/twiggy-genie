@@ -502,11 +502,13 @@ def swapped(old: dict, new: dict, hinglish: bool) -> str:
     return f"{said}."
 
 
-def nothing_to_swap(line: dict, place: str, wanted: str, hinglish: bool) -> str:
+def nothing_to_swap(line: dict, place: str, wanted: str, cheaper: bool, hinglish: bool) -> str:
     if hinglish:
         return f"{place} mein aisa kuch nahi mila. Cart waisa hi hai."
     if wanted:
         return f"{place} has no {wanted} I can swap in. Your cart is unchanged."
+    if cheaper:
+        return f"{place} has nothing cheaper than {line['name']} at {rupees(line['unit_price'])}. Your cart is unchanged."
     return (
         f"{place} has nothing that fits better than {line['name']}: {rupees(line['unit_price'])}, "
         f"spice level {line['spice_level']}. Your cart is unchanged."
