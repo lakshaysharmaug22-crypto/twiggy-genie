@@ -67,17 +67,22 @@ https://twiggy-genie-pearl-kappa.vercel.app/mcp
 | | |
 |---|---|
 | **Claude**, also on the phone | On claude.ai open Plugins, press Add, then Add custom connector. Paste the address, press Connect, log in, press Allow |
-| **ChatGPT**, on plans that have it | Open chatgpt.com/plugins, press +, then Add custom MCP server. Paste the address and choose OAuth |
+| **ChatGPT** | In the desktop app choose Codex, open Plugins, press Add, then Add custom MCP server. Or chatgpt.com/plugins, on plans that have it. Paste the address, keep OAuth, log in, press Allow |
 | **Claude Code** | `claude mcp add --transport http twiggy https://twiggy-genie-pearl-kappa.vercel.app/mcp`, then `/mcp` to log in |
 | **Cursor**, in `~/.cursor/mcp.json` | `{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-pearl-kappa.vercel.app/mcp" } } }` |
 
 Then ask for something to eat. Your diet, allergies and budget apply there too. The **Connect** panel in the app lists the
 assistants you let in and can send them away again.
 
-<img src="docs/claude-app.png" width="560" alt="In the Claude app: the preview with dish, total, time and address, then 'Yes, place it', the call of place_order with the confirmation id, and the order number">
+<table>
+<tr>
+<td valign="top"><img src="docs/claude-app.png" width="400" alt="In the Claude app: the preview with dish, total, time and address, then 'Yes, place it', the call of place_order with the confirmation id, and the order number"></td>
+<td valign="top"><img src="docs/chatgpt-login.png" width="215" alt="The login page: ChatGPT wants to order food for you. Allow as Asha"><br><br><img src="docs/chatgpt-app.png" width="400" alt="In the ChatGPT app: one masala dosa for ₹272, 'Yes, place it', and the order number"></td>
+</tr>
+</table>
 
-My own order from the Claude desktop app. The preview comes first, and only after the yes does Claude call `place_order`,
-with the confirmation id.
+My own orders from the two desktop apps. On the left Claude: the preview comes first, and only after the yes does it call
+`place_order`, with the confirmation id. On the right ChatGPT: the login page that it sends you to, and the order.
 
 ### With a token, for tests and scripts
 
@@ -129,7 +134,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | M1 | Sign up, log in, profile with address, diet, allergens, budget | Done | `app/api/auth.py`, `app/services/accounts.py` |
 | M2 | Commerce API: search filters, menus, carts, order simulator, closed restaurants refuse orders | Done | `app/api/commerce.py`, `app/services/` |
 | M3 | MCP server: 8 tools, typed input and output, a token per user, `place_order` needs a live confirmation id | Done | `app/mcp_server.py` |
-| More | Log in from Claude, ChatGPT or Cursor with only the address (OAuth 2.1) | Done, ordered from the Claude app | `app/oauth.py`, `web/src/allow/` |
+| More | Log in from Claude, ChatGPT or Cursor with only the address (OAuth 2.1) | Done, ordered from the Claude app and the ChatGPT app | `app/oauth.py`, `web/src/allow/` |
 | M4 | Genie: several turns, one clarifying question, meals for a group, always a preview before the yes | Done | `app/genie/` |
 | M5 | Guardrails in code: allergens, diet, second yes above ₹2,000, instructions hidden in restaurant data | Done | `app/rules/`, `app/services/orders.py` |
 | M6 | Evals: 124 orders and 162 whole conversations, from start to finish | Done | `evals/`, shown at `/proof` |
@@ -346,7 +351,7 @@ the code, tests and documents in this repository in small commits, and ran the c
 | 25 Dec | First login from the real Claude app | Me |
 | 26 Dec | Four more upgrades after a second review: right at the first try, meals for a group, simpler code, the proof page. As little new code as possible | My decisions |
 | 26 Dec | Building those four, with more than a thousand conversations without a model and eight new sets on the live site | Claude |
-| 26 Dec | First whole order from the Claude app, which showed that the delivery times did not match | Me |
+| 26 Dec | Whole orders from the Claude app and the ChatGPT app. The first one showed that the delivery times did not match | Me |
 
 **Inside the product**, Gemini 3.5 Flash-Lite picks dishes and writes sentences, with 3.1 Flash-Lite and Gemma 4 as
 backups. Voice uses the speech engine of the visitor's browser. The dataset is the contest's own.
@@ -358,8 +363,8 @@ backups. Voice uses the speech engine of the visitor's browser. The dataset is t
 - Genie runs on free quotas. When all three models are used up or busy, the rule-based planner answers. It still orders
   safely but understands less. The line above each answer says who wrote it. A visitor gets 150 AI answers a day, so that
   nobody can use up the quota for everyone else.
-- The login and a whole order were tried in the Claude app and with the official MCP client. For ChatGPT and Cursor the
-  login follows their documentation, but nobody has tried it there yet.
+- The login and a whole order were tried in the Claude app, in the ChatGPT app (its Codex side) and with the official MCP
+  client. For Cursor the login follows the documentation, but nobody has tried it there yet.
 - In another assistant, Twiggy can insist on a bill before an order, not on who said yes to it. The tools tell the
   assistant to ask, and assistants ask before they use a tool. In Genie, code reads the yes.
 - Restaurants label seven allergens. For anything else, such as mustard, Genie checks dish names and tells you to ask the

@@ -16,9 +16,9 @@ const APPS: Record<string, { steps: string[]; copy: string }> = {
   },
   ChatGPT: {
     steps: [
-      "Open chatgpt.com/plugins, press +, then Add custom MCP server. Not every plan has it.",
-      "Paste this address as the server URL and choose OAuth.",
-      "Install it, log in here and press Allow.",
+      "In the desktop app choose Codex, open Plugins, press Add, then Add custom MCP server. Or chatgpt.com/plugins, if your plan has it.",
+      "Paste this address as the server URL and keep OAuth.",
+      "Log in here and press Allow. Then ask for something to eat.",
     ],
     copy: URL_,
   },
