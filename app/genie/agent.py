@@ -50,7 +50,7 @@ from app.genie.desk import Desk, Memory
 from app.genie.faq import ONLY_THE_MENU, fixed_answers
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.loop import ask_model
-from app.genie.planner import group, in_code, meal_for, new_dish, plan, sort_by
+from app.genie.planner import FOOD_FOR, group, in_code, kinds_of, meal_for, new_dish, plan, sort_by
 from app.genie.questions import Scene, asked_about, goes_without, question
 from app.genie.spelling import in_latin, tidy
 from app.genie.tools import KEPT_FROM_MODEL, Hands, different_dishes
@@ -102,7 +102,8 @@ Node = Runtime[Desk]
 def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
     """Ask, act or place. The first rule that holds decides, so "why did it do that?" always has its answer here."""
     yes, no, thanks = is_yes(message), is_no(message), is_thanks(message)
-    vague = is_vague(message) and not sort_by(message)  # "your best dish" is an order
+    # "your best dish" and "3 different snacks" are orders
+    vague = is_vague(message) and not sort_by(message) and not kinds_of(message)
     bill_waits = memory.waiting_for in ("yes", "second_yes")
     picks = memory.on_screen and (yes or choices.choice(message, memory.on_screen) is not None)
     before = past_order(message)
@@ -180,6 +181,11 @@ def _the_nearest_dish(desk: Desk, message: str) -> str:
     return message if says_more else f"{quantity(message) or ''} {nearest}".strip()
 
 
+_SURELY_MILD = re.compile(  # asks, and does not wish for something milder
+    r"\W*(?:(?:hope |i hope )?(?:it|this|that)(?:'s| is)\W+)?not (?:(?:that|too|very|so|really) )?spicy\W+(?:right|no|na|is it|correct|i hope|hopefully)\W*"
+)
+
+
 def _what_it_comes_to(desk: Desk, message: str) -> str:
     """ "My mom is eating too" asks for one more plate, and "no coffee? fine, order" says yes. In those plain words the
     rest of the code understands it."""
@@ -195,6 +201,8 @@ def _what_it_comes_to(desk: Desk, message: str) -> str:
         return "make it 1"
     message = goes_without(message, desk.history[-1][1]) if desk.history else message
     message = edits.takes_one_off(message, lines) or message
+    if _SURELY_MILD.fullmatch(message.lower()):
+        return "is it spicy?"
     # "the mutton one is for my dad, he likes it less spicy" says which plate it is
     says_which = food_words(message) or (len(lines) == 2 and desk.each_has_their_own())
     if many > (some := eat_mild(message)) > 0 and not says_which:
@@ -382,6 +390,8 @@ async def accept(state: Turn, runtime: Node) -> dict:
     place = choices.choice(state["message"], memory.offered)
     dish = memory.offered[choices.first_choice(memory.offered) if place is None else place]
     comes_on_top = adds(state["message"]) or (is_yes(state["message"]) and not memory.instead_of)
+    if dish["dish_id"] == memory.instead_of:  # "₹400 gets you 2 of them", and then "ok add them": two in all
+        comes_on_top = False
     if comes_on_top and desk.hands.cart["lines"]:  # "ok add that too"
         asked = not desk.history or phrases.asks_for_new_cart(desk.history[-1][1])
         if dish["restaurant_id"] != desk.hands.cart_restaurant and not asked:
@@ -455,9 +465,6 @@ async def welcome(state: Turn, runtime: Node) -> dict:
     return {"say": phrases.welcome(runtime.context.memory.hinglish)}
 
 
-_FOOD_FOR = {"breakfast": "south indian", "snack": "street food"}
-
-
 async def clarify(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
     if memory.on_its_way and not state["message"]:  # "call the rider" has its answer, and the food is coming
@@ -479,7 +486,7 @@ async def clarify(state: Turn, runtime: Node) -> dict:
     greeting = phrases.hello(desk.user.name, memory.hinglish) if is_greeting(state["message"]) else ""
     usual, dishes = desk.past.usual, [idea.as_option() for idea in desk.ideas]
     # "breakfast for dinner lol" once got a paneer curry, because it was nine in the evening
-    kitchen = next((food for meal, food in _FOOD_FOR.items() if meal in state["message"].lower()), None)
+    kitchen = next((food for meal, food in FOOD_FOR.items() if meal in state["message"].lower()), None)
     if desk.heard != Heard() or kitchen:  # after "no dairy" it once had Paneer Butter Masala on screen
         look = {"query": kitchen, "limit": 8}
         found = (await desk.hands.use("search_restaurants", look, desk.heard)).data

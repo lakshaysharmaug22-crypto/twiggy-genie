@@ -259,6 +259,37 @@ def is_number(text: str) -> bool:
     return bool(re.fullmatch(rf"(?:just |only )?{COUNT}(?: plates?)?[.!]?", text.strip()))
 
 
+_FOR_MONEY = re.compile(  # but "how many for 10 people?" asks about plates
+    r"\bhow many\b(?! (?:calories|k?cals?|people|persons?|pieces|minutes|mins))"
+    r".*\b(?:for|in|under|within|with|below)\b (?:just |only )?(?:rs\.? ?|₹ ?|inr ?)?(\d{2,5})\b"
+    r"(?! ?(?:people|persons?|of us|guests?|kids|friends|min\w*|pieces?|log|k?m|g|grams?)\b)|"
+    r"\b(\d{2,5}) ?(?:rs|rupees?|rupaye)? ?(?:mein|me|main) (?:[a-z]+ ){0,2}?kitn[ei]\b|"
+    r"\bkitn[ei]\b.*?\b(\d{2,5}) ?(?:rs|rupees?|rupaye)? ?(?:mein|me|main)\b"
+)
+
+
+def how_many_for(message: str) -> int | None:
+    """'how many can I get for 400?' -> 400"""
+    found = _FOR_MONEY.search(message.lower())
+    return int(next(filter(None, found.groups()))) if found else None
+
+
+_OF_KINDS = r"(?:kinds?|types?|varieties|sorts?) of"
+_AFTER_IT = r"(?:please|pls|for|under|within|in|below|max|without|no|and|or|with)\b"
+_ALL_DIFFERENT = re.compile(
+    r"^\W*(?:(?:ok|hey|hi|bhai|please|can|could|you|i|we|i'd|want|need|like|get|give|order|show|let's|have|me|us|some)\W+)*"
+    rf"{COUNT} (?:(?:different|diff|separate|alag alag|alag)(?: {_OF_KINDS})?|{_OF_KINDS}) "
+    rf"((?:(?!{_AFTER_IT})[a-z]+\W*){{1,3}})(?:(?!and\b|or\b|with\b){_AFTER_IT}[^,;]*)?$"
+)
+
+
+def all_different(message: str) -> tuple[int, str] | None:
+    """'three different snacks please' -> (3, 'snacks'). It once brought three plates of dabeli for that. None when it
+    says more: "two different dishes, one spicy and one mild"."""
+    found = _ALL_DIFFERENT.search(re.sub(r"\bdo (?=alag\b)", "2 ", message.lower().replace("’", "'")))
+    return (_number(found[1]), re.sub(r"\W+", " ", found[2]).strip()) if found else None
+
+
 def without_people(message: str) -> str:
     """The message without the parts that say who eats, so that a "friend" is not taken for a dish."""
     return _SOMEBODY.sub(" ; ", _ALL_OF_US.sub(" ; ", message))

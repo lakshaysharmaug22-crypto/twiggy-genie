@@ -15,7 +15,9 @@ from itertools import product
 from app.genie import phrases
 from app.genie.amounts import (
     Party,
+    all_different,
     each_their_own,
+    how_many_for,
     is_number,
     joined,
     one_of_two,
@@ -59,6 +61,7 @@ from app.genie.words import (
     without_rules,
 )
 from app.rules.food import Diet, problems, stricter
+from app.rules.limits import MAX_QUANTITY
 from app.services.catalog import CUISINE_WORDS, FILLER, MEAT, SIZES, base_name, closest_spelling, split_words
 
 _SWAP = re.compile(
@@ -84,7 +87,7 @@ _SHOW = re.compile(
     r"what (?:else )?(?:do (?:they|you)|can i)|do (?:you|they) (?:have|sell|serve)|available|milega|milta hai|(?:toh|aur|kya) kya hai)\b"
 )
 _ANOTHER = re.compile(
-    r"\b(?:something|anything) (?:else|different)\b|\bkuch aur\b|\b(?:koi (?:aur|dusr[aei]|doosr[aei])|(?:dusr|doosr)[aei] wal[aei])\b|\bnot (?:this|that)(?: one)?\b|"
+    r"\b(?:something|anything) (?:else|different)\b|\bkuch aur\b|\b(?:koi (?:aur|dusr[aei]|doosr[aei])|(?:dusr|doosr)[aei] wal[aei])\b|\bnot (?:this|that)(?: one)?\b|^\W*(?:(?:no|nah|nope)\W+)?not it\b|"
     r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|"
     r"\bwhat else (?:can|could|should) (?:i|we)\b"
 )
@@ -258,6 +261,8 @@ def in_code(desk: Desk, message: str) -> bool:
     if desk.hands.cart["lines"] and one_for_them(message) and not food_words(message):
         return True
     foods, lines = dishes_named(message), desk.hands.cart["lines"]
+    if not lines and (kinds_of(message) or (foods and how_many_for(message))):
+        return True  # "three different snacks", "how many idlis can I get for 500?": the rest is arithmetic
     if not lines and len(foods) > 1 and any(set(split_words(food)) & NOT_HERE for food, _ in foods):
         return True  # "butter chicken and naan": the butter chicken, and that nobody has naan
     genies_pick = len(lines) == 1 and not foods and not desk.asked_for(lines[0]["name"])
@@ -513,6 +518,8 @@ async def _offer_elsewhere(desk: Desk, heard: Heard, wants: list[dict], line: di
 
 # ------------------------------------------------------------ finding dishes
 
+FOOD_FOR = {"breakfast": "south indian", "snack": "street food"}
+
 
 async def _show_choices(desk: Desk, foods: str) -> str:
     found = (await desk.hands.use("search_restaurants", {"query": foods or None}, desk.heard)).data
@@ -525,6 +532,14 @@ async def _show_choices(desk: Desk, foods: str) -> str:
 
 async def _order(desk: Desk, text: str, many: int | None) -> str:
     named = dishes_named(text)[:4]
+    if not desk.hands.cart["lines"] and len(named) == 1 and (limit := how_many_for(text)):
+        return await _as_many_as_fit(desk, named[0][0], limit)
+    kinds = None if desk.hands.cart["lines"] else kinds_of(text)
+    if kinds and (said := await _one_of_each(desk, *kinds)):
+        return said
+    if kinds and named:
+        said = await _get(desk, text, [(named[0][0], kinds[0])], None)
+        return f"{said} {phrases.only_one_kind(desk.memory.hinglish)}" if desk.hands.cart["lines"] else said
     if not named and {"veg", "jain"} & set(split_words(text)) and (adds(text) or many or one_for_them(text)):
         named, many = [(_the_diet(text), many)], None  # "add something veg", "one veg please"
         if desk.hands.cart["lines"] and one_for_them(text):
@@ -662,6 +677,9 @@ async def _refine(desk: Desk, text: str) -> str:
         desk.hands.cart_changed = True
         return ""
     says_how = listen(text) != Heard() or sort_by(text)
+    if (total := listen(text).max_total) and len(lines) == 1 < lines[0]["quantity"]:
+        # three plates, and "under 400 total": that is for all of them
+        desk.memory.heard["max_price"] = total // lines[0]["quantity"]
     if says_how and len(lines) == 1 and desk.asked_for(name := base_name(lines[0]["name"])):
         found = (await desk.hands.use("search_restaurants", {"query": name}, desk.heard)).data
         if found["exact_match"] and found["restaurants"]:
@@ -779,6 +797,56 @@ async def _find_and_add(
     if place not in here:
         return await _add(desk, dish, many, start_new_cart=True)
     return await _add(desk, dish, many, replace_dish_id=instead_of)
+
+
+async def _as_many_as_fit(desk: Desk, food: str, limit: int) -> str:
+    """ "How many idlis can I get for 500?": of the cheapest ones, because that is the most."""
+    look = {"query": food, "sort_by": "price", "max_price": limit}
+    found = (await desk.hands.use("search_restaurants", look, desk.heard)).data
+    if not found["exact_match"] or not found["restaurants"]:
+        return await _offer(desk, found, phrases.reason(found["message"]), 1)
+    [dish] = different_dishes(found["restaurants"], 1)
+    many = min(limit // dish["price"], MAX_QUANTITY)
+    said = await _add(desk, dish, many)
+    line = desk.line(dish["dish_id"])
+    return phrases.how_many_fit(line, many, limit, desk.memory.hinglish) if line else said
+
+
+def kinds_of(text: str) -> tuple[int, str] | None:
+    """'three different snacks' -> (3, 'street food')"""
+    many, kind = all_different(text) or (0, "")
+    kitchen = next((kitchen for meal, kitchen in FOOD_FOR.items() if meal in kind), "")
+    food = " ".join(food_words(kind)) or kitchen
+    return (many, food) if many > 1 and food else None
+
+
+async def _one_of_each(desk: Desk, many: int, kind: str) -> str | None:
+    """ "Three different snacks": one plate of each, from one restaurant. None when nobody has two of them."""
+    look = {"query": kind, "limit": 5}
+    found = (await desk.hands.use("search_restaurants", look, desk.heard)).data
+    words = set() if cuisine_named(kind) else set(split_words(kind))
+    most = desk.heard.max_total or math.inf
+    fits: list[tuple[list[dict], str]] = []
+    for place in found["restaurants"] if found["exact_match"] else []:
+        menu = await desk.hands.use("get_menu", {"restaurant_id": place["restaurant_id"]}, desk.heard)
+        there = [d for d in menu.data["dishes"] if d["can_order"] and words <= set(split_words(d["name"]))]
+        for best_first in (lambda d: -d["rating"], lambda d: d["price"]):  # the best ones, if they fit
+            each: dict[str, dict] = {}
+            for dish in sorted(there, key=best_first):
+                each.setdefault(base_name(dish["name"]), dish)
+            plates = list(each.values())[:many]
+            if len(plates) > 1 and sum(dish["price"] for dish in plates) <= most:
+                fits.append((plates, place["name"]))
+                break
+    if not fits:
+        return None
+    plates, name = max(fits, key=lambda fit: len(fit[0]))
+    if no := await _fill_cart(desk, [(dish, 1) for dish in plates]):
+        return no
+    said = phrases.picked_together([(dish, 1) for dish in plates], name, desk.memory.hinglish)
+    return (
+        said if len(plates) == many else f"{said} {phrases.only_so_many(len(plates), desk.memory.hinglish)}"
+    )
 
 
 async def _order_together(desk: Desk, named: list[tuple[str, int | None]]) -> str:

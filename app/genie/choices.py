@@ -81,6 +81,12 @@ _KEEPS = re.compile(  # "no, keep what I had"
 )
 
 
+_THAT_MANY = re.compile(  # "2 x Vada Pav, for ₹340. Shall I make it 2?", "ok get those"
+    r"^(?:(?:ok(?:ay)?|yes|yeah|fine|sure|great|cool|nice|perfect|haan|then|so|just)\W+)*(?:i'll |i want |let's )?"
+    r"(?:add|take|get|give|have|order|do|make it|send)?(?: me)? ?(?:them|those|these|that many|as many(?: as (?:that|possible|fit))?|itne|utne)(?: hi| all)?\W*(?:then|please|kar do|de do)?\W*$"
+)
+
+
 def takes_it(message: str) -> bool:
     return bool(_TAKE_IT.search(message.lower()))
 
@@ -138,7 +144,8 @@ def choice(message: str, offered: list[dict]) -> int | None:
     if takes_it(text) or leaves_it_to_you(text) or _MAKE_IT_TWO.fullmatch(text):
         return first_choice(offered)
     only_how_many = quantity(text) and not says_more(text, offered) and not food_words(text)
-    if len(offered) == 1 and (THE_OTHER.search(text) or only_how_many):
+    that_many = _THAT_MANY.search(text) and "?" not in text
+    if len(offered) == 1 and (THE_OTHER.search(text) or only_how_many or that_many):
         return 0  # "get 3", of the one dish on screen
     if (
         only_how_many and which_option(text) is None

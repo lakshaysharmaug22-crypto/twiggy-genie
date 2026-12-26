@@ -290,6 +290,14 @@ def picked_together(dishes: list[tuple[dict, int]], place: str, hinglish: bool) 
     return f"{names} {place} se mil gaya." if hinglish else f"I picked {names} from {place}."
 
 
+def only_one_kind(hinglish: bool) -> str:
+    return "Alag alag nahi mile." if hinglish else "I found only one kind."
+
+
+def only_so_many(kinds: int, hinglish: bool) -> str:
+    return f"Ek jagah {kinds} hi alag mile." if hinglish else f"One place has only {kinds} different ones."
+
+
 def one_at_a_time(hinglish: bool) -> str:
     if hinglish:
         return "Yeh alag restaurants se hain, aur ek order ek hi restaurant se aata hai. Pehle kaunsa?"
@@ -433,6 +441,22 @@ def contains(lines: list[dict], allergens: Sequence[str], hinglish: bool) -> str
 def one_plate(lines: list[dict], hinglish: bool) -> str:
     prices = ", ".join(f"{line['name']} {rupees(line['unit_price'])}" for line in lines)
     return f"Ek plate: {prices}." if hinglish else f"One plate: {prices}."
+
+
+def how_many_fit(line: dict, many: int, limit: int, hinglish: bool) -> str:
+    """ "How many can I get for 400?" It asks, unless that is how many there are."""
+    name, price, asks = line["name"], line["unit_price"], many and many != line["quantity"]
+    if not many:
+        return (
+            f"Ek {name} {rupees(price)} ka hai, {rupees(limit)} mein nahi aayega."
+            if hinglish
+            else f"One {name} is {rupees(price)}, so {rupees(limit)} is not enough."
+        )
+    if hinglish:
+        said = f"{rupees(limit)} mein {many} x {name} aayenge, {rupees(many * price)} mein."
+        return f"{said} {many} kar doon?" if asks else said
+    said = f"{rupees(limit)} gets you {many} x {name}, for {rupees(many * price)}."
+    return f"{said} Shall I make it {many}?" if asks else said
 
 
 def per_head(cart: dict, people: int, hinglish: bool) -> str:

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.genie.amounts import Party, more, party, quantity
+from app.genie.amounts import Party, all_different, how_many_for, more, party, quantity
 from app.genie.choices import choice
 from app.genie.claims import without_budget_claims, without_questions, without_times, without_unknowns
 from app.genie.edits import amounts
@@ -67,6 +67,44 @@ from app.genie.words import (
 from app.services.catalog import base_name, split_words
 
 INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_text())
+
+
+@pytest.mark.parametrize(
+    ("message", "rupees"),
+    [
+        ("how many can i get for 400", 400),
+        ("How many plates can I get in 600 rupees?", 600),
+        ("how many for ₹1000", 1000),
+        ("400 mein kitne aayenge", 400),
+        ("kitne milenge 500 rupaye mein", 500),
+        ("how many for 10 people?", None),
+        ("how many can you deliver in 30 minutes", None),
+        ("how many calories in 100 grams", None),
+        ("how many pieces do I get for 170", None),
+        ("how many restaurants are open", None),
+    ],
+)
+def test_how_many_for(message, rupees):
+    assert how_many_for(message) == rupees
+
+
+@pytest.mark.parametrize(
+    ("message", "kinds"),
+    [
+        ("three different snacks please", (3, "snacks")),
+        ("can I get 2 different dosas for me and my wife", (2, "dosas")),
+        ("3 types of biryani under 1000", (3, "biryani")),
+        ("2 different kinds of veg rolls", (2, "veg rolls")),
+        ("3 different south indian dishes under 700", (3, "south indian dishes")),
+        # these say more, so the model reads them
+        ("two different dishes, one spicy and one mild", None),
+        ("two different curries and rice", None),
+        ("something from 2 different restaurants", None),
+        ("2 dosas", None),
+    ],
+)
+def test_all_different(message, kinds):
+    assert all_different(message) == kinds
 
 
 @pytest.mark.parametrize(

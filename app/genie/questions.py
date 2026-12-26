@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from app.genie import phrases
+from app.genie.amounts import how_many_for
 from app.genie.choices import ASKS, ELSE, THE_OTHER, best_by, of_those
 from app.genie.claims import without_questions
 from app.genie.desk import Desk
@@ -26,6 +27,7 @@ from app.genie.words import (
     several_options,
 )
 from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, read_allergens, unrecorded
+from app.rules.limits import MAX_QUANTITY
 from app.services.catalog import CUISINE_WORDS, base_name, split_words
 
 _FREE_ONES = re.compile(r"\b[a-z]+[ -]free (?:ones?|options?|versions?|things?)\b")  # "gluten free ones?"
@@ -289,7 +291,7 @@ _AROUND_ELSE = (
     | ELSE
 )
 _DISLIKE = re.compile(
-    r"^\W*(?:(?:no|nah|nope)\W+)*not (?:this|that|these|those|them|it)(?: ones?)?\W*$|"
+    r"^\W*(?:(?:no|nah|nope|that's|thats|that is|this is|it's)\W+)*not (?:this|that|these|those|them|it)(?: ones?)?\W*$|"
     r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|\b(?:had|tried) (?:this|that|it|these|them)\b|"
     r"\bnot (?:really )?(?:feeling|into|craving) (?:it|this|that|these|those)\b|\b(?:boring|bored|yuck|eww?|gross|nothing special)\b|^\W*(?:hmm+\W+)?meh\W*$|\b(?:yeh?|woh?) nahi\b"
 )
@@ -521,6 +523,22 @@ _ELSEWHERE = re.compile(
     r"\b(?:different|another|other|not (?:from )?(?:this|that)) (?:restaurants?|places?|kitchens?)\b"
     r"|\b(?:kisi aur|dusre|doosre|dusri|doosri) (?:restaurant|jagah)\b"
 )
+
+
+@_when(lambda s: len(s.lines) == 1 and how_many_for(s.text) and not _asks_about_another(s))
+async def how_many_fit(desk: Desk, scene: Scene) -> str:
+    """ "How many can I get for 400?" A yes to the answer takes that many, and then the bill asks for its own yes."""
+    [line], limit = scene.lines, how_many_for(scene.text)
+    many = min(limit // line["unit_price"], MAX_QUANTITY)
+    if many and many != line["quantity"]:
+        [dish] = await _on_menu(desk, [line])
+        place = {
+            "restaurant_id": desk.hands.cart_restaurant,
+            "restaurant_name": desk.hands.cart["restaurant_name"],
+        }
+        desk.offer([dish | place], line["dish_id"])
+        desk.memory.many = many
+    return phrases.how_many_fit(line, many, limit, desk.memory.hinglish)
 
 
 @_when(lambda s: s.lines and _ONE_PLATE.search(s.text))

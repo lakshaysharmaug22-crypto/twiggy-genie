@@ -1155,6 +1155,78 @@ def test_not_that_something_with_paneer(talk):
     assert not before & {catalog.base_name(dish["name"]) for dish in shown}
 
 
+@pytest.mark.parametrize("agrees", ["ok get those", "yes", "get that many", "add them", "haan"])
+def test_how_many_can_i_get_for_400(talk, agrees):
+    """It said that two fit, and then "ok get those" left one plate in the cart."""
+    in_mumbai = VEG | {"allergens": [], "city": "Mumbai", "budget": 400}
+    one, two, bill, order = talk(in_mumbai, "vada pav", "how many can i get for 400", agrees, "yes")
+    assert one.cart["lines"][0]["unit_price"] == 170
+    assert "2 x Vada Pav" in two.text and "₹340" in two.text and two.text.endswith("Shall I make it 2?")
+    assert not two.preview and not bill.order, "a yes to that question is not yet a yes to the order"
+    assert [line["quantity"] for line in bill.cart["lines"]] == [2] and bill.preview["total"] == 340
+    assert order.order
+
+
+@pytest.mark.parametrize(
+    ("asks", "answer", "plates"),
+    [
+        ("how many can i get for 100?", "₹100 is not enough", 1),
+        ("how many can i get for 200?", "gets you 1 x Vada Pav", 1),
+        ("500 mein kitne aayenge", "2 kar doon?", 1),
+    ],
+)
+def test_how_many_fit(talk, asks, answer, plates):
+    """The question alone changes nothing in the cart."""
+    in_mumbai = VEG | {"allergens": [], "city": "Mumbai", "budget": 400}
+    _, said, no = talk(in_mumbai, "vada pav", asks, "no")
+    assert answer in said.text
+    assert [line["quantity"] for line in (no.cart or said.cart)["lines"]] == [plates]
+
+
+def test_how_many_biryanis_for_1000(talk):
+    [reply] = talk(EVERYTHING | {"budget": 1200}, "how many chicken biryanis for 1000 rupees")
+    [line] = reply.cart["lines"]
+    assert line["quantity"] == 1000 // line["unit_price"] > 1 and reply.preview["total"] <= 1000
+
+
+@pytest.mark.parametrize(
+    ("user", "message", "kinds"),
+    [
+        ({"city": "Pune", "budget": 600}, "three different snacks please", 3),
+        ({"city": "Pune", "budget": 600}, "3 different snacks, please!", 3),
+        ({"city": "Pune", "budget": 600}, "do alag alag snacks chahiye", 2),
+        ({"city": "Bengaluru", "budget": 600}, "2 different dosas", 2),
+        ({"city": "Hyderabad", "budget": 1200, "diet": "nonveg"}, "2 different biryanis for us", 2),
+        ({"city": "Bengaluru", "budget": 600}, "6 different dosas", 2),  # nobody has more, and it says so
+    ],
+)
+def test_all_different(talk, user, message, kinds):
+    """ "Three different snacks" came as three plates of dabeli."""
+    [reply] = talk(VEG | {"allergens": []} | user, message)
+    names = {catalog.base_name(line["name"]) for line in reply.cart["lines"]}
+    assert len(names) == len(reply.cart["lines"]) == kinds and reply.preview
+    assert ("has only 2 different ones" in reply.text) == message.startswith("6")
+
+
+def test_only_one_kind(talk):
+    [reply] = talk(VEG | {"allergens": [], "city": "Chennai", "budget": 600}, "2 different idlis")
+    assert reply.cart["lines"][0]["quantity"] == 2 and "only one kind" in reply.text
+
+
+def test_not_that_spicy_right(talk):
+    """It asks. Without the model that once was a wish for a milder dosa."""
+    first, answer = talk(VEG | {"allergens": []}, "masala dosa", "not that spicy, right?")
+    assert "spice 2 of 5" in answer.text and answer.preview["total"] == first.preview["total"]
+
+
+def test_not_it_paneer(talk):
+    """The dal makhani stayed, and a paneer came on top."""
+    in_delhi = VEG | {"allergens": [], "city": "Delhi", "budget": 600}
+    _, other = talk(in_delhi, "dal makhani", "not it, paneer")
+    [line] = other.cart["lines"]
+    assert "Paneer" in line["name"]
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview
