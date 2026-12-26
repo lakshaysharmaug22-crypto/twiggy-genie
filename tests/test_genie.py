@@ -1391,6 +1391,39 @@ def test_order_from_there(talk):
     assert bill.cart["lines"][0]["dish_id"] == card.options[0]["dish_id"]
 
 
+@pytest.mark.parametrize(
+    "message",
+    [
+        "hmm i had that last night",
+        "my wife doesn't like it",
+        "he is allergic to it",
+        "thoda aur accha option",
+    ],
+)
+def test_not_that_dish(talk, message):
+    """What people say when they want another dish, without the model. The bill stayed, under "I didn't get that"."""
+    first, other = talk(EVERYTHING | {"city": "Mumbai"}, "chicken biryani", message)
+    old = catalog.base_name(first.cart["lines"][0]["name"])
+    assert other.options and old not in {catalog.base_name(dish["name"]) for dish in other.options}
+
+
+@pytest.mark.parametrize(
+    ("message", "says"),
+    [
+        ("wait what's the price again", "The total is"),
+        ("what's included", "spice"),
+        ("and the address?", "Mumbai"),
+        ("make it bigger", "how big a portion is"),
+        ("tomorrow", "can't hold an order"),
+        ("looks yummy", "Shall I place this order"),
+        ("thanks but no", "nothing was ordered"),
+    ],
+)
+def test_small_questions_under_a_bill(talk, message, says):
+    _, reply = talk(EVERYTHING | {"city": "Mumbai"}, "chicken biryani", message)
+    assert says in reply.text and "didn't get that" not in reply.text and not reply.order
+
+
 def test_only_one_kind(talk):
     [reply] = talk(VEG | {"allergens": [], "city": "Chennai", "budget": 600}, "2 different idlis")
     assert reply.cart["lines"][0]["quantity"] == 2 and "only one kind" in reply.text

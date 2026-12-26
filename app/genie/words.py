@@ -571,7 +571,7 @@ AROUND_YES = set(
     """.split()
 )
 _NO = re.compile(
-    r"^(?:(?:actually|ok(?:ay)?|oh|hmm+|sorry|no|wait|then)\W+)*"
+    r"^(?:(?:actually|ok(?:ay)?|oh|hmm+|sorry|no|wait|then|thanks|but)\W+)*"
     r"(?:no|nope|nah|nahi|nahin|cancel(?: it| that| this| the order| karo| kar ?do)?|stop|wait|not now|never ?mind|nvm|"
     r"(?:don't|do not)(?: (?:order|place|do|send)(?: (?:it|this|that|anything|the order))?(?: yet| now)?)?|nahi chahiye|(?:i(?:'ve| have)? )?changed my mind|"
     r"(?:leave|forget|skip|scrap) (?:it|this|that)|(?:fine|good) without (?:it|that)|nothing|no way|kuch nahi|mat karo|rehne do|chhodo|chodo)"
@@ -590,6 +590,7 @@ _PLAINER = (  # "check out", "ok order it for her", "good, order"
     (r"\bcheck out\b", "checkout"),
     (r"\b(order|send|book|place)( it)? for (?:her|him|them|us|everyone)\b", r"\1\2"),
     (r"^\W*(?:good|cool|nice)(?:[,.!]+| then| so| now) ?(?=(?:order|send|place it|book|ship|go)\b)", "ok "),
+    (r"^\W*(sure|yes|yeah|ok|okay|haan)[\s,.]+why not[\s.!]*$", r"\1"),
 )
 
 
@@ -693,7 +694,7 @@ def is_no(message: str) -> bool:
 
 SMALL_TALK = set(
     """
-    hmm hm um uh oh ah ok okay well hungry eat eating nice good better great tasty yummy delicious special whatever else different new
+    hmm hm um uh oh ah ok okay well look looks seem seems hungry eat eating nice good better great tasty yummy delicious special whatever else different new
     hello hi hey genie namaste favourite favorite can could would will should like love have having got
     let lets just really very quickly soon kuch accha acha achha khana khaana bhook lagi lag rahi
     raha hai hain mujhe mujhko chahiye do dedo de karo kar kardo mangwa mangao mangwao manga bhej

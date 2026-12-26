@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 
 from app.genie import phrases
-from app.genie.amounts import COUNT, how_many_for
+from app.genie.amounts import COUNT, SOMEONE, how_many_for
 from app.genie.choices import ASKS, ELSE, THE_OTHER, best_by, of_those
 from app.genie.claims import without_questions
 from app.genie.desk import Desk
@@ -228,7 +228,7 @@ _MY_PROFILE = re.compile(
     r"^(?!.*\bcan (?:i|we|he|she) (?:eat|have|order|get)\b)(?:"
     r"\b(?:what|which|kya)\b.*\b(?:my|mera|meri) (?:address|budget|diet|allerg\w+|profile)\b|"
     r"\bwhere (?:will|do|are|is) (?:you|it|this|they) (?:be )?(?:deliver\w*|going|sen[dt])\b|"
-    r"^\W*(?:my |the |delivery )*address\W*$|\bam i allergic\b|\bdo i have (?:any )?allerg\w+\b)"
+    r"^\W*(?:(?:and|so|what(?:'?s| is)|which|my|the|delivery)\W+)*address\W*$|\bam i allergic\b|\bdo i have (?:any )?allerg\w+\b)"
 )
 
 
@@ -300,14 +300,14 @@ _AROUND_ELSE = (
         any of one show give find get me something anything some choice choices option options dish dishes what are there have
         without skip forget except than i've had tried already before yesterday last week recently
         you got is please plz then can see kuch dikhao batao chahiye they the a feeling really into craving meh ye yeh wo woh
-        kya hai h hain convinced impressed boring bored yuck ew eww gross nothing special too so bit kinda sounds looks that's it's
+        kya hai h hain thoda accha acha achha ate night morning today lunch dinner evening convinced impressed boring bored yuck ew eww gross nothing special too so bit kinda sounds looks that's it's
         """.split()
     )
     | ELSE
 )
 _DISLIKE = re.compile(
     r"^\W*(?:(?:no|nah|nope|that's|thats|that is|this is|it's)\W+)*not (?:this|that|these|those|them|it)(?: ones?)?\W*$|"
-    r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|\b(?:had|tried) (?:this|that|it|these|them)\b|"
+    r"\b(?:don'?t|do not) (?:like|want) (?:this|that|it|these|them|any)\b|\b(?:had|tried|ate) (?:this|that|it|these|them)\b|"
     r"\bnot (?:really )?(?:feeling|into|craving) (?:it|this|that|these|those)\b|\b(?:boring|bored|yuck|eww?|gross|nothing special)\b|^\W*(?:hmm+\W+)?meh\W*$|\b(?:yeh?|woh?) nahi\b"
 )
 
@@ -335,8 +335,16 @@ def _only_not(scene: Scene) -> str:
     return unwanted if scene.lines and around <= _AROUND_ELSE else ""
 
 
+_NOT_FOR_THEM = re.compile(  # "my wife doesn't like it", "he is allergic to it"
+    rf"^\W*(?:(?:but|no|sorry|hmm+|oh|wait)\W+)*(?:(?:my|the|our) {SOMEONE}s?|s?he|they|i)(?: (?:doesn't|does not|don't|do not|didn't|won't|will not|can't)"
+    r" (?:really )?(?:like|want|eat|have)|(?:'s|'m| is| am| are) allergic to) (?:it|this|that)\W*$"
+)
+
+
 def _wants_another(scene: Scene) -> bool:
     """Nothing but that: "something else", "any other options?", "nah i don't like that", "no dosa"."""
+    if _NOT_FOR_THEM.search(scene.text):
+        return True
     if unwanted := _only_not(scene):
         return line_meant(unwanted, scene.lines) is not None
     words = set(re.findall(r"[a-z']+", scene.text))
@@ -509,7 +517,7 @@ _TOTAL = re.compile(
     r"^(?:(?:so|and|ok|what(?:'?s| is))\W+)*(?:the |my )?(?:(?:final|grand|full|whole|exact) )?(?:total|bill|amount)\b(?! of)"
 )
 _BILL = re.compile(  # the total and the time are on it
-    r"\btotal\b|\b(?:delivery|arrival) time\b|\bwhat(?:'?s| is) (?:the |its |your )?(?:price|cost|rate)\W*$|^(?:the |and )?(?:price|cost)\W*$|^(?:the |my )?(?:(?:final|full|whole|exact) )?(?:bill|amount)\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|are|for) (?:it|this|that|all|everything|both|these|those|them|the two)\b|"
+    r"\btotal\b|\b(?:delivery|arrival) time\b|\bwhat(?:'?s| is) (?:the |its |your )?(?:price|cost|rate)(?: again| now| please)*\W*$|^(?:the |and )?(?:price|cost)\W*$|^(?:the |my )?(?:(?:final|full|whole|exact) )?(?:bill|amount)\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|are|for) (?:it|this|that|all|everything|both|these|those|them|the two)\b|"
     r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|k[aei] (?:hai|h|hain)\b|ka hai|paisa|paise|rupaye|time|der)\b|^(?:(?:so|ok|okay|and)\W+)*how (?:much|many rupees|fast|quick|soon)(?: now| then| in all| in total| altogether| so far)*\W*$|\bhow (?:long|many min\w*)\b|"
     r"\bkab (?:tak )?(?:aa\w+|pahunch\w*|mil\w+|deliver\w*)\b|\bin time\b|\b(?:within|in|over|above|under) (?:my|the) budget\b|"
     r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come(?! with)|arrive|get here|be here)\b|"
@@ -544,7 +552,7 @@ _IN_IT = re.compile(
     r"can (?:i|he|she|they|my \w+) (?:eat|have))\b"
 )
 _FACT = re.compile(
-    r"\btell me (?:more |something )?about (?:it|this|that|these)\b|\bdescribe (?:it|this|that)\b|"
+    r"\btell me (?:more |something )?about (?:it|this|that|these)\b|\bincluded\b|\bdescribe (?:it|this|that)\b|"
     r"\b(?:(?:ok|okay|fine|good|alright|safe) for|spic\w+|teekha|tikha|fried|grilled|baked|veg|vegetarian|vegan|jain|meat|in it|inside|ingredients?|"
     r"kya hai (?:yeh?|woh?)|(?:yeh?|woh?) kya hai|is ?me(?:in)? kya)\b"
 )
@@ -790,7 +798,13 @@ async def contains(desk: Desk, scene: Scene) -> str:
     return f"{said} {phrases.without_it(len(menu[:2]), desk.memory.hinglish)}"
 
 
-@_when(lambda s: s.about_cart and (asks_about_it(s.text) or "tell me" in s.text) and _FACT.search(s.text))
+@_when(
+    lambda s: (
+        s.about_cart
+        and (asks_about_it(s.text) or re.search(r"\btell me\b|\bincluded\b", s.text))
+        and _FACT.search(s.text)
+    )
+)
 async def facts(desk: Desk, scene: Scene) -> str:
     return phrases.labels(scene.lines)
 

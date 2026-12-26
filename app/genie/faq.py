@@ -58,7 +58,7 @@ LATER = Topic(
         rf"(?<!by )(?<!before )\b{_CLOCK}(?! (?:tak|se pehle))(?: (?:ko|ke baad|par|pe))?",
         r"\bfor (?:tomorrow|later)\b(?:'?s)?(?: (?:morning|afternoon|evening|night|breakfast|lunch|dinner))?",
         r"\btomorrow(?:'?s)? (?:morning|afternoon|evening|night|breakfast|lunch|dinner)\b",
-        r"\b(?:order|deliver|send|bring)(?: (?:it|this|them))? (?:later|tomorrow)\b",
+        r"\b(?:order|deliver|send|bring)(?: (?:it|this|them))? (?:later|tomorrow)\b|^\W*(?:tomorrow|kal)\W*$",
         r"\b(?:at|for|around|after) \d{1,2}[:.]\d{2}\b|\b(?:i|we)'?ll be (?:home|there|back|free) (?:in|by|at|after)\b[^,.;!?]*",
         r"\bkal (?:subah|dopahar|shaam|raat|ke liye)\b",
     ),
@@ -118,7 +118,8 @@ PORTION = Topic(
         r"\b(?:an? )?half (?:a )?(?:plate|portion)s?\b(?: of\b| possible\b)?|\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) (?:big |large )?enough(?: for)?\b[^.!?]*",
         r"\b(?:is there |do you have )?(?:an? |the )?(?:bigger|larger|smaller) (?:one|portion|size|plate|serving)s?\b[^.!?]*",
         r"\bkitn[ei] log(?:on)? ke liye\b[^.!?]*|\bwhich\b[^.!?]*\bfilling\b[^.!?]*",
-        r"\btoo much (?:food )?for (?:me|one)\b(?:\W+smaller\b)?|^\W*smaller\W*$",
+        r"\btoo much (?:food )?for (?:me|one)\b(?:\W+smaller\b)?|^\W*smaller\W*$|"
+        r"\bmake it (?:bigger|larger|smaller)\b|^\W*(?:just |only )?(?:a )?half\W*$",
     ),
     "Restaurants don't tell me how big a portion is, so I count one plate for each person.",
     "Restaurant nahi batate ki plate kitni badi hai, isliye main har insaan ke liye ek plate ginta hoon.",
