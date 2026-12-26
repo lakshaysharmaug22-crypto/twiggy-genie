@@ -616,6 +616,16 @@ _CALLS_IT_OFF = re.compile(
 )
 
 
+_LEAVES = re.compile(
+    r"\b(?:leave|forget) it\b|\bnever ?mind\b|\bnvm\b|\bnot now\b|\bno,? (?:thanks|thank you)\b|\brehne do\b"
+)
+
+
+def is_leaving(message: str) -> bool:
+    """ "Ok leave it": they do not want another suggestion."""
+    return is_no(message) and bool(_LEAVES.search(message.lower()))
+
+
 def is_no(message: str) -> bool:
     text = " ".join(message.lower().replace("’", "'").split())
     return bool(_NO.match(text) or ("?" not in text and _CALLS_IT_OFF.search(text)))

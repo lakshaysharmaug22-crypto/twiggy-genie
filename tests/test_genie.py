@@ -1125,6 +1125,51 @@ def test_a_dish_that_takes_the_place_of_eight_comes_eight_times(site, make_user,
     assert [(line.dish_id, line.quantity) for line in run(carts.view, user).lines] == [("D0001", 8)]
 
 
+def test_an_answer_above_the_bill_is_never_lost(site, make_user, run):
+    """ "Do you have sushi?" once got the bill and nothing else: the model had answered with a question, and only code
+    may ask there."""
+    user = make_user()
+    idli = call("add_to_cart", dish_id="D0005", reply="Idlis for you.")
+    _, _, memory = turn(site, user, "idli sambar", idli)
+    asked = Step("We have no sushi, but would you like some noodles?", [])
+    reply, _, memory = turn(site, user, "do you have sushi?", asked, memory=memory)
+    assert reply.startswith("We have no sushi. The total is")
+    reply, _, _ = turn(site, user, "and pizza?", Step("Would you like noodles?", []), memory=memory)
+    assert reply.startswith("Nothing in Bengaluru matches 'pizza'. The total is")
+
+
+def test_a_dish_that_the_model_recommends_can_be_taken(site, make_user, run):
+    """ "Chaat Hub 1 has a better one", it wrote above the bill, and "ok that one" ordered the dish on the bill."""
+    user = make_user()
+    _, _, memory = turn(site, user, "medu vada", call("add_to_cart", dish_id="D0005", reply="Idlis for you."))
+    look = call("search_restaurants", query="masala dosa")
+    advice = Step("The Masala Dosa is rated higher.", [])
+    _, _, memory = turn(site, user, "is there a better one?", look, advice, memory=memory)
+    assert {catalog.base_name(dish["name"]) for dish in memory.on_screen} == {"Masala Dosa"}
+    turn(site, user, "ok that one", AssertionError("no model is needed"), memory=memory)
+    [line] = run(carts.view, user).lines
+    assert catalog.base_name(line.name) == "Masala Dosa"
+
+
+def test_something_else_is_not_the_same_dish_from_next_door(site, make_user, run):
+    user = make_user()
+    run(carts.add, user, "D0005")
+    with db.tx() as conn:
+        name = conn.execute("select name from dishes where id = 'D0005'").fetchone()["name"]
+        [other] = (
+            conn.execute(
+                "select id from dishes where split_part(name, ' (', 1) = %s and id <> 'D0005'"
+                " and restaurant_id = (select restaurant_id from dishes where id = 'D0005') limit 1",
+                (catalog.base_name(name),),
+            )
+            .fetchone()
+            .values()
+        )
+    same = call("add_to_cart", dish_id=other, replace_dish_id="D0005", reply="Here you go.")
+    _, script, _ = turn(site, user, "something with lots of veggies", same)
+    assert script.results[0]["error"] == "SAME_DISH"
+
+
 def test_a_swap_that_names_both_dishes_needs_no_model(site, make_user, run):
     """ "Change the rice to dal makhani": the model once kept the rice and took out the paneer."""
     user = make_user()

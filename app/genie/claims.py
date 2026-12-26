@@ -15,12 +15,15 @@ _CLAIMS_ORDER = re.compile(
 
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 _UNKNOWN = re.compile(  # health, how it is cooked, and money that goes back
-    r"\b(?:diabet\w*|sugar|protein|calori\w*|carbs?|nutriti\w*|low[- ]fat|cholesterol|blood pressure|stomach|digest\w*|"
+    r"\b(?:diabet\w*|(?:low|no|less|little|free)\b[^.!?]{0,12}\bsugar|sugar[- ]?free|protein|calori\w*|carbs?|nutriti\w*|low[- ]fat|cholesterol|blood pressure|stomach|digest\w*|"
     r"fever|immunity|healthy (?:for|choice)|(?:is|are|it's|completely|perfectly) safe|fresh(?:ly)? (?:made|cooked|prepar\w+)|(?:made|cooked|prepar\w+) (?:it )?fresh(?:ly)?|"
-    r"hygien\w*|preservatives?|halal|refund\w*|payment method)\b",
+    r"hygien\w*|preservatives?|halal|refund\w*|payment method|most people|crowd[- ]pleaser|best ?sell\w*|(?:customer|everyone's) favou?rite)\b",
     re.IGNORECASE,
 )
-_SAYS_NO = re.compile(r"\b(?:can't|cannot|can not|don't|do not|doesn't|no)\b", re.IGNORECASE)
+_SAYS_NO = re.compile(
+    r"\b(?:can't|cannot|can not|don't|do not|doesn't|no(?! (?:added |extra )?(?:sugar|fat|calories|cholesterol|preservatives)))\b",
+    re.IGNORECASE,
+)
 
 
 def says_why_not(text: str) -> bool:
@@ -44,15 +47,41 @@ _IN_BUDGET = re.compile(
 )
 
 
+_THEN_ASKS = re.compile(
+    r"[,;]?\s*(?:\b(?:but|so|and)\s+)?\b(?:(?:would|do|can|could|shall|should|may) (?:you|i|we)|(?:how|what) about|want (?:me|to)|which)\b[^?]*\?$",
+    re.IGNORECASE,
+)
+_A_STATEMENT = re.compile(
+    r"^(?!(?:since|as|if|because|when|while|for)\b).*\b(?:is|are|has|have|no|not|nothing|\w+n't|it's|that's)\b",
+    re.IGNORECASE,
+)
+
+
 def without_questions(text: str) -> str:
-    """When code asks "shall I place this order?", nothing else may ask: a plain yes must have one meaning."""
-    return " ".join(s for s in _SENTENCE.split(text) if not s.endswith("?"))
+    """When code asks "shall I place this order?", nothing else may ask: a plain yes must have one meaning.
+
+    Of "We have no sushi, but would you like noodles?" the first half stays. It once left nothing but the bill.
+    """
+    kept = []
+    for sentence in _SENTENCE.split(text):
+        if sentence.endswith("?"):
+            said = _THEN_ASKS.sub("", sentence)
+            sentence = f"{said}." if "?" not in said and _A_STATEMENT.search(said) else ""
+        kept.append(sentence)
+    return " ".join(filter(None, kept))
 
 
 def without_times(text: str) -> str:
-    """The bill under it says when the food arrives, so ", arriving in 28 minutes" would be there twice."""
-    cut = _WHEN.sub("", text.replace("’", "'"))
-    return re.sub(r"([.!?])\s*[.!?](?=\s|$)", r"\1", cut) if cut != text else text
+    """The bill under it says when the food arrives, so ", arriving in 28 minutes" would be there twice. In the middle
+    of a sentence it can stay: "This dosa and is easy to eat" was one that it once left behind."""
+
+    def cut(sentence: str) -> str:
+        found = _WHEN.search(sentence)
+        ends = found and re.match(r"\W*$|,", sentence[found.end() :])
+        return sentence[: found.start()] + sentence[found.end() :] if ends else sentence
+
+    text = text.replace("’", "'")
+    return " ".join(s for s in map(cut, _SENTENCE.split(text)) if re.search(r"\w", s))
 
 
 def without_budget_claims(text: str) -> str:
@@ -62,6 +91,8 @@ def without_budget_claims(text: str) -> str:
 
 def without_unknowns(text: str) -> str:
     """No tool knows this, so it would be made up: "good for your diabetes", "every order is freshly prepared"."""
+    text = re.sub(r"\bpopular (?=choice|pick|one\b)", "good ", text)
+    text = re.sub(r"\b(?:very |most |highly |really )?popular (?=[a-z])", "", text)
     return " ".join(s for s in _SENTENCE.split(text) if not _UNKNOWN.search(s) or _SAYS_NO.search(s))
 
 
@@ -104,6 +135,14 @@ def dishes_claimed(text: str, dishes: Iterable[str]) -> set[str]:
             found.add(name)
             said = re.sub(rf"\b{words}\b", " ", said)
     return found
+
+
+_BESIDE = re.compile(r"\b(?:alongside|along with|on top of|next to) (?:your|the)\b", re.IGNORECASE)
+
+
+def says_two(text: str) -> bool:
+    """ "I've added fried rice alongside your Manchurian", it once wrote, with only the rice in the cart."""
+    return bool(_BESIDE.search(text))
 
 
 def names_a_dish(text: str, dishes: Iterable[str]) -> bool:

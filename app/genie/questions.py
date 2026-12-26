@@ -262,7 +262,7 @@ _WANTS_IT = re.compile(
 _CHANGE = re.compile(
     r"^\W*(?:(?:please|can you|ok)\W+)*(?:change|replace|swap) (?:the |my |that |this )?[a-z]+(?: [a-z]+)?\W*$"
 )
-_LEFT_OUT = re.compile(r"\b(?:without|skip|no|forget|leave out)\b")
+_LEFT_OUT = re.compile(r"\b(?:without|skip|no|not(?! (?:fried|grilled))|forget|leave out)\b")
 
 
 def _only_not(scene: Scene) -> str:
@@ -388,7 +388,7 @@ _TOTAL = re.compile(r"^(?:(?:so|and|ok|what(?:'?s| is))\W+)*(?:the |my )?(?:tota
 _BILL = re.compile(  # the total and the time are on it
     r"\btotal\b|^(?:the |my )?bill\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
     r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how (?:much|many rupees)\W*$|\bhow long\b|"
-    r"\bkab (?:tak )?(?:aa\w+|pahunch\w*|mil\w+|deliver\w*)\b|"
+    r"\bkab (?:tak )?(?:aa\w+|pahunch\w*|mil\w+|deliver\w*)\b|\bin time\b|"
     r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come(?! with)|arrive|get here|be here)\b|"
     r"\bhow much (?:did you say|was (?:it|that))\b"
 )
@@ -406,7 +406,7 @@ _ONE_PLATE = re.compile(  # "how much is one?", with ten of them on the bill
 _WHOSE = re.compile(r"\bwhich\b.*\b(jain|veg|vegetarian|non[ -]?veg)\b")  # "which one is the jain one?"
 _WHY = re.compile(
     r"\bdo you (?:really )?recommend (?:it|this|that)\b|\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
-    r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bpopular\b|\b(?:how many|any|the|good) reviews?\b|\bpeople (?:say|think|like|order\w*|have ordered)\b|\bis (?:this|that|it) (?:the one|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
+    r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bpopular\b|\bwhich (?:one )?would you (?:eat|pick|choose|have|get|order|take)\b|\b(?:how many|any|the|good) reviews?\b|\bpeople (?:say|think|like|order\w*|have ordered|start|usually|normally)\b|\bis (?:this|that|it) (?:the one|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
 )
 _HOW_FAR = re.compile(
     r"\bhow (?:far|close|near)\b|\bdistance\b|\bwho (?:makes|made|cooks|sells) (?:it|this)\b|\bkitn[ai] (?:door|dur)\b|\bwhere is (?:the |this |that )?(?:restaurant|place|it from)\b|"
@@ -506,12 +506,16 @@ _IT = re.compile(
     r"\b(?:does|has|is) (?:it|this|that)\b|\bin (?:it|this|that)\b|\bis ?me(?:in)?\b|\bhai (?:kya|na)\b"
 )
 _NOT_FOR_JAINS = {"onion", "garlic", "aloo"}
+_LOOKS_FOR = re.compile(  # "anything with egg in it?" wants a dish
+    r"^\W*(?:(?:is there|do you have|have you got|got) )?(?:anything|something)\b|^\W*(?:got|do you have)\b"
+)
 
 
 @_when(
     lambda s: (
         s.not_labelled
         and ASKS.search(s.text)
+        and not _LOOKS_FOR.search(s.text)
         and ((s.lines and _IT.search(s.text)) or ((s.about_cart or s.offered) and _IN_IT.search(s.text)))
     )
 )
@@ -539,11 +543,6 @@ async def about_the_cards(desk: Desk, scene: Scene) -> str:
     if scene.allergens:
         return phrases.contains(scene.cards, scene.allergens, desk.memory.hinglish)
     return phrases.labels(scene.cards)
-
-
-_LOOKS_FOR = re.compile(
-    r"^\W*(?:anything|something|got|do you have)\b"
-)  # "anything with egg in it?" wants a dish
 
 
 @_when(

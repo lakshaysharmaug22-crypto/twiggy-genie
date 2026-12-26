@@ -105,7 +105,7 @@ def people(message: str) -> int | None:
     text = message.lower().replace("’", "'")
     if everybody := _ALL_OF_US.search(text):
         return _number(next(filter(None, everybody.groups())))
-    return _company(text)
+    return 2 if re.search(r"\b(?:we|us) both\b|\bboth of us\b", text) else _company(text)
 
 
 def quantity(message: str) -> int | None:
@@ -121,7 +121,7 @@ def quantity(message: str) -> int | None:
     for pattern in _HOW_MANY:
         if match := pattern.search(about_food):
             return _number(match[1])
-    if company := _company(text):
+    if company := people(text):
         return company
     return 2 if re.search(r"\bdouble (?:it|that)\b", text) or _DO_IS_TWO.search(text) else None
 

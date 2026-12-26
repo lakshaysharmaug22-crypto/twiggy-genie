@@ -74,7 +74,7 @@ async def _work(desk: Desk, message: str, aside: str | None, fix: str | None) ->
             )
             continue
         if not step.calls:
-            return _as_said(desk, _with_dishes(desk, step.text))
+            return _as_said(desk, _with_dishes(desk, step.text, message))
         if step.text:  # a remark on the way to a tool call; the trace already shows what is happening
             desk.emit("replace", {"text": ""})
         replies = [call.arguments.pop("reply", "") for call in step.calls]
@@ -128,10 +128,22 @@ def _first_calls(desk: Desk, message: str) -> list[ToolCall]:
     return calls
 
 
-def _with_dishes(desk: Desk, text: str) -> str:
+_ADVICE = re.compile(
+    r"\b(?:better|best|recommend|suggest|which|would you|start with|else|other|another|instead|similar|closest)\b"
+)
+
+
+def _with_dishes(desk: Desk, text: str, message: str) -> str:
     """Asked for a dessert in Mumbai, the model once wrote "here are some options" and showed none. So when it has
     searched and neither added nor offered a dish, what it writes about goes on screen, or else the best it found."""
-    if desk.hands.cart["lines"] or desk.hands.order_seen or desk.memory.waiting_for == "choice":
+    if desk.hands.order_seen or desk.memory.waiting_for == "choice":
+        return text
+    if desk.hands.cart["lines"]:
+        # "Chaat Hub 1 has a better one", it once wrote above the bill, and "ok that one" took the dish on the bill
+        have = {base_name(line["name"]) for line in desk.hands.cart["lines"]}
+        others = [d for d in _talked_about(desk, text) if d["can_order"] and base_name(d["name"]) not in have]
+        if others and not desk.edits and _ADVICE.search(message.lower()):
+            desk.offer(others[:3], _makes_room(desk, message))
         return text
     if dishes := _talked_about(desk, text) or different_dishes(desk.hands.last_search or []):
         desk.offer([dish for dish in dishes if dish["can_order"]][:3])
@@ -187,13 +199,13 @@ def _with_reply(tool: dict) -> dict:
     return tool | {"parameters": schema}
 
 
-def _in_its_place(desk: Desk, change: dict, leaves: str, message: str) -> None:
+def _in_its_place(desk: Desk, change: dict, leaves: str | None, message: str) -> None:
     """What the model forgets when one dish takes the place of another: which one goes, and how many plates it was."""
-    new = desk.hands.seen.get(change.get("dish_id"), {})
-    if new.get("restaurant_id") == desk.hands.cart_restaurant and new["dish_id"] != leaves:
+    new, lines = desk.hands.seen.get(change.get("dish_id"), {}), desk.hands.cart["lines"]
+    if leaves and new.get("restaurant_id") == desk.hands.cart_restaurant and new["dish_id"] != leaves:
         change.setdefault("replace_dish_id", leaves)
-    goes = change.get("replace_dish_id") or (change.get("start_new_cart") and leaves)
-    if (old := desk.line(goes)) and not quantity(message):
+    alone = lines[0]["dish_id"] if len(lines) == 1 and change.get("start_new_cart") else None
+    if (old := desk.line(change.get("replace_dish_id") or alone)) and not quantity(message):
         # eight gulab jamuns make room for eight brownies. It once put one in
         change["quantity"] = old["quantity"]
 
@@ -208,7 +220,7 @@ async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
         )
     if no := await _stopped(desk, call, message):
         return no
-    if call.name == "add_to_cart" and leaves:
+    if call.name == "add_to_cart":
         _in_its_place(desk, call.arguments, leaves, message)
     if call.arguments.get("replace_dish_id"):
         outcome = await exchange(desk, call.arguments, message)
@@ -303,12 +315,21 @@ def _other_cuisine(desk: Desk, change: dict, message: str) -> dict | None:
     return _no("OTHER_CUISINE", why)
 
 
+_SOMETHING = re.compile(
+    r"\b(?:something|anything)\b(?!.*\b(?:cheap|less|smaller|bigger|larger|faster|quicker))"
+)
+
+
 def _wish_missed(desk: Desk, change: dict, message: str) -> dict | None:
     """ "Something cheaper" was once swapped for a dish at the same price."""
-    leaving = change.get("replace_dish_id")
+    leaving = change.get("replace_dish_id") or (change.get("start_new_cart") and _makes_room(desk, message))
     old = desk.line(leaving)
     new = desk.hands.seen.get(change.get("dish_id"))
-    if not old or not new or not (wish := wish_not_met(message, new, old)):
+    if not old or not new:
+        return None
+    if _SOMETHING.search(message.lower()) and base_name(new["name"]) == base_name(old["name"]):
+        return _no("SAME_DISH", f"Not swapped: the user has a {old['name']} and wants something else.")
+    if not (wish := wish_not_met(message, new, old)):
         return None
     return _no(
         "NOT_WHAT_WAS_ASKED",

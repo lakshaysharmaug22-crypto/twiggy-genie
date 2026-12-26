@@ -36,6 +36,7 @@ from app.genie.claims import (
     dishes_claimed,
     is_supported,
     names_a_dish,
+    says_two,
     says_why_not,
     without_budget_claims,
     without_questions,
@@ -55,6 +56,7 @@ from app.genie.words import (
     diet_for_now,
     in_hinglish,
     is_greeting,
+    is_leaving,
     is_no,
     is_thanks,
     is_vague,
@@ -106,6 +108,7 @@ def decide(message: str, memory: Memory, cart_lines: list, past: Past) -> str:
         (not message, bill_or_ask),
         (bill_waits and yes, "place"),
         (bill_waits and no, "drop"),
+        (not cart_lines and is_leaving(message), "drop"),
         (picks, "accept"),
         # a yes with no preview waiting, so show one; and "ok add it", about a dish that is on the bill already
         (cart_lines and (yes or thanks or choices.takes_what_is_there(message, cart_lines)), "again"),
@@ -310,9 +313,9 @@ async def again(state: Turn, runtime: Node) -> dict:
 
 
 async def drop(state: Turn, runtime: Node) -> dict:
-    memory = runtime.context.memory
+    desk, memory = runtime.context, runtime.context.memory
     memory.waiting_for, memory.confirmation_id = "nothing", None
-    return {"say": phrases.dropped(memory.hinglish)}
+    return {"say": phrases.dropped(bool(desk.hands.cart["lines"]), memory.hinglish)}
 
 
 async def accept(state: Turn, runtime: Node) -> dict:
@@ -413,6 +416,9 @@ async def clarify(state: Turn, runtime: Node) -> dict:
     return {"say": greeting, "question": phrases.what_food(dishes, usual, memory.hinglish)}
 
 
+_OFFERS_TO_PLACE = re.compile(r"\b(?:place|order|confirm)\b[^.!?]*\?\W*$", re.IGNORECASE)
+
+
 async def work(state: Turn, runtime: Node) -> dict:
     desk, message = runtime.context, state["message"]
     choosing, desk.memory.waiting_for = desk.memory.on_screen, "nothing"
@@ -430,6 +436,8 @@ async def work(state: Turn, runtime: Node) -> dict:
         say = await plan(desk, message, state.get("lost", []))
     if choosing and choosing == desk.memory.offered and not desk.hands.cart["lines"]:
         desk.memory.waiting_for = "choice"  # nothing came of it, so "the second one" still means one of them
+    if desk.hands.cart["lines"] and _OFFERS_TO_PLACE.search(say):  # then there has to be a bill to say yes to
+        desk.hands.cart_changed = True
     nothing_shown = not desk.hands.cart["lines"] and not desk.memory.offered
     # then the next message is the answer, so act on it
     desk.memory.asked = say.endswith("?") and nothing_shown
@@ -564,6 +572,10 @@ async def answer(desk: Desk, message: str, pick: str | None = None) -> str:
     desk.said = say
     parts = filter(None, (result.get("note"), say, result.get("question")))
     reply = " ".join(dict.fromkeys(parts)) or phrases.help_text(hinglish)  # nothing twice
+    if desk.memory.on_screen and (
+        nobody_labels := unrecorded(listen(message).avoid)
+    ):  # a bill says so itself
+        reply = f"{reply} {phrases.only_by_name(nobody_labels, hinglish)}"
     if desk.hands.last_message:  # it searched
         desk.memory.refused = "for this user's safety" in desk.hands.last_message
     if desk.hands.calls > 1:  # more than the look at the cart, so it is about something new
@@ -578,11 +590,13 @@ def _checked(desk: Desk, say: str, message: str) -> str:
     written = [message, *(text for who, text in desk.history if who == "user")]
     facts = hands.facts | amounts_in(written) | {SECOND_YES_ABOVE, desk.user.default_budget or 0}
     in_cart = {base_name(line["name"]) for line in hands.cart["lines"]}
-    say = without_unknowns(say) or (ONLY_THE_MENU.say("", hinglish) if say else "")
+    known = without_unknowns(say)
+    say = known or (ONLY_THE_MENU.say("", hinglish) if say and choices.ASKS.search(message.lower()) else "")
     made_up = (
         not is_supported(say, facts, hands.order_seen)
         or (claims_removal(say) and not _something_left(hands))
         or (desk.edits and not dishes_claimed(say, hands.dishes_seen) <= in_cart)
+        or (desk.edits and len(hands.cart["lines"]) == 1 and says_two(say))
     )
     if made_up:
         return phrases.cart_now(hands.cart, hinglish)
@@ -603,7 +617,11 @@ def _something_left(hands: Hands) -> bool:
 
 def _above_the_bill(desk: Desk, say: str) -> str:
     """The bill says the time, the budget and what to answer, so the sentence above it should not."""
-    say = without_times(without_questions(say))
+    say, why = without_times(without_questions(say)), phrases.reason(desk.why_not)
+    if (
+        why and not desk.edits and not says_why_not(say)
+    ):  # "do you have sushi?" once got the bill, and no answer
+        say = why
     if desk.memory.over_budget:
         say = without_budget_claims(say)
     if desk.edits and not names_a_dish(say, [line["name"] for line in desk.hands.cart["lines"]]):

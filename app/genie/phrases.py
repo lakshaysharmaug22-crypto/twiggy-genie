@@ -35,7 +35,7 @@ def ask_to_place(
         preview["cart"]["default_budget"],
         preview["cart"]["restaurant_name"],
     )
-    eta, twice, foods = preview["eta_minutes"], preview["needs_second_yes"], ", ".join(not_labelled)
+    eta, twice = preview["eta_minutes"], preview["needs_second_yes"]
     above, over_budget = [], preview["over_budget"] and not (limit and total <= limit)
     if hinglish:
         if over_limit:
@@ -46,9 +46,7 @@ def ask_to_place(
             f"Total {rupees(total)}, lagbhag {eta} minute mein aa jayega.",
             f"Yeh {' aur '.join(above)} hai." if above else "",
             f"{rupees(SECOND_YES_ABOVE)} se upar hai, isliye do baar confirm karna hoga." if twice else "",
-            f"Restaurant {foods} ka label nahi lagate, main sirf dish ke naam dekh sakta hoon. Unse pooch lijiye."
-            if foods
-            else "",
+            only_by_name(not_labelled, hinglish),
             f"{place} se order kar doon?",
         ]
     else:
@@ -60,12 +58,19 @@ def ask_to_place(
             f"The total is {rupees(total)} and it should arrive in about {eta} minutes.",
             f"That is {' and '.join(above)}." if above else "",
             f"It is also above {rupees(SECOND_YES_ABOVE)}, so I will ask you twice." if twice else "",
-            f"Restaurants do not label {foods}. I can only go by dish names, so please check with them."
-            if foods
-            else "",
+            only_by_name(not_labelled, hinglish),
             f"Shall I {'still ' if above else ''}place this order with {place}?",
         ]
     return " ".join(fact for fact in facts if fact)
+
+
+def only_by_name(foods: Sequence[str], hinglish: bool) -> str:
+    names = ", ".join(foods)
+    if hinglish and names:
+        return f"Restaurant {names} ka label nahi lagate, main sirf dish ke naam dekh sakta hoon. Unse pooch lijiye."
+    if names:
+        return f"Restaurants do not label {names}. I can only go by dish names, so please check with them."
+    return ""
 
 
 def costs_more(total: int, limit: int, hinglish: bool) -> str:
@@ -93,7 +98,13 @@ def placed(order: dict, hinglish: bool) -> str:
     return f"Done! Order {order['order_id']} is with {order['restaurant_name']}. I will post updates here."
 
 
-def dropped(hinglish: bool) -> str:
+def dropped(cart: bool, hinglish: bool) -> str:
+    if not cart:
+        return (
+            "Koi baat nahi. Bhook lage toh bataiye."
+            if hinglish
+            else "No problem. Tell me when you're hungry."
+        )
     if hinglish:
         return "Theek hai, kuch order nahi kiya. Cart waisa hi hai, kya badalna hai?"
     return "Okay, nothing was ordered. Your cart is still here. What should I change?"

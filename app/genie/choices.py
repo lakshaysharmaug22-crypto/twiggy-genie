@@ -3,7 +3,7 @@
 import math
 import re
 
-from app.genie.amounts import more, quantity
+from app.genie.amounts import COUNT, more, quantity
 from app.genie.edits import line_meant, says_more
 from app.genie.foods import dishes_named, food_words
 from app.genie.words import (
@@ -25,7 +25,7 @@ _BY = [
         max,
         re.compile(
             r"\b(?:best|highest|top|better)\b(?:[ -]?(?:rat\w+|review\w*))?|\b(?:recommend|suggest)\b|"
-            r"\b(?:would|do) you (?:pick|choose|take|prefer)\b"
+            r"\b(?:would|do) you (?:pick|choose|take|prefer)\b|\bwhich (?:one )?would you (?:eat|have|order|go for)\b"
         ),
     ),
     ("price", max, re.compile(r"\b(?:most expensive|costliest|priciest)\b")),
@@ -57,6 +57,11 @@ THE_OTHER = re.compile(r"\bthe other(?: one| dish)?\W*(?:please|then|instead)?\W
 
 _TURNS_DOWN = re.compile(  # "leave the vada" does not take it
     r"\W*(?:(?:ok|okay|no|please|actually)\W+)*(?:leave|forget|remove|delete|drop|reset|change the)\b"
+)
+
+
+_MAKE_IT_TWO = re.compile(
+    rf"\W*(?:(?:ok|okay|yes|cool|fine)\W+)*make (?:it|that) {COUNT}\W*(?:then|please)?\W*"
 )
 
 
@@ -101,7 +106,7 @@ def choice(message: str, offered: list[dict]) -> int | None:
     text = message.lower().replace("’", "'").strip()
     if not offered or _TURNS_DOWN.match(text):
         return None
-    if takes_it(text) or leaves_it_to_you(text):
+    if takes_it(text) or leaves_it_to_you(text) or _MAKE_IT_TWO.fullmatch(text):
         return 0
     if len(offered) == 1 and (THE_OTHER.search(text) or (quantity(text) and not says_more(text, offered))):
         return 0  # "get 3", of the one dish on screen
