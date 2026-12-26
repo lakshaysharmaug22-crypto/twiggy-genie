@@ -20,7 +20,7 @@ trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 1. Send the message that is already there. A bill prints next to the chat, and Genie asks before ordering.
 2. "make it two", then "swap it for something less spicy".
-3. "yes". The order starts moving. "Skip ahead" jumps the delivery simulator to the next stage.
+3. "yes". The order starts moving. "Skip to next step" moves the delivery simulator on.
 4. "my usual please". Asha has ordered the same dosa twice before.
 
 Then try to break it:
