@@ -17,8 +17,10 @@ from app.genie.planner import (
     changes_asked_for,
     cheaper,
     exchange,
+    is_turned_down,
     new_dish,
     sort_by,
+    turned_down,
     wants_food,
     wants_other_dish,
     wish_not_met,
@@ -292,7 +294,7 @@ async def _stopped(desk: Desk, call: ToolCall, message: str) -> dict | None:
             return _no("SAME_SEARCH", "You just searched for exactly this. Drop a filter.")
         desk.searched.add(words)
     if call.name == "add_to_cart":
-        checks = (_only_asked, _only_close, _other_cuisine, _wish_missed)
+        checks = (_only_asked, _only_close, _other_cuisine, _turned_down, _wish_missed)
         checks += (_cart_would_go, _too_many, _done_already)
         return next(filter(None, (check(desk, call.arguments, message) for check in checks)), None)
     return None
@@ -340,6 +342,16 @@ _OTHER_SIZE = re.compile(
     r"\b(?:cheap\w*|less|lower|small(?:er)?|big(?:ger)?|larger?|combo|special|regular|size|portion|price|budget|expensive|"
     r"costly|under|below|fast\w*|quick\w*|soon\w*|rat(?:ed|ing))\b|\d"
 )
+
+
+def _turned_down(desk: Desk, change: dict, message: str) -> dict | None:
+    """ "Biryani, but not chicken or mutton", and it was a chicken biryani."""
+    name = desk.hands.seen.get(change.get("dish_id"), {}).get("name", "")
+    if not name or not is_turned_down(name, turned_down(message)):
+        return None
+    return _no(
+        "NOT_WANTED", f"Not added: the user does not want {name}. Pick another one, or say there is none."
+    )
 
 
 def _wish_missed(desk: Desk, change: dict, message: str) -> dict | None:

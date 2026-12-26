@@ -168,8 +168,8 @@ def about_you(user: User, hinglish: bool) -> str:
     return f"Your profile says: {', '.join(facts)}. I deliver to {user.address_line}."
 
 
-def fits_already(line: dict, hinglish: bool) -> str:
-    name = base_name(line["name"])
+def fits_already(lines: list[dict], hinglish: bool) -> str:
+    name = base_name(lines[0]["name"]) if len(lines) == 1 else "Cart" if hinglish else "Your cart"
     return f"{name} is hisaab se theek hai." if hinglish else f"{name} fits that already."
 
 

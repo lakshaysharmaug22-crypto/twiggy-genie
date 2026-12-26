@@ -113,6 +113,10 @@ INTENTS = json.loads((Path(__file__).parent.parent / "data/intents.json").read_t
         ("my kid wants noodles, nothing spicy pls", Heard(max_spice=1)),
         ("I can't handle spice", Heard(max_spice=1)),
         ("teekha nahi chahiye", Heard(max_spice=1)),
+        ("teekhi mat dena", Heard(max_spice=1)),
+        ("I ordered 10 min ago", Heard()),  # not within ten minutes
+        ("mujhe pyaaz lehsun nahi chahiye", Heard(diet="jain")),
+        ("no milk eggs soy please", Heard(avoid=["dairy", "egg", "soy"])),  # it was the milk only
         ("I have 200 rupees. feed me", Heard(max_total=200)),
         ("not more than 250 bucks", Heard(max_total=250)),
         ("nothing above ₹500", Heard(max_total=500)),
@@ -769,7 +773,7 @@ def test_every_word_on_a_menu_is_known():
         ("are you there?", HERE, ""),
         ("start a group order", FRIENDS, ""),
         ("show me someone else's orders", OTHER_PEOPLE, ""),
-        ("how do I make paneer butter masala at home?", RECIPE, "paneer butter masala"),
+        ("how do I make paneer butter masala at home?", RECIPE, "paneer butter masala at home"),
         ("your app sucks, nothing works", SORRY, ""),
         ("half plate idli", PORTION, "idli"),
         ("I'm not allergic anymore", PROFILE, ""),
@@ -813,6 +817,8 @@ def test_some_questions_have_a_fixed_answer(message, topic, rest):
         ("party of 8, a mix of veg and non-veg", 8, {"veg": 4}),
         ("party of 6, half of us are veg, 1500 max", 6, {"veg": 3}),
         ("4 people, 1 jain", 4, {"jain": 1}),
+        ("ghar pe 3 log hai, ek veg khata hai", 3, {"veg": 1}),
+        ("my kid's birthday, 8 kids, one is jain", 8, {"jain": 1}),
         ("dinner for four with one vegetarian", 4, {"veg": 1}),
         ("3 veg meals and 1 chicken", 4, {"veg": 3}),
         ("one non veg meal and one jain meal", 2, {"jain": 1}),
@@ -856,6 +862,8 @@ def test_two_people_with_two_diets(message, differs, diet):
     ("typed", "meant"),
     [
         ("mke it 2, no penuts", "make it 2, no peanuts"),
+        ("I'm alergik to milk", "I'm allergic to milk"),  # and it was served
+        ("allergick to nuts, milk intolerent", "allergic to nuts, milk intolerant"),
         ("chnge it, no diary", "change it, no dairy"),
         ("that makes sense, I changed my mind", "that makes sense, I changed my mind"),
     ],
@@ -895,6 +903,9 @@ def test_where_a_rule_ends_and_a_dish_begins(message, avoid, dishes):
         "peanut allergy, milk too",
         "I'm allergic to peanuts and my son to milk",
         "no peanuts or even milk",
+        "peanut doodh nahi khata",  # it was the milk only
+        "no peanuts milk please",
+        "please keep out peanut milk",
         "peanut nahi, milk bhi nahi",
         "I'm allergic to peanuts and milk, dinner for two under 300, thanks",
     ],

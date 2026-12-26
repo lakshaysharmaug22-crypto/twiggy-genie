@@ -59,11 +59,17 @@ def each_their_own(message: str) -> bool:
     return bool(_EACH_THEIR_OWN.search(message.lower().replace("’", "'")))
 
 
+_WHOSE_DAY = re.compile(  # "my kid's birthday, 8 kids" are eight, and the kid is one of them
+    r"\bmy [a-z]+(?:'?s)? (?:birthday|b'?day|party|wedding|anniversary|place|house|home)\b"
+)
+
+
 def _company(text: str) -> int | None:
     """'dinner for me, my wife and two kids' -> 4. None when nobody eats with somebody else, or each has a dish of
     their own: "a dosa for me and an idli for my brother"."""
     if _EACH_THEIR_OWN.search(text):
         return None
+    text = _WHOSE_DAY.sub(" ", text)
     people, with_me, counted = 0, bool(_AND_ME.search(text)), False
     for who in _SOMEBODY.finditer(text):
         if who["many"]:
@@ -165,6 +171,18 @@ def more(message: str) -> int | None:
     return None
 
 
+_EAT_MILD = re.compile(
+    rf"\b{COUNT}(?: (?:of (?:us|them|these|those)|persons?|people|guests?|friends?|kids?|log))? (?:\w+n't|does not|do not|cannot) "
+    r"(?:eat|like|have|handle|take|do|want)(?: (?:too|very|any|so))? spic[ey]\b"
+)
+
+
+def eat_mild(message: str) -> int:
+    """'one of us can't eat spicy' -> 1"""
+    found = _EAT_MILD.search(message.lower().replace("’", "'"))
+    return _number(found[1]) if found else 0
+
+
 def is_number(text: str) -> bool:
     """True for the "4" in "change it to 4", which sets an amount and does not swap a dish."""
     return bool(re.fullmatch(rf"(?:just |only )?{COUNT}(?: plates?)?[.!]?", text.strip()))
@@ -189,7 +207,7 @@ class Party:
 _KIND = r"(vegetarian|veg|jain|eggetarian)s?\b"  # a vegan needs more than a diet, so that counts for all
 _SOME_EAT = re.compile(
     rf"\b{COUNT}(?: (?:of|us|them|my|the|friends?|guests?|people|log|colleagues?|guys?|kids?|cousins?|roommates?))*"
-    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}| (?:\w+n't|do(?:es)? not) eat (?:meat|non ?-?veg)\b| (?=vegetarian){_KIND}| {_KIND}(?= (?:meals?|people|persons?)\b)|(?<=\d) {_KIND}(?=(?: (?:meals?|plates?|people|food|wal[ei]|log))?(?: ?(?:$|[,.;!?&]|and\b|aur\b|\d))))"
+    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}|(?: (?:banda|bande|log|jan[ae]|dost))? {_KIND}(?= (?:khat[aei]|hai|hain|hi khat[aei])\b)| (?:\w+n't|do(?:es)? not) eat (?:meat|non ?-?veg)\b| (?=vegetarian){_KIND}| {_KIND}(?= (?:meals?|people|persons?)\b)|(?<=\d) {_KIND}(?=(?: (?:meals?|plates?|people|food|wal[ei]|log))?(?: ?(?:$|[,.;!?&]|and\b|aur\b|\d))))"
 )
 
 

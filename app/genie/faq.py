@@ -335,7 +335,7 @@ STARS = Topic(
 RECIPE = Topic(
     _any(
         r"\bhow (?:do|to|can|should) (?:i |we |you |one )?(?:make|cook|prepare) (?!it\b|this\b|that\b|(?:the |my |an? )?(?:order|payment|change)s?\b)|\b(?:the |a )?recipe (?:for|of) (?=[a-z])|"
-        r"\b(?:at|from) home(?=\W*\?)|\brecipes?\b",
+        r"\brecipes?\b",
     ),
     "I have no recipes, but I can order it for you.",
     "Recipe toh nahi hai, par main ise order kar sakta hoon.",

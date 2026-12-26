@@ -121,7 +121,8 @@ _TRACK = re.compile(
 )
 _MY_ORDER = re.compile(r"\b(?:show|view|see|check|what(?:'?s| is) in)\b.*\border\b")
 _CHANGE_IT = re.compile(
-    r"\b(?:change|edit|modify|update|add [a-z ]+ to) (?:my |the )?order\b|\b(?:change|edit|add)\b.*\bafter (?:(?:i|we) )?order(?:ing|ed)?\b"
+    r"\b(?:change|edit|modify|update|add [a-z ]+ to) (?:my |the )?order\b|\b(?:change|edit|add)\b.*\bafter (?:(?:i|we) )?order(?:ing|ed)?\b|"
+    r"\b(?:placed|made|ordered)\b.*\b(?:ago|already|earlier)\b.*\b(?:add|change|edit)\b"
 )
 _WHERE = re.compile(  # about the order, when there is nothing else on screen
     r"\bwhere(?:'s| is) (?:it|my|the)\b|^(?:(?:why|so|it's|its|it|is|that's|very|too|really|already|still|omg|ugh)?\W*)*late\b\W*(?:again|now|already)?\W*$|"
@@ -392,7 +393,7 @@ _TOTAL = re.compile(
 )
 _BILL = re.compile(  # the total and the time are on it
     r"\btotal\b|^(?:the |my )?(?:(?:final|full|whole|exact) )?(?:bill|amount)\b|\b(?:how much|what)\b.*\b(?:cost|pay|owe|bill)\b|\bhow much (?:is|for) (?:it|this|that|all|everything)\b|"
-    r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|ka hai|paisa|paise|rupaye|time|der)\b|^how (?:much|many rupees)\W*$|\bhow (?:long|many min\w*)\b|"
+    r"\bkitn[aei] (?:hua|huye?|ho ?gaya|hoga|k[aei] (?:hai|h|hain)\b|ka hai|paisa|paise|rupaye|time|der)\b|^how (?:much|many rupees)\W*$|\bhow (?:long|many min\w*)\b|"
     r"\bkab (?:tak )?(?:aa\w+|pahunch\w*|mil\w+|deliver\w*)\b|\bin time\b|\b(?:within|in|over|above|under) (?:my|the) budget\b|"
     r"\b(?:when )?(?:will|does|can) (?:it|this|they|(?:the |my )?food) (?:reach|come(?! with)|arrive|get here|be here)\b|"
     r"\bhow much (?:did you say|was (?:it|that))\b"
@@ -438,7 +439,7 @@ async def one_plate(desk: Desk, scene: Scene) -> str:
     return phrases.one_plate(scene.lines, desk.memory.hinglish)
 
 
-@_when(lambda s: s.lines and _PER_HEAD.search(s.text))
+@_when(lambda s: s.lines and _PER_HEAD.search(s.text) and not listen(s.text).max_price)
 async def per_head(desk: Desk, scene: Scene) -> str:
     plates = sum(line["quantity"] for line in scene.lines)
     people = desk.memory.table["people"] if desk.memory.table else plates
@@ -487,14 +488,14 @@ async def how_far(desk: Desk, scene: Scene) -> str:
 
 
 _HAS_MEAT = re.compile(  # "does it have chicken in it?", with an egg biryani on the bill
-    r"\b(?:does|has|is) (?:it|this|that)\b.*\b(?:meat|chicken|mutton|fish|beef|pork)\b|"
-    r"\b(?:meat|chicken|mutton|fish|beef|pork) in (?:it|this|that|there)\b"
+    r"\b(?:(?:does|has|is) (?:it|this|that)|(?:do|are) (?:they|these|those))\b.*\b(?:meat|chicken|mutton|fish|beef|pork)\b|"
+    r"\b(?:meat|chicken|mutton|fish|beef|pork) in (?:it|this|that|there|them|these|those)\b"
 )
 
 
-@_when(lambda s: s.lines and _HAS_MEAT.search(s.text))
+@_when(lambda s: (s.lines or s.offered) and _HAS_MEAT.search(s.text))
 async def has_meat(desk: Desk, scene: Scene) -> str:
-    return phrases.labels(scene.lines)
+    return phrases.labels(scene.lines or scene.offered)
 
 
 _HOURS = re.compile(

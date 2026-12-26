@@ -68,7 +68,7 @@ _FROM_TO = re.compile(  # "200 to 300 rupees", "20-30 minutes": the higher one i
 )
 _EACH = re.compile(r"^\s*(?:rs\.?|rupees?)?\s*(?:each|per (?:plate|dish|person|head)|a plate)\b")
 
-_MINUTES = re.compile(r"\b(\d{1,3})(?:[\s-]*(?:min|mins|minute|minutes)|m)\b")
+_MINUTES = re.compile(r"\b(\d{1,3})(?:[\s-]*(?:min|mins|minute|minutes)|m)\b(?! (?:ago|back|pehle|late)\b)")
 _HALF_HOUR = re.compile(r"\b(?:half an? hour|half hour|aadha ghanta|aadhe ghante)\b")
 _ONE_HOUR = re.compile(r"\b(?:an hour|one hour|1 hour|1 hr|ek ghanta|ek ghante)\b")
 _BY_CLOCK = re.compile(r"\b(?:by|before) (\d{1,2})(?:[:.](\d{2}))? ?(am|pm|o'?clock)\b")
@@ -78,7 +78,7 @@ _LONGEST_WAIT = 180  # minutes; no delivery takes that long, so a later time is 
 _MILD = re.compile(
     r"\b(?:not|no|non|nothing|never|without|zero|hates?|avoid|nobody|(?:any|every)thing (?:but|except)|(?<!at )least|minimal|\w+n't)[ -]"
     r"(?:(?!but\b|and\b|just\b|only\b|something\b|problem\b|issue\b|minds?\b|hold\b|enough\b)[a-z']+ ){0,3}spic[ey]\w*|\b(?:mild|bland)\b|"
-    r"\b(?:kam|bina) (?:teekha|tikha|mirchi?)|\b(?:teekha|tikha|spicy|mirchi?) (?:nahi|nahin|mat|na ho|kam)\b|"
+    r"\b(?:kam|bina) (?:tee?kh[aie]|tikh[aie]|mirchi?)|\b(?:tee?kh[aie]|tikh[aie]|spicy|mirchi?) (?:nahi|nahin|mat|na ho|kam)\b|"
     r"\blow spice\b|\bspic[ey]\w* is (?:a )?(?:no|not|bad|out)\b(?! (?:an? )?(?:problem|issue))|\b(?:spice|chill?i)[- ]free\b|\b(?:less|low) mirchi?\b|"
     r"\b(?:easy|light|sensitive|soft) (?:on|to|with) (?:the )?(?:spic\w+|chill?i(?:es)?|mirchi?|masala)\b|"
     r"\b(?:no|without|less|low) (?:red |green )?chill?i(?:es)?\b(?! (?:paneer|chicken))"
@@ -154,11 +154,13 @@ _AND = (
 )
 _ALLERGEN = rf"(?:{_any_of(*ALLERGEN_WORDS.values())})s?"
 _THING = rf"(?:any |the |tree[ -])?(?:{_any_of(*ALLERGEN_WORDS.values(), OTHER_FOODS)})s?"
-FOOD_LIST = rf"{_THING}(?:{_AND}{_THING})*"
+_ONE_MORE = rf"(?:{_ALLERGEN}|onions?|garlic)"
+# "No milk eggs please" is a list too. "No nuts egg biryani" is not
+FOOD_LIST = rf"{_THING}(?:{_AND}{_THING}|(?:\s+{_ONE_MORE})+(?=\s*(?:$|[,.;!?]|(?:please|pls|plz|thanks|and|or|aur|in|because|since)\b)))*"
 # "Peanut and egg allergy". But "butter chicken, egg allergy" wants the chicken, so only what restaurants label counts.
-_LIST_BEFORE = rf"(?:{_ALLERGEN}{_AND})*{_THING}"
+_LIST_BEFORE = rf"(?:{_ONE_MORE}(?:{_AND}|\s+))*{_THING}"  # "peanut kaju nahi khata" was only cashews once
 AVOIDS = (
-    r"\b(?:no(?: traces? of)?|neither|nor|without|avoid(?:s|ing)?|hates?|dislikes?|not a (?:big )?fan of|quit|banned|skip|bina|minus|zero|hold|leave out|away from|free (?:of|from)|"
+    r"\b(?:no(?: traces? of)?|neither|nor|without|avoid(?:s|ing)?|hates?|dislikes?|not a (?:big )?fan of|quit|banned|skip|bina|minus|zero|hold|(?:leave|keep) out|away from|free (?:of|from)|"
     r"cut(?:ting)? out|g[ai]ve(?:n)? up|(?:sensitive|reacts?(?: badly)?|anaphylactic) to|(?:i'm|i am|he's|she's|is) off|"
     r"(?:nothing|none|not)(?: that| which)? (?:with|ha[sv]e?|contain\w*|include\w*)|"
     r"(?:\w+n't|cannot|not|never)(?: ever| really)? (?:(?:allowed|supposed)(?: to (?:eat|have))?|eats?|have|contain|include|like|want|"
@@ -265,7 +267,7 @@ _DIETS: list[tuple[re.Pattern, Diet, list[str]]] = [
             rf"\b(?:\w+n't|not|never|cannot) (?:eat|have|touch|like|want) (?:any )?{_ONION_OR_GARLIC}|\ballergic to {_ONION_OR_GARLIC}|"
             rf"\b{_ONION_OR_GARLIC} (?:(?:and |or |aur |ya )?{_ONION_OR_GARLIC} )?(?:nahi|nahin|mat) (?:kha|chal)|"
             rf"\b(?:something|anything|food|kuch|khana|meal|lunch|dinner|dish(?:es)?) (?:without|with no|bina) {_ONION_OR_GARLIC}|"
-            rf"\b{_ONION_OR_GARLIC}[- ]free\b|\bbina {_ONION_OR_GARLIC} (?:ke|ka|ki|wala)\b"
+            rf"\b{_ONION_OR_GARLIC} (?:and |or |aur |ya )?{_ONION_OR_GARLIC} (?:nahi|nahin|mat)\b|\b{_ONION_OR_GARLIC}[- ]free\b|\bbina {_ONION_OR_GARLIC} (?:ke|ka|ki|wala)\b"
         ),
         "jain",
         [],
@@ -396,6 +398,11 @@ def wants_meat(message: str) -> bool:
     return bool(_MEAT.search(text)) and not listen(message).diet
 
 
+_ONE_BY_ONE = re.compile(
+    rf"\b({_ONE_MORE})\s+(?={_ONE_MORE}\b)(?<!peanut )(?<!tree )(?<!cashew )"
+)  # "milk eggs"
+
+
 def _diet_and_allergies(wishes: str, everything: str) -> dict:
     """An allergy counts wherever it is mentioned, also in a question. A diet has to be a wish."""
     diet: Diet | None = None
@@ -419,7 +426,11 @@ def _diet_and_allergies(wishes: str, everything: str) -> dict:
         for match in pattern.finditer(everything)
     ]
     also = r"^(?:(?:also|even|probably|to|no|any|all|the)\s+)+"
-    things = [re.sub(also, "", thing.strip()) for foods in named for thing in JOINED.split(foods)]
+    things = [
+        re.sub(also, "", thing.strip())
+        for foods in named
+        for thing in JOINED.split(_ONE_BY_ONE.sub(r"\1, ", foods))
+    ]
     avoid.extend(read_allergens([*things, *_allergic_to(everything)[0]]))
     if not avoid and _ALLERGIC.search(everything):
         avoid = [a for a in read_allergens([everything]) if a in KNOWN_ALLERGENS]
@@ -495,8 +506,8 @@ _ABOUT_A_PERSON = set(
         i'm im am we're are is has have having had been a an the my our me and or but with to of from please also too btw
         by way fyi note that just only strictly pure severe severely mild slight very really allergy allergies
         allergic allergen intolerant intolerance person family wife husband kid son daughter child mom mum dad friend
-        guest vegetarian veg jain vegan eggetarian eggless eat don't can't cannot do not never any all no hi hello hey
-        main mai mujhe hum hoon hu hun hain hai se bhi ko sirf add profile list remember
+        doctor told said says guest vegetarian veg jain vegan eggetarian eggless eat don't can't cannot do not never any all no hi hello hey
+        main mai mujhe hum hoon hu hun hain hai se bhi ko sirf add profile list remember chahiye khata khati khate dena dalna chalega chalta
         """
     )
 )
@@ -529,7 +540,7 @@ AROUND_YES = set(
     """
     please pls plz thanks thank you it the my this ye yeh order place get send book take give ship now go ahead for do sounds looks good theek thik sahi checkout
     hai kar kardo karo of course that that's it's works me all right again abhi bhai yaar i am i'm and
-    anyway convinced haha hehe lol choice pick i'll we'll is let's to mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice lovely thing sir boss buddy
+    anyway bas convinced haha hehe lol choice pick i'll we'll is let's to mangwa mangwao lo dijiye bhej bhejdo yahi then chalo on de nice lovely thing sir boss buddy
     """.split()
 )
 _NO = re.compile(
@@ -691,7 +702,7 @@ _YOUR_CALL = re.compile(
 
 
 _ANY_WILL_DO = re.compile(
-    r"\W*(?:(?:ok(?:ay)?|fine|sure|yeah|well)\W+)*(?:any(?:thing|one| one| of them)?|whatever|koi bhi)\W*"
+    r"\W*(?:(?:ok(?:ay)?|fine|sure|yeah|well)\W+)*(?:any(?:thing|one| one| of them)?|whatever|koi bhi)(?:\W+(?:ok(?:ay)?|fine|sure|then|works))*\W*"
 )
 
 

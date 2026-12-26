@@ -79,6 +79,7 @@ _SAME_AS = (
     ),
     (re.compile(r"\b([a-z]+(?: [a-z]+)?) ki jagah\b", re.I), r"swap \1 for"),
     (re.compile(r"\bmake the ([a-z]+(?: [a-z]+)?) an? (?=[a-z])", re.I), r"swap the \1 for "),
+    (re.compile(r"\bdo (log|bande|jan[ae]|dost)\b", re.I), r"2 \1"),
     (re.compile(r"\b(\w+) (banda|bande|log|dost) aur\b", re.I), r"\1 more \2"),  # "ek banda aur aa raha hai"
     (re.compile(r"\bplain (food|stuff|things|meals?)\b", re.I), r"mild \1"),
     (  # "something for my wife who's veg"
@@ -116,6 +117,9 @@ _SAME_AS = (
     (re.compile(r"\bsweeter\b", re.I), "sweet"),
     (re.compile(r"\btea[ -]?time\b", re.I), "evening"),
     (re.compile(r"\bgol gapp[ae]s?\b", re.I), "pani puri"),
+    (re.compile(r"\b[ae]l+[aei]r[gj]i(?:c|k|ck)\b", re.I), "allergic"),  # "alergik", "allergick"
+    (re.compile(r"\b[ae]l+[aei]r[gj](?:i|ee?)\b", re.I), "allergy"),
+    (re.compile(r"\bintol\w*nt\b", re.I), "intolerant"),
     (re.compile(r"\bmurgh? makhani\b", re.I), "butter chicken"),
     (re.compile(r"\b(idl[iy]) ([vw]ada)\b", re.I), r"\1 and \2"),  # two dishes that are named in one breath
     (re.compile(r"\b(daa?l|chole) (rice|chawal)\b", re.I), r"\1 and rice"),

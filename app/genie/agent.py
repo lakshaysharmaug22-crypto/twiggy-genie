@@ -29,7 +29,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from app.genie import choices, edits, phrases
-from app.genie.amounts import more, quantity
+from app.genie.amounts import eat_mild, more, quantity
 from app.genie.claims import (
     amounts_in,
     claims_removal,
@@ -136,6 +136,9 @@ async def hear(state: Turn, runtime: Node) -> dict:
     topics, message = fixed_answers(state["message"], memory.refused)
     _the_other_card(desk, message)
     message = _the_nearest_dish(desk, message)
+    plates = sum(line["quantity"] for line in desk.hands.cart["lines"])
+    if plates > (some := eat_mild(message)) > 0:  # one of the four plates, and not all of them
+        message = f"swap {some} of them for something less spicy"
     new = _remember(desk, message, state["message"])
     turn = await _at_once(desk, message, new, bool(state.get("pick")))
     if topics and is_yes(turn["message"]):  # "yes, get it sent to my office" is no yes to the bill as it is

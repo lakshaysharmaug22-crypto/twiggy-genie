@@ -28,7 +28,7 @@ WITH_A_BILL = {
     "place": "yes | ok | yesss | haan bhej do | order kar do bhai | chalo thik hai | chalo yahi de do | go | thank you, order it | alright then | "
     "order | nice, do it | checkout | yesss plsss order | awesome | sold | sari | good to go | sure thing | haan ye theek hai | "
     "good, please order | ok give this | "
-    "great, I'll take it | good choice, order it",
+    "great, I'll take it | good choice, order it | bas, order karo",
     "drop": "ok skip it | ok leave it | my mom is cooking after all, cancel it | nah | no thanks | cancel this | leave it | wait | don't order it | cancel kar do | changed my mind | nahi chahiye",
     # Changes of an amount, done at once
     "amount": "2 | no, 2 | make that 3 | we are three now | 3 instead of 1 | add another for my sister | one for me and one for my wife | remove dosa | start over | "
@@ -38,7 +38,7 @@ WITH_A_BILL = {
     "cancel one | take one off | reset | new order | forget it, let's start fresh",
     # Questions that code can answer
     "the_bill": "how long will it take | when will it reach | how much is it | will it reach before that? | kab tak aayega? | how many rupees? | "
-    "will that make it in time? | final bill? | how many minutes?",
+    "will that make it in time? | final bill? | how many minutes? | kitne ki hai?",
     "sooner": "is that the fastest you can do? | too slow | that's too long | anything quicker? | I can't wait that long | can it come sooner | FAST",
     "goes_with_it": "what goes well with this? | should I add something? | anything to go with it?",
     "contains": "isme nuts to nahi hai? | egg to nahi hai na? | is there any dairy in this? | are you sure it has no peanuts? | without egg right?",
@@ -47,6 +47,7 @@ WITH_A_BILL = {
     "per_head": "how much is that per person?",
     "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
+    "has_meat": "is that chicken? | does it have mutton in it?",
     "facts": "spicy level? | isme kya hai? | what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai | "
     "wait, before that, is it spicy? | kya hai yeh | that sounds good but is it spicy?",
     "not_in_it": "ok without coffee then | skip the naan | not biryani please",
@@ -58,14 +59,15 @@ WITH_A_BILL = {
     "elsewhere": "other restaurants? | not this restaurant | same thing from another restaurant",
     # The bill stays, with a fixed answer above it
     "again": "I'll have it | fine, I'll take the dosa | does it come with chutney? | can i pay later | hold on | i'll think about it | not yet | thanks | how many calories? | make it crispy please | can i pay cash | fine whatever | "
-    "how big is it? | is this enough for two people? | is it freshly made? | can i get my money back? | who is delivering it? | what's in the combo? | is it filling?",
+    "ok whatever, fine | how big is it? | is this enough for two people? | is it freshly made? | can i get my money back? | who is delivering it? | what's in the combo? | is it filling?",
     # Somebody has to choose, or to understand more
     "work": "forget the dosa, get me noodles | idli would be better | with a side of vada | too expensive | still too much | nope, too spicy | "
     "my wife wants something else | yes but no onion | i guess so | "
-    "is there anything with potato? | get it out | do i get it | get it right | i'm all good | also get it | make it large | one more thing | no changes | order both | make me 2 idlis | not fried though | and she's vegan | not that one, another dosa",
+    "too much, under 150 each | egg one? | veg then | mehngi hai, kuch aur | is there anything with potato? | get it out | do i get it | get it right | i'm all good | also get it | make it large | one more thing | no changes | order both | make me 2 idlis | not fried though | and she's vegan | not that one, another dosa",
 }
 WITH_CARDS = {
-    "accept 1": "make it two then | the vada | 2 vadas | first | yes | you decide | ok go with your pick | doesn't matter | any one | ok whatever | hmm ok give me the first | the one from sweet corner | the one with highest rating",
+    "accept 1": "cute. two of those | make it two then | the vada | 2 vadas | first | yes | you decide | ok go with your pick | doesn't matter | any one | ok whatever | hmm ok give me the first | the one from sweet corner | the one with highest rating",
+    "has_meat": "is that chicken? | are these fish?",
     "accept 2": "pani puri x 3 | number 2 | middle one | add the second to my cart | the cheapest | sabse sasta wala | i'll take the pani puri | can i get two of the second one",
     "accept 3": "ok rasmalai | rasmalai sounds good | option 3 | teesra wala do plate",
     "which_is_best": "which one is best? | which one do you recommend? | which would you pick? | which one would you eat?",
@@ -87,6 +89,7 @@ WITH_NOTHING = {
     "nothing_there": "empty the cart | what's in my cart? | total?",
     "who_is_open": "anything open late night? | how many restaurants are there?",
     "what_kitchens": "what cuisines do you have? | what kind of food can I order?",
+    "change_the_order": "I placed an order 10 min ago, can I add something?",
     "track": "where is my order? | it's late | kitni der lagegi?",
 }
 

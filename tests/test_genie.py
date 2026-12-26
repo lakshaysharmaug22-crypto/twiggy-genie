@@ -415,6 +415,33 @@ def test_anything_but_what_was_named(talk):
     assert not any("Biryani" in line["name"] for line in ask.preview["cart"]["lines"])
 
 
+def test_another_kind_of_the_same_dish(talk):
+    """ "Biryani, but not chicken or mutton" got a chicken biryani, and after it "egg one?" got fried rice."""
+    everything = {"diet": "nonveg", "allergens": [], "city": "Chennai", "budget": 700}
+    neither, egg, veg = talk(everything, "biryani, but not chicken or mutton", "egg one?", "veg then")
+    names = [reply.cart["lines"][0]["name"] for reply in (neither, egg, veg)]
+    assert all("Biryani" in name for name in names) and not {"Chicken", "Mutton"} & set(names[0].split())
+    assert "Egg" in names[1] and veg.cart["lines"][0]["veg_type"] == "veg"
+
+
+def test_a_meal_for_eight_stays_a_meal_for_eight(talk):
+    """ "Under 1500" after a meal for eight children showed three dishes, and "ok" ordered four plates."""
+    delhi = {"diet": "veg", "allergens": [], "city": "Delhi", "budget": 600}
+    [first, less] = talk(delhi, "something for my kid's birthday, 8 kids", "under 1000")
+    assert [sum(line["quantity"] for line in reply.cart["lines"]) for reply in (first, less)] == [8, 8]
+    assert less.preview["total"] <= 1000
+
+
+def test_one_of_four_eats_nothing_spicy(talk):
+    """ "One doesn't eat spicy" made all four plates mild, and threw the bill away."""
+    four, mild = talk(VEG | {"budget": 2000}, "4 masala dosas", "one of us doesn't eat spicy")
+    before, after = (
+        {line["dish_id"]: line["quantity"] for line in reply.cart["lines"]} for reply in (four, mild)
+    )
+    assert sum(after.values()) == sum(before.values()) == 4
+    assert sum(min(after.get(dish, 0), many) for dish, many in before.items()) == 3, "three plates stay"
+
+
 def test_how_long_after_an_order_is_about_that_order(talk):
     *_, answer = talk(VEG, "masala dosa", "yes", "how long till it's here?")
     assert "minutes to go" in answer.text
@@ -1403,6 +1430,18 @@ def test_something_cheaper_has_to_be_cheaper(site, make_user, run):
     assert script.results[1]["error"] == "NOT_WHAT_WAS_ASKED"
     assert [line.dish_id for line in run(carts.view, user).lines] == ["D0020"]
     assert reply.startswith("This one costs less. Your cart now has 1 x Masala Dosa (Combo).")
+
+
+def test_the_model_cannot_add_what_was_turned_down(site, make_user, run):
+    """ "Biryani, but not chicken or mutton", and it was a chicken biryani."""
+    user = make_user(city="Chennai")
+    with db.tx() as conn:
+        place = conn.execute("select restaurant_id from dishes where id = 'D0887'").fetchone()
+    found = call("get_menu", restaurant_id=place["restaurant_id"])
+    chicken = call("add_to_cart", dish_id="D0887", reply="A lovely biryani.")
+    _, script, _ = turn(site, user, "biryani, but not chicken or mutton", found, chicken)
+    assert script.results[-1]["error"] == "NOT_WANTED"
+    assert not any({"Chicken", "Mutton"} & set(line.name.split()) for line in run(carts.view, user).lines)
 
 
 def test_a_model_that_ignores_the_limit_twice_is_overruled(site, make_user, run):

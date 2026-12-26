@@ -30,7 +30,11 @@ _BY = [
     ),
     ("price", max, re.compile(r"\b(?:most expensive|costliest|priciest)\b")),
     ("price", min, re.compile(r"\b(?:cheap(?:er|est)?|(?:least|less) expensive|lowest price|sast[aei])\b")),
-    ("eta_minutes", min, re.compile(r"\b(?:fast(?:er|est)?|quick(?:er|est)?|soonest)\b")),
+    (
+        "eta_minutes",
+        min,
+        re.compile(r"\b(?:fast(?:er|est)?|quick(?:er|est)?|soonest|(?:shortest|least|less) (?:time|wait))\b"),
+    ),
     ("spice_level", max, re.compile(r"\b(?:spicier|spiciest|(?:most|more|the) spicy|hottest)\b")),
     ("spice_level", min, re.compile(r"\b(?:milder|mildest|the mild|(?:least|less) spicy)\b")),
 ]
@@ -60,8 +64,8 @@ _TURNS_DOWN = re.compile(  # "leave the vada" does not take it
 )
 
 
-_MAKE_IT_TWO = re.compile(
-    rf"\W*(?:(?:ok|okay|yes|cool|fine)\W+)*make (?:it|that) {COUNT}\W*(?:then|please)?\W*"
+_MAKE_IT_TWO = re.compile(  # "cute. two of those"
+    rf"(?:.*\W)?(?:make (?:it|that) {COUNT}|{COUNT} of (?:those|them|these|that|it))\W*(?:then|please|pls)?\W*"
 )
 
 
