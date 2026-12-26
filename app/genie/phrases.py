@@ -27,9 +27,11 @@ def ask_to_place(
     over_limit: int | None = None,
     not_labelled: Sequence[str] = (),
     limit: int | None = None,
+    late: int | None = None,
 ) -> str:
     """Every fact the user should know before saying yes, then the question. `limit` is the one they gave for this
-    order. Someone who says "I have 1000 today" need not hear that this is above their usual 500."""
+    order. Someone who says "I have 1000 today" need not hear that this is above their usual 500. `late` is how many
+    minutes they wanted to wait, when it takes longer."""
     total, budget, place = (
         preview["total"],
         preview["cart"]["default_budget"],
@@ -44,6 +46,7 @@ def ask_to_place(
             above.append(f"aapke {rupees(budget)} budget se {rupees(total - budget)} zyada")
         facts = [
             f"Total {rupees(total)}, lagbhag {eta} minute mein aa jayega.",
+            f"Yeh aapke bataye {late} minute se zyada hai." if late else "",
             f"Yeh {' aur '.join(above)} hai." if above else "",
             f"{rupees(SECOND_YES_ABOVE)} se upar hai, isliye do baar confirm karna hoga." if twice else "",
             only_by_name(not_labelled, hinglish),
@@ -56,10 +59,11 @@ def ask_to_place(
             above.append(f"{rupees(total - budget)} above your usual {rupees(budget)} budget")
         facts = [
             f"The total is {rupees(total)} and it should arrive in about {eta} minutes.",
+            f"That is longer than the {late} minutes you asked for." if late else "",
             f"That is {' and '.join(above)}." if above else "",
             f"It is also above {rupees(SECOND_YES_ABOVE)}, so I will ask you twice." if twice else "",
             only_by_name(not_labelled, hinglish),
-            f"Shall I {'still ' if above else ''}place this order with {place}?",
+            f"Shall I {'still ' if above or late else ''}place this order with {place}?",
         ]
     return " ".join(fact for fact in facts if fact)
 
@@ -290,14 +294,6 @@ def one_at_a_time(hinglish: bool) -> str:
     if hinglish:
         return "Yeh alag restaurants se hain, aur ek order ek hi restaurant se aata hai. Pehle kaunsa?"
     return "These come from different restaurants, and one order comes from one restaurant. Which one first?"
-
-
-def takes_longer(minutes: int, hinglish: bool) -> str:
-    if hinglish:
-        return f"{minutes} minute mein aisa kuch nahi aa raha, isliye thoda zyada time lagega."
-    return (
-        f"Nothing like that arrives within the {minutes} minutes you asked for, so it takes a little longer."
-    )
 
 
 def new_cart(hinglish: bool) -> str:

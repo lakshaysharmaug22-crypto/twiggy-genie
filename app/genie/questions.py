@@ -60,7 +60,8 @@ class Scene:
             return self.offered[place:][:1]
         if not named:  # with a bill on screen, "is it spicy?" is about that
             return self.offered if not self.lines and asks_about_it(self.text) else []
-        cards = [card for card in self.offered if all(line_meant(food, [card]) for food in named)]
+        words = {word for food in named for word in split_words(food)}
+        cards = [card for card in self.offered if words <= set(split_words(card["name"]))]
         return cards if len(cards) == 1 else []
 
     @property
@@ -506,7 +507,8 @@ async def has_meat(desk: Desk, scene: Scene) -> str:
 
 _HOURS = re.compile(
     r"\b(?:opening |closing )?(?:hours|timings?)\b|\b(?:open|closed|close|closing)\b.*\b(?:till|until|late|now|when)\b|"
-    r"\b(?:when|till|until|still|kab)\b.*\b(?:open|close|closes|closing|khul\w*|band)\b"
+    r"\b(?:when|till|until|still|kab)\b.*\b(?:open|close|closes|closing|khul\w*|band)\b|"
+    r"\b(?:is|are) (?:it|this|that|they|the (?:restaurant|place|kitchen)) (?:open|closed)\b"
 )
 
 

@@ -59,11 +59,11 @@ class Memory:
             merged["max_spice"] = None
         self.heard = merged
 
-    def dish_is_found(self, over_limit: bool, in_cart: set[str]) -> None:
+    def dish_is_found(self, over_limit: bool, late: bool, in_cart: set[str]) -> None:
         """A preview is on screen, so what was said about finding this dish does not bind the next one.
 
         "Something spicy", then "add a lemon rice": the rice need not be spicy. And whoever makes it two and is
-        told that this is above their ₹300 has moved on from the ₹300.
+        told that this is above their ₹300 has moved on from the ₹300. The same goes for the 30 minutes.
         """
         if self.offered:  # "actually the other one"
             self.others = [dish for dish in self.offered if dish["dish_id"] not in in_cart]
@@ -71,6 +71,8 @@ class Memory:
         self.heard["min_spice"] = None
         if over_limit:
             self.heard["max_total"] = None
+        if late:
+            self.heard["max_eta"] = None
 
     def request_is_done(self) -> None:
         """After an order: forget this request's limits, keep what is about the person."""

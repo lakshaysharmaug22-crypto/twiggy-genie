@@ -146,7 +146,7 @@ The eight tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `
 | Bonus | Voice in and out, in browsers with speech recognition, such as Chrome | Done, tried with a real voice | `web/src/room/voice.ts` |
 | Bonus | Ideas by time of day and weather in the user's city | Done | `app/services/suggestions.py` |
 
-Checked on every push: 1,349 tests against a real Postgres, all 125 orders and 162 conversations without a model, 12 browser
+Checked on every push: 1,356 tests against a real Postgres, all 125 orders and 162 conversations without a model, 12 browser
 tests with an accessibility check, and the Docker setup ([Checks](.github/workflows/ci.yml)). The browser tests, the
 login, the official MCP Inspector, and the setups for Claude Code and Claude Desktop also run against the live site
 ([Checks on the live site](.github/workflows/live.yml)). Google's PageSpeed Insights gives the live site 100 of 100 for
@@ -294,7 +294,7 @@ Found with the evals, the browser tests and long conversations with the live sit
 
 | What went wrong | Why | Now |
 |---|---|---|
-| "Something spicy that arrives in 30 minutes", a bill, and then "masala dosa": it offered pani puri, because the fastest dosa takes 35 minutes | The time from the first wish still counted for the next dish. I ran into it as the demo user while I tried the microphone, and seven popular dishes had the same problem there | A dish that is named now goes before an older time limit. Genie says so, and stays close to the fastest one |
+| "Something spicy under ₹300 that arrives in 30 minutes", a bill, and then "masala dosa": it offered pani puri, because the fastest dosa takes 35 minutes. "10 masala dosas" and "dinner for 4" failed the same way | What was said about the first dish still bound the next one. I ran into it as the demo user while I tried the microphone, and seven popular dishes had the same problem there | What is named now goes before an older limit, and the bill says when it costs more or takes longer than they had asked for |
 | In the Claude app, "about 28 minutes" stood next to a delivery five minutes later. Claude said that it cannot tell which is right | Simulated orders move six times faster than real time, and no tool said so | Every order says it now, so any assistant can explain it |
 | "The egg one", after a mutton biryani, put an egg biryani next to it. "Take one rice off" took both off | The model took the first for one more dish. For the second, the code knew "take one off" and "remove one rice", but not the two together | Code does both, and both are tests |
 | "No bhel puri, everyone's sick of it": Genie swapped a vada pav and wrote that it had swapped the bhel puri | There was none on the bill, and nobody told the model | Code says that there is none, and changes nothing |

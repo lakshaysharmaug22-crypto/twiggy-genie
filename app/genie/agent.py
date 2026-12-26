@@ -429,23 +429,21 @@ _OFFERS_TO_PLACE = re.compile(r"\b(?:place|order|confirm)\b[^.!?]*\?\W*$", re.IG
 async def work(state: Turn, runtime: Node) -> dict:
     desk, message = runtime.context, state["message"]
     choosing, desk.memory.waiting_for = desk.memory.on_screen, "nothing"
-    note, aside, late = state.get("note", ""), state.get("aside", ""), ""
+    limits = dict(desk.memory.heard)
     if not state.get("tries"):
         desk.hands.safe_point = desk.hands.cart
         desk.was_offered = desk.memory.offered, desk.memory.instead_of
-        if late := await _an_older_wait(desk, message):
-            note, aside = f"{note} {late}".strip(), f"{aside} I have told them: {late}".strip()
+    await _make_room(desk, message)
     say = None
     if state.get("tries", 0) <= 1 and not in_code(
         desk, message
     ):  # after one more try, the model had its chance
-        say = await ask_model(desk, message, aside, state.get("fix"))
+        say = await ask_model(desk, message, state.get("aside"), state.get("fix"))
     if say is None:
         await _take_back(desk)
         desk.model = None
         say = await plan(desk, message, state.get("lost", []))
-    if late:
-        desk.memory.heard["max_eta"] = None
+    desk.memory.heard |= {name: limits[name] for name in ("max_price", "max_eta")}
     if choosing and choosing == desk.memory.offered and not desk.hands.cart["lines"]:
         desk.memory.waiting_for = "choice"  # nothing came of it, so "the second one" still means one of them
     if desk.hands.cart["lines"] and _OFFERS_TO_PLACE.search(say):  # then there has to be a bill to say yes to
@@ -453,23 +451,26 @@ async def work(state: Turn, runtime: Node) -> dict:
     nothing_shown = not desk.hands.cart["lines"] and not desk.memory.offered
     # then the next message is the answer, so act on it
     desk.memory.asked = say.endswith("?") and nothing_shown
-    return {"say": say, "fix": None, "note": note}
+    return {"say": say, "fix": None}
 
 
 _FASTEST = re.compile(r"arrives within .* in (\d+) minutes\.")
 
 
-async def _an_older_wait(desk: Desk, message: str) -> str:
-    """ "Something spicy that arrives in 30 minutes", a bill, and then "masala dosa". The fastest dosa takes 35, and the
-    dosa is what they want now. So it may take a little longer than that, and the reply says so."""
-    minutes, foods = desk.heard.max_eta, new_dish(message)
-    if not minutes or not foods or listen(message).max_eta:
-        return ""
-    found = await desk.hands.use("search_restaurants", {"query": " and ".join(foods)}, desk.heard)
-    if not (fastest := _FASTEST.search(found.data["message"])):
-        return ""
-    desk.memory.heard["max_eta"] = int(fastest[1]) + 5
-    return phrases.takes_longer(minutes, desk.memory.hinglish)
+async def _make_room(desk: Desk, message: str) -> None:
+    """ "Something spicy under ₹300 that arrives in 30 minutes", a bill, and then "10 masala dosas". The fastest dosa
+    takes 35 minutes, and ten of them cost more than ₹300. The dosas are what they want now, so for this message the
+    ₹300 is about one of them, and it may take a little longer. The bill says both."""
+    heard, new, foods = desk.heard, listen(message), new_dish(message)
+    many = (
+        1 if desk.memory.table else quantity(message) or 1
+    )  # with "make it 6 people", 1500 is still for all
+    if heard.max_total and many > 1 and not (new.max_total or new.max_price):
+        desk.memory.heard["max_price"] = heard.max_price or heard.max_total
+    if heard.max_eta and foods and not new.max_eta:
+        found = await desk.hands.use("search_restaurants", {"query": " and ".join(foods)}, desk.heard)
+        if fastest := _FASTEST.search(found.data["message"]):
+            desk.memory.heard["max_eta"] = int(fastest[1]) + 5
 
 
 async def _take_back(desk: Desk) -> None:
@@ -531,11 +532,13 @@ def _bill(desk: Desk, seen: dict, over_limit: int | None) -> dict:
     memory, before = desk.memory, desk.hands.before
     memory.waiting_for, memory.confirmation_id = "yes", seen["confirmation_id"]
     memory.over_budget = seen["over_budget"]
-    limit = desk.heard.max_total
-    memory.dish_is_found(over_limit is not None, {line["dish_id"] for line in desk.hands.cart["lines"]})
+    limit, wait = desk.heard.max_total, desk.heard.max_eta
+    late = wait if wait and seen["eta_minutes"] > wait else None
+    in_cart = {line["dish_id"] for line in desk.hands.cart["lines"]}
+    memory.dish_is_found(over_limit is not None, late is not None, in_cart)
     desk.emit("preview", seen)
     not_labelled = unrecorded([*desk.user.allergens, *desk.heard.avoid])
-    question = phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled, limit)
+    question = phrases.ask_to_place(seen, memory.hinglish, over_limit, not_labelled, limit, late)
     if before["lines"] and before["restaurant_id"] != desk.hands.cart_restaurant:
         question = f"{phrases.new_cart(memory.hinglish)} {question}"
     return {"question": question, "fix": None}

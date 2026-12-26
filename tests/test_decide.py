@@ -48,6 +48,7 @@ WITH_A_BILL = {
     "who_is_open": "is anything open right now?",
     "nobody_labels_that": "is there garlic? | isme pyaaz hai kya",
     "has_meat": "is that chicken? | does it have mutton in it?",
+    "hours": "is the restaurant open? | are they closed? | is it open till late?",
     "facts": "spicy level? | isme kya hai? | what's in it | is it jain? | sounds nice, but is it spicy? | that's still spicy? | how spicy | is the dosa spicy? | isme kitna spice hai | "
     "wait, before that, is it spicy? | kya hai yeh | that sounds good but is it spicy?",
     "not_in_it": "no bhel puri, everyone's sick of it | ok without coffee then | skip the naan | not biryani please",

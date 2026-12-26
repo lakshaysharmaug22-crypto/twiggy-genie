@@ -10,6 +10,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, replace
+from itertools import product
 
 from app.genie import phrases
 from app.genie.amounts import (
@@ -25,7 +26,7 @@ from app.genie.amounts import (
 from app.genie.choices import ASKS, best_by
 from app.genie.claims import without_questions
 from app.genie.desk import Desk
-from app.genie.edits import REMOVE, WHOSE, amounts, change_amounts, line_meant, understood
+from app.genie.edits import REMOVE, WHOSE, amounts, change_amounts, line_meant, understood, without_people
 from app.genie.foods import DIET_WORDS, dishes_named, food_words, not_wanted
 from app.genie.questions import Scene, something_else
 from app.genie.tools import Outcome, different_dishes
@@ -157,13 +158,19 @@ def wish_not_met(message: str, new: dict, old: dict) -> str | None:
     )
 
 
+_GUESTS = re.compile(  # "3 friends are coming over, dinner for all of us"
+    r"\b(?:are|is) (?:coming|visiting|joining|staying)(?: over)?\b|\bfor (?:all|the rest) of us\b|\bwe have (?:guests|company)\b|\bkids\b"
+)
+
+
 def group(message: str) -> Party | None:
     """'1000 rupees for the 4 of us, one is jain' -> a meal to plan. None for one or two people who eat the same, and
     when it says more about the food than that, because then somebody has to choose."""
     if everybody := party(message) or two_diets(message):
         return everybody
     many = people(message) or 0
-    says_more = food_words(message) or not is_vague(without_rules(message))
+    rest = _GUESTS.sub(" ", without_people(without_rules(message.lower())))
+    says_more = food_words(message) or not is_vague(rest)
     return Party(many, {}) if many > 2 and not says_more else None
 
 
@@ -182,6 +189,9 @@ def _the_diet(message: str) -> Diet:
 # ------------------------------------------------------------ one message
 
 
+_A_MEAL = re.compile(r"\b(?:dinner|lunch|breakfast|snacks?|meal|food|party) for\b")
+
+
 def meal_for(desk: Desk, message: str) -> Party | None:
     """The people to plan a meal for. With one on the bill, "two more joined" counts from there."""
     table, plates = desk.memory.table, sum(line["quantity"] for line in desk.hands.cart["lines"])
@@ -190,7 +200,9 @@ def meal_for(desk: Desk, message: str) -> Party | None:
             desk, message
         )  # "under 1500", for the nine of them
         return joined(message, Party(**table)) or (Party(**table) if again else None)
-    return party(message, plates) or two_diets(message) if plates else group(message)
+    if plates and not _A_MEAL.search(message.lower()):
+        return party(message, plates) or two_diets(message)
+    return group(message)
 
 
 def _costs_too_much(desk: Desk, message: str) -> bool:
@@ -241,7 +253,8 @@ async def _do(desk: Desk, text: str) -> str:
             return await change_amounts(desk, changes)
         if _only_a_size(text) and (said := await _edit(desk, text)):
             return said
-        if (_ANOTHER.search(text) or _SHOW.search(text)) and not food_words(text) and not _wishes(text):
+        another = (_ANOTHER.search(text) or _SHOW.search(text)) and listen(text) == Heard()
+        if another and not food_words(text) and not _wishes(text):
             return await something_else(desk, Scene(text, lines, offered))
         if asks_about_it(text) and not _wishes(text) and Scene(text, lines, offered).about_cart:
             return phrases.labels(lines)
@@ -303,6 +316,8 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     if not wanted and desk.asked_for(line["name"]):
         # "paneer", and then "less spicy": still paneer, if they have a milder one
         choices = [dish for dish in choices if desk.asked_for(dish["name"])] or choices
+    wait = desk.heard.max_eta or math.inf
+    choices = [dish for dish in choices if dish["eta_minutes"] <= wait] or choices
     same = desk.on_bill(wanted) if wanted else None
     if not choices and same and same is not line:  # "swap the paneer one for another veg biryani"
         plates = same["quantity"] + line["quantity"]
@@ -671,12 +686,16 @@ async def _serve(desk: Desk, everybody: Party, message: str) -> str:
     groups: list[tuple[Diet | None, int]] = list(everybody.diets.items())
     if rest := everybody.people - sum(everybody.diets.values()):
         groups.append((None, rest))
-    tables, nothing = [], None
-    for each in _limits(desk, everybody.people):
-        tables, nothing = await _tables(desk, groups, foods, everybody.people, each)
-        if tables:
+    tables, nothing, wait = [], None, desk.heard.max_eta
+    waits = [wait, None] if wait and not listen(message).max_eta else [wait]  # "in 30 minutes", for one dish
+    for minutes, each in product(waits, _limits(desk, everybody.people)):
+        desk.memory.heard["max_eta"] = minutes
+        found, nothing = await _tables(desk, groups, foods, everybody.people, each)
+        tables = found or tables
+        if any(map(_is_a_meal, found)):
             break
-    if nothing:
+    desk.memory.heard["max_eta"] = wait
+    if nothing and not tables:
         return await _offer(desk, nothing, phrases.reason(nothing["message"]), 1)
     if not tables:
         return phrases.nowhere_for_all(desk.memory.hinglish)
@@ -747,9 +766,12 @@ def _how_good(plates: list[Plate]) -> tuple:
     stays = any(dish.get("stays") for dish, _, _ in plates)
     different = {base_name(dish["name"]) for dish, _, _ in plates}
     meat = any(dish["veg_type"] == "nonveg" for dish, _, diet in plates if diet is None)
-    meal = plates[0][0]["cuisine"] != "Desserts"
     ratings = sum(dish["rating"] * many for dish, many, _ in plates)
-    return stays, meal, len(different) == len(plates), meat, ratings
+    return stays, _is_a_meal(plates), len(different) == len(plates), meat, ratings
+
+
+def _is_a_meal(plates: list[Plate]) -> bool:
+    return plates[0][0]["cuisine"] != "Desserts"
 
 
 # ------------------------------------------------------------ small steps

@@ -440,6 +440,42 @@ def test_a_dish_that_is_named_now_goes_before_an_older_time_limit(talk):
     assert "minutes you asked for" not in other.text and other.options, "and that was the end of that limit"
 
 
+FIRST = "something spicy under ₹300 within 25 minutes"  # what follows here came right after such a message
+
+
+def test_ten_dosas_are_not_held_to_the_price_of_one_dish(talk):
+    """ "10 masala dosas" found nothing: the ₹300 was shared among them, and none costs ₹30."""
+    _, ten = talk(VEG, FIRST, "10 masala dosas")
+    [line] = ten.cart["lines"]
+    assert line["quantity"] == 10 and "Masala Dosa" in line["name"]
+    assert "above the ₹300 you asked for" in ten.text and "ask you twice" in ten.text
+
+
+def test_a_dinner_for_all_of_us_is_a_new_meal(talk):
+    """It made four plates of the dish on the bill, and then showed three others."""
+    _, four, six = talk(
+        VEG, FIRST, "3 friends are coming over, dinner for all of us under 1500", "make it 6 people"
+    )
+    for reply, people in ((four, 4), (six, 6)):
+        assert reply.text.startswith(f"For {people} people I picked") and not reply.options
+        assert sum(line["quantity"] for line in reply.cart["lines"]) == people
+        assert reply.preview["total"] <= 1500
+        assert not any("Gulab Jamun" in line["name"] for line in reply.cart["lines"]), "dessert is no dinner"
+
+
+def test_a_new_limit_is_about_every_kitchen(talk):
+    """ "They have nothing else that fits your rules", it said, about the one restaurant on the bill."""
+    _, less, cheapest = talk(VEG, FIRST, "what can I get for 80 rupees?", "ok then the cheapest you have")
+    assert "The cheapest is" in less.text
+    assert cheapest.cart["total"] == 92
+
+
+def test_another_paneer_is_not_the_one_on_screen(talk):
+    """ "Palak paneer?" was answered with the price of the kadai paneer that was on screen."""
+    first, palak = talk(VEG, "paneer tikka", "palak paneer?")
+    assert first.options and "No exact match for 'palak paneer'" in palak.text
+
+
 def test_something_else_arrives_in_time_too(talk):
     """ "These fit your rules", it said, about dishes that take longer than the 25 minutes they had."""
     first, other = talk(VEG, "something spicy within 25 minutes", "something else")
