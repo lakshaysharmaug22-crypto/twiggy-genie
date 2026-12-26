@@ -63,10 +63,30 @@ _SAME_AS = (
     ),
     (re.compile(r"\b(\d{1,2}(?:\.\d)?)k\b", re.I), lambda said: str(int(float(said[1]) * 1000))),  # "1.5k"
     (re.compile(rf"\b({'|'.join(_TENS)})(?= min)", re.I), lambda said: str(_TENS[said[1].lower()])),
+    (  # "make one of them mysore"
+        re.compile(
+            r"\bmake (one|two|\d) of (?:them|those|these) (?:an? )?(?=[a-z])(?!(?:veg|vegetarian|jain|vegan|large|regular|combo|special)\b)",
+            re.I,
+        ),
+        r"swap \1 of them for ",
+    ),
     # "5 pieces, not 5 plates": nobody says how many pieces are on a plate
     (re.compile(r"\b\d+ (?:pcs|pieces?)\b.*?\bnot \d* ?plates?\b", re.I), "make it 1 plate"),
     (re.compile(r"\bx ?(\d{1,2})\b|\b(\d{1,2}) ?(?:x|pcs|pieces?|nos)\b", re.I), r"\1\2 plates"),
     (re.compile(r"\bqty\b", re.I), "quantity"),
+    (re.compile(r"\bill (?=(?:take|have|go|get|try|eat|order|be|just|pay)\b)", re.I), "I'll "),
+    (
+        re.compile(r"^\W*(?:no|nahi)[, ]+(?=i (?:said|meant?|asked)\b)", re.I),
+        "",
+    ),  # "no I said paneer, not pani puri"
+    (
+        re.compile(
+            r"\bspic[ey]\w*(?: (?:food|stuff|things|dishes))? (?:doesn't|does not|don't|do not|isn't|is not) (?:really )?"
+            r"(?:suit|agree|sit|work|for|good for|my thing)\b[^.,!?]*",
+            re.I,
+        ),
+        "not spicy",
+    ),
     # "no chicken?", after "nothing matches 'chicken 65'", is a question and no rule
     (
         re.compile(
@@ -138,6 +158,8 @@ _SAME_AS = (
 
 _SHORT = {
     "u": "you", "ur": "your", "r": "are", "n": "and", "wat": "what", "wht": "what", "hav": "have", "hv": "have", "gud": "good",
+    "dont": "don't", "doesnt": "doesn't", "didnt": "didn't", "cant": "can't", "wont": "won't", "isnt": "isn't", "arent": "aren't",
+    "im": "I'm", "ive": "I've", "lets": "let's", "thats": "that's", "whats": "what's", "shes": "she's", "hes": "he's", "theres": "there's",
     "sth": "something", "smth": "something", "smthing": "something", "abt": "about", "bcz": "because", "wid": "with",
 }  # fmt: skip
 

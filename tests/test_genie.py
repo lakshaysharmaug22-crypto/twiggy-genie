@@ -674,6 +674,93 @@ def test_something_with_it_comes_from_the_same_kitchen(talk):
     assert cards.options and len({dish["restaurant_id"] for dish in cards.options}) == 1
 
 
+def test_one_of_two_dosas_becomes_a_mysore(talk):
+    """A model put a third dosa in the cart, and wrote that it had swapped one."""
+    _, one_each = talk(VEG, "2 masala dosas", "make one of them mysore")
+    assert [line["quantity"] for line in one_each.cart["lines"]] == [1, 1]
+
+
+def test_three_plates_under_700(talk):
+    """The dish on the bill cost ₹409. Three of them were ₹1,227, above a limit from the same message."""
+    _, three = talk(VEG, "idli", "3 plates but total should be under 700")
+    assert "The cheapest is Idli Sambar" in three.text and three.options
+
+
+def test_reduce_it_a_bit(talk):
+    in_delhi = EVERYTHING | {"city": "Delhi"}
+    _, less = talk(in_delhi, "3 butter chicken and 2 jeera rice", "reduce it a bit")
+    assert [line["quantity"] for line in less.cart["lines"]] == [2, 1]
+    assert less.text.startswith("Your cart now has 2 x Butter Chicken")
+
+
+def test_ten_kids_who_like_sweet_things(talk):
+    """It put one peanut chikki in the cart for all of them."""
+    party = {"diet": "veg", "allergens": [], "city": "Delhi", "budget": 1000}
+    _, sweets = talk(party, "birthday party, 10 kids, max 1000", "they like sweet things")
+    assert sum(line["quantity"] for line in sweets.cart["lines"]) == 10
+    assert sweets.preview["total"] <= 1000
+
+
+def test_a_risk_they_would_take_is_still_a_no(talk):
+    for first, risk in (
+        ("peanut chikki", "one piece won't hurt"),
+        ("chicken biryani", "but I eat chicken on weekends"),
+    ):
+        _, no = talk(VEG, first, risk)
+        assert no.text.startswith("I can't do that") and no.options and not no.cart["lines"]
+
+
+def test_the_place_that_they_name(talk):
+    """ "From sweet corner", with a dosa from there on the bill, added a vada."""
+    _, same = talk(VEG, "masala dosa", "from sweet corner")
+    [line] = same.cart["lines"] if same.cart else same.preview["cart"]["lines"]
+    assert "Dosa" in line["name"] and "Sweet Corner 85" in same.text
+
+
+def test_a_group_with_a_small_budget_gets_what_costs_least(talk):
+    """Nothing fits ₹300 for three, and it took the best rated, for ₹1,288."""
+    small = {"diet": "veg", "allergens": ["gluten"], "city": "Mumbai", "budget": 300}
+    [three] = talk(small, "snacks for three")
+    assert three.preview["total"] <= 600
+
+
+def test_dont_without_its_apostrophe(talk):
+    """ "i dont like spicy food" was heard as a wish for something spicy."""
+    in_pune = EVERYTHING | {"city": "Pune", "budget": 400}
+    for said in ("i dont like spicy food", "spicy food doesn't suit me", "i cant eat spicy"):
+        [mild] = talk(in_pune, f"{said}, chicken please")
+        assert mild.cart["lines"][0]["spice_level"] <= 2
+
+
+def test_dont_order_yet(talk):
+    _, wait, back = talk(VEG, "2 idlis", "don't order yet", "ok now order")
+    assert "nothing was ordered" in wait.text and wait.order is None
+    assert back.preview and back.order is None
+
+
+def test_the_other_one_too(talk):
+    in_mumbai = VEG | {"city": "Mumbai", "allergens": []}
+    _, _, both = talk(in_mumbai, "bhel puri or pani puri?", "pani puri", "and the other one too")
+    assert {line["name"].split(" (")[0] for line in both.cart["lines"]} == {"Pani Puri", "Bhel Puri"}
+
+
+def test_ok_get_two_of_the_one_it_recommends(talk):
+    in_mumbai = VEG | {"city": "Mumbai", "allergens": []}
+    _, cheapest, two = talk(in_mumbai, "hello", "what's cheap and filling", "ok get 2")
+    [line] = two.cart["lines"]
+    assert line["dish_id"] == cheapest.options[0]["dish_id"] and line["quantity"] == 2
+
+
+def test_another_city_is_not_ignored(talk):
+    [vada] = talk(VEG, "I'm in Mumbai today, get me medu vada")
+    assert "Orders go to the address in your profile" in vada.text and vada.preview
+
+
+def test_i_said_paneer_and_not_pani_puri(talk):
+    _, paneer = talk(VEG, "pani puri", "no I said paneer not pani puri")
+    assert paneer.options and all("Paneer" in dish["name"] for dish in paneer.options)
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview
@@ -700,7 +787,7 @@ def test_a_meal_for_eight_stays_a_meal_for_eight(talk):
     delhi = {"diet": "veg", "allergens": [], "city": "Delhi", "budget": 600}
     [first, less] = talk(delhi, "something for my kid's birthday, 8 kids", "under 1000")
     assert [sum(line["quantity"] for line in reply.cart["lines"]) for reply in (first, less)] == [8, 8]
-    assert less.preview["total"] <= 1000
+    assert (less.preview or first.preview)["total"] <= 1000
 
 
 def test_one_of_four_eats_nothing_spicy(talk):

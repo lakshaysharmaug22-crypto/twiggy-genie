@@ -37,6 +37,7 @@ from app.genie.claims import (
     dishes_claimed,
     is_supported,
     names_a_dish,
+    names_another_place,
     says_two,
     says_why_not,
     without_budget_claims,
@@ -134,7 +135,8 @@ async def hear(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
     desk.bill_was_waiting = memory.waiting_for in ("yes", "second_yes")
     await desk.hands.look_at_cart()
-    topics, message = fixed_answers(state["message"], memory.refused)
+    at_home = re.compile(rf"\bi(?:'m| am)(?: \w+)? in {desk.user.city}\b", re.IGNORECASE)  # says nothing new
+    topics, message = fixed_answers(at_home.sub("", state["message"]), memory.refused)
     _the_other_card(desk, message)
     message = _the_nearest_dish(desk, message)
     message = edits.takes_one_off(message, desk.hands.cart["lines"]) or message
@@ -192,7 +194,8 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     if meal_for(desk, message) or (hands.cart["lines"] and one_plate):
         new = replace(new, diet=None)  # "one of them is jain" is about one plate
     limit = desk.heard.max_total or desk.heard.max_price or desk.user.default_budget
-    desk.may_cost_more = bool(limit) and (new.max_total or new.max_price or 0) > limit
+    more_to_spend = bool(limit) and (new.max_total or new.max_price or 0) > limit
+    desk.may_cost_more = more_to_spend and hands.cart["total"] <= limit  # else the bill needed that already
     if new.diet:  # "something veg" after "I'm vegetarian" does not end that rule
         memory.diet_for_now = diet_for_now(message) and (memory.diet_for_now or not memory.heard["diet"])
     memory.add(new)
@@ -519,15 +522,17 @@ async def check(state: Turn, runtime: Node) -> dict:
         return {}
     if not desk.hands.cart["lines"]:
         return {"say": state.get("say") or phrases.cart_now(desk.hands.cart, desk.memory.hinglish)}
-    if changed:
-        await _keep_amount(desk, message)
+    if changed and await _keep_amount(desk, message) and state.get("say", "").startswith(phrases.CART_NOW):
+        state = state | {"say": phrases.cart_now(desk.hands.cart, desk.memory.hinglish)}
     # "Under 300" and then "make it two" is the user's own choice: say what it costs and let them decide.
     # When Genie picked the dish, the limit holds, and `work` has to find something cheaper.
     limit = desk.heard.max_total
     over_limit = limit if limit and desk.hands.cart["total"] > limit and _their_call(desk, message) else None
     heard = replace(desk.heard, max_total=None if over_limit else limit)
     outcome = await desk.hands.use("preview_order", {}, heard)
-    return _bill(desk, outcome.data, over_limit) if outcome.ok else _refused(desk, state, outcome.data)
+    if not outcome.ok:
+        return _refused(desk, state, outcome.data)
+    return {"say": state.get("say", "")} | _bill(desk, outcome.data, over_limit)
 
 
 def _still_open(desk: Desk) -> bool:
@@ -536,13 +541,14 @@ def _still_open(desk: Desk) -> bool:
     return bool(desk.bill_was_waiting and nothing_else and desk.hands.cart["lines"])
 
 
-async def _keep_amount(desk: Desk, message: str) -> None:
+async def _keep_amount(desk: Desk, message: str) -> bool:
     """One amount and one dish: that is how many. The model missed it in "bhai do mutton biryani mangwa do"."""
     many, lines = quantity(message), desk.hands.cart["lines"]
     one_dish = len(lines) == 1 and len(dishes_named(message)) <= 1  # "a dosa and 2 naans": 2 is for the naans
     if many and one_dish and lines[0]["quantity"] != many:
         change = {"dish_id": lines[0]["dish_id"], "quantity": many, "mode": "set"}
-        await desk.hands.use("add_to_cart", change, desk.heard)
+        return (await desk.hands.use("add_to_cart", change, desk.heard)).ok
+    return False
 
 
 def _their_call(desk: Desk, message: str) -> bool:
@@ -658,6 +664,7 @@ def _checked(desk: Desk, say: str, message: str) -> str:
         or (desk.edits and not dishes_claimed(say, hands.dishes_seen) <= in_cart)
         or (desk.edits and len(hands.cart["lines"]) == 1 and says_two(say))
         or (not desk.edits and claims_to_add(say) and not names_a_dish(say, in_cart))
+        or (desk.edits and names_another_place(say, hands.cart.get("restaurant_name"), hands.places_seen))
     )
     if made_up and desk.memory.on_screen:
         return phrases.choices(len(desk.memory.on_screen), hinglish)

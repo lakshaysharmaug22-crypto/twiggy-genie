@@ -546,7 +546,7 @@ AROUND_YES = set(
 _NO = re.compile(
     r"^(?:(?:actually|ok(?:ay)?|oh|hmm+|sorry|no|wait|then)\W+)*"
     r"(?:no|nope|nah|nahi|nahin|cancel(?: it| that| this| the order| karo| kar ?do)?|stop|wait|not now|never ?mind|nvm|"
-    r"(?:don't|do not)(?: (?:order|place|do|send)(?: (?:it|this|that|anything|the order))?)?|nahi chahiye|(?:i(?:'ve| have)? )?changed my mind|"
+    r"(?:don't|do not)(?: (?:order|place|do|send)(?: (?:it|this|that|anything|the order))?(?: yet| now)?)?|nahi chahiye|(?:i(?:'ve| have)? )?changed my mind|"
     r"(?:leave|forget|skip|scrap) (?:it|this|that)|(?:fine|good) without (?:it|that)|nothing|no way|kuch nahi|mat karo|rehne do|chhodo|chodo)"
     r"[\s.!]*(?:please|thanks|thank you)?[\s.!]*$"
 )

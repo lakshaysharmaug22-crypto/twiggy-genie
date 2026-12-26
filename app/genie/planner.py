@@ -37,7 +37,7 @@ from app.genie.edits import (
     understood,
     without_people,
 )
-from app.genie.foods import DIET_WORDS, dishes_named, food_words, not_wanted
+from app.genie.foods import DIET_WORDS, dishes_named, food_words, is_a_place, not_wanted
 from app.genie.questions import Scene, asked_about, something_else
 from app.genie.tools import Outcome, different_dishes
 from app.genie.words import (
@@ -207,6 +207,9 @@ def _the_diet(message: str) -> Diet:
 
 
 _A_MEAL = re.compile(r"\b(?:dinner|lunch|breakfast|snacks?|meal|food|party) for\b")
+_THEY_LIKE = re.compile(
+    r"\b(?:they|the kids|everyone|everybody) (?:all |would |do )?(?:likes?|loves?|prefers?|wants?)\b"
+)
 _ALL_EAT = re.compile(
     r"\b(?:every(?:one|body)|all of (?:us|them)|(?:we|they) all|sab)(?: of us)? (?:eats?|wants?|likes?|kha\w+)\b"
 )
@@ -218,6 +221,8 @@ def meal_for(desk: Desk, message: str) -> Party | None:
     if table and plates == table["people"]:
         if _ALL_EAT.search(message.lower()) and any(map(is_meat, food_words(message))):
             return Party(plates, {})  # "actually everyone eats chicken"
+        if _THEY_LIKE.search(message.lower()) and food_words(message):
+            return Party(**table)  # ten kids, and "they like sweet things"
         again = not food_words(message) and _costs_too_much(
             desk, message
         )  # "under 1500", for the nine of them
@@ -248,6 +253,8 @@ def in_code(desk: Desk, message: str) -> bool:
     if marked and _KIND_ONE.search(message.lower()) and len(desk.hands.cart["lines"]) == 1:
         return True  # "the egg one" once came next to the mutton biryani
     swap = _SWAP.search(message.lower())
+    if swap and food_words(swap[2]) and some_of_them(message) and len(desk.hands.cart["lines"]) == 1:
+        return True  # "make one of them mysore". A model said that it had, and there were three dosas
     return bool(
         swap and food_words(swap[2]) and any(map(desk.on_bill, food_words(swap[1]))) and understood(message)
     )
@@ -527,13 +534,18 @@ async def _get(desk: Desk, text: str, named: list[tuple[str, int | None]], many:
 async def _one_by_one(desk: Desk, text: str, named: list[tuple[str, int | None]]) -> str:
     """Each dish into the cart: next to what is there, or in its place."""
     lines, more = desk.hands.cart["lines"], adds(text)
+    if lines and len(named) == 1 and is_a_place(named[0][0]):  # "dosa", and then "from sweet corner"
+        if named[0][0] in desk.hands.cart["restaurant_name"].lower():
+            return phrases.same_place(desk.hands.cart["restaurant_name"], desk.memory.hinglish)
+        named = [(f"{base_name(lines[-1]['name']).lower()} from {named[0][0]}", named[0][1])]
     said, keep_cart, unwanted = [], bool(lines) and more, turned_down(text)
     # When Genie chose the dish on the bill, the one that the user names now takes its place.
     genies_pick = len(lines) == 1 and not more and not desk.asked_for(lines[0]["name"])
     for food, amount in named:
         instead_of = lines[0]["dish_id"] if genies_pick and not said else None
         same = None if more else desk.on_bill(food)
-        if same and amount:  # how many they want, and not how many more
+        if same and amount and same["unit_price"] * amount <= (listen(text).max_total or math.inf):
+            # how many they want, and not how many more
             await change_amounts(desk, [(same, amount)])
             continue
         if same:  # "mutton under 300", with a dearer one on the bill
@@ -601,7 +613,7 @@ async def _refine(desk: Desk, text: str) -> str:
     if sort_by(text) and len(lines) == 1 and not desk.asked_for(lines[0]["name"]):
         # "the best rated one", in place of what Genie chose
         return await _get(desk, text, [("", None)], None)
-    if listen(text) != Heard() and _still_fits(desk) and not desk.may_cost_more:
+    if listen(text) != Heard() and _still_fits(desk, quantity(text)) and not desk.may_cost_more:
         return phrases.fits_already(lines, hinglish)
     if says_go(text) and not desk.may_cost_more:
         # "ok leave that, place the order" is no plain yes, so the bill once more
@@ -612,7 +624,7 @@ async def _refine(desk: Desk, text: str) -> str:
         found = (await desk.hands.use("search_restaurants", {"query": name}, desk.heard)).data
         if found["exact_match"] and found["restaurants"]:
             # "butter chicken", and then "from a place rated 4+": still butter chicken
-            return await _get(desk, text, [(name.lower(), None)], None)
+            return await _get(desk, text, [(name.lower(), None)], quantity(text))
     found = (await desk.hands.use("search_restaurants", {"sort_by": sort_by(text)}, desk.heard)).data
     have = {base_name(line["name"]) for line in lines}
     others = [d for d in different_dishes(found["restaurants"], 6) if base_name(d["name"]) not in have]
@@ -624,13 +636,14 @@ async def _refine(desk: Desk, text: str) -> str:
     return phrases.choices(len(others[:3]), hinglish)
 
 
-def _still_fits(desk: Desk) -> bool:
-    """Whether the last dish meets everything that was said since."""
+def _still_fits(desk: Desk, many: int | None = None) -> bool:
+    """Whether the last dish meets everything that was said since, also `many` of it."""
     heard, cart = desk.heard, desk.hands.cart
     line, none = cart["lines"][-1], float("inf")
+    total = cart["total"] + line["unit_price"] * ((many or line["quantity"]) - line["quantity"])
     return (
         line["unit_price"] <= (heard.max_price or none)
-        and cart["total"] <= (heard.max_total or none)
+        and total <= (heard.max_total or none)
         and (cart["eta_minutes"] or 0) <= (heard.max_eta or none)
         and (heard.min_spice or 0) <= line["spice_level"]
         and line["spice_level"] <= (5 if heard.max_spice is None else heard.max_spice)
@@ -787,7 +800,10 @@ async def _serve(desk: Desk, everybody: Party, message: str) -> str:
 def _limits(desk: Desk, plates: int) -> list[int | None]:
     """What one plate may cost. When they named no limit, first what fits their usual budget, and then anything."""
     usual, said = desk.user.default_budget, desk.heard.max_total or desk.heard.max_price
-    return [usual // plates, None] if usual and usual >= plates and not said else [None]
+    fits = usual and usual >= plates and not said
+    return (
+        [usual // plates, 2 * usual // plates, None] if fits else [None]
+    )  # and not far above it, if it has to be
 
 
 async def _tables(

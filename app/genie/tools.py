@@ -169,6 +169,10 @@ class Hands:
         return {dish["name"] for dish in self.seen.values()}
 
     @property
+    def places_seen(self) -> set[str]:
+        return {dish["restaurant_name"] for dish in self.seen.values() if dish.get("restaurant_name")}
+
+    @property
     def found_nothing(self) -> bool:
         """The last search had no result at all, not even something close."""
         return self.last_search == []

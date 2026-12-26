@@ -111,7 +111,7 @@ _HOW_MANY = [
         rf"\b(?:make|change|set) (?!sure)(?:[a-z]+ ){{1,4}}?(?:to )?{COUNT}\b",
         rf"\b(?:quantity |x ?){COUNT}\b",
         rf"\b(?:only|just) {COUNT}\W*$",
-        r"^(?:(?:actually|but|no|nahi|wait|sorry|oh|ok|okay|hmm+|i|we|said|want|need|have|should|be|let's|do|can|could|make|get|give|me|"
+        r"^(?:(?:actually|but|no|nahi|wait|sorry|oh|ok|okay|hmm+|i|we|i'll|we'll|said|want|need|have|should|be|let's|do|can|could|make|get|give|me|"
         r"take|order|send|go|with|increase|reduce|decrease|bump|it|up|down|to|then|sirf|bas|arre|yaar|confirm)\W+)+"
         rf"{COUNT}(?: only| hi| please| plz| then)*\W*$",
         rf"\b{COUNT} (?:is|are|was|were) (?:enough|fine|ok|okay|right|correct|good|better|perfect)\b",

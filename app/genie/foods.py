@@ -72,6 +72,11 @@ _AMOUNT_LAST = re.compile(r"[a-z] (?!65\b)(\d{1,2})\W*$")  # "gulab jamun 4", bu
 _EACH = re.compile(rf"\b{COUNT} (?:plates? )?(?:of )?each\b")  # "gulab jamun and rasmalai, 2 each"
 
 
+def is_a_place(text: str) -> bool:
+    """'sweet corner 85' and 'dosa junction', and not 'masala dosa'."""
+    return bool(_PLACE.fullmatch(text)) and not re.search(r"indian|street food", text)
+
+
 def as_food(word: str) -> str | None:
     """The word as menus write it: 'dosas' -> 'dosa', 'biriyani' -> 'biryani'. None when it does not name food."""
     plain = (split_words(word) or [word])[0]  # "non-veg" is two words

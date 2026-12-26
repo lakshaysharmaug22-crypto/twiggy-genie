@@ -244,6 +244,24 @@ async def what_is_good_there(desk: Desk, scene: Scene) -> str:
     return _show(desk, await _best_of(desk, scene.place, set()), None)
 
 
+_ITS_MENU = re.compile(
+    r"\bwhat(?:'s| is| does| do| else)?\b.*\b(?:have|serve|sell|on (?:the|their) menu)\b|\bmenu\b"
+)
+
+
+@_when(
+    lambda s: (
+        s.offered and ordinal(s.text) is not None and _ITS_MENU.search(s.text) and not food_words(s.text)
+    )
+)
+async def menu_of_that_one(desk: Desk, scene: Scene) -> str:
+    """ "What does the first one have?", with three restaurants' dishes on screen."""
+    if not (card := scene.offered[ordinal(scene.text) :][:1]):
+        return _show(desk, scene.offered, desk.memory.instead_of)
+    desk.memory.place = card[0]["restaurant_id"]
+    return _show(desk, await _best_of(desk, card[0]["restaurant_id"], set()), desk.memory.instead_of)
+
+
 @_when(lambda s: asks_for_help(s.text))
 async def help_me(desk: Desk, scene: Scene) -> str:
     return phrases.help_text(desk.memory.hinglish)
@@ -370,7 +388,8 @@ async def which_is_best(desk: Desk, scene: Scene) -> str:
     those = of_those(scene.text, scene.offered)
     place, field, best = best_by(scene.text, those)
     dish = those[place]
-    others = [d for d in scene.offered if d is not dish]
+    others = [d | {"asked_about": False} for d in scene.offered if d is not dish]
+    dish = dish | {"asked_about": True}
     desk.offer([dish, *others], desk.memory.instead_of)  # first now, because a "yes" takes the first one
     return phrases.the_best(dish, field, best is max, desk.memory.hinglish)
 

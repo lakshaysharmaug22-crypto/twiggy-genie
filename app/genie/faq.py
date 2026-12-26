@@ -43,6 +43,8 @@ ADDRESS = Topic(
         rf"\b(?:change|update|edit|switch)(?: my| the)?(?: delivery)? (?:address|location|city)\b{_ADDRESS}|\bwrong address\b",
         rf"\bmy (?:new |current |delivery )?address is\b{_ADDRESS}",
         r"\b(?:(?:can|do|will|could) you )?deliver (?:it )?(?:here|there)\b|\bi(?:'m| am) (?:at|in) (?:work|(?:the |my |a )?(?:office|hotel|hostel))\b",
+        r"\bi(?:'m| am)(?: \w+)? in (?:bengaluru|bangalore|mumbai|bombay|delhi|hyderabad|chennai|pune|gurgaon|gurugram|noida|kolkata|goa)\b"
+        r"(?: (?:today|now|right now|this week|these days|for work))?",
         r"\b(?:mere |meri )?(?:office|hostel) (?:pe|par|mein|me) (?:bhej|deliver|mangwa)\w*(?: (?:do|dena|dijiye))?",
         r"\b(?:address|pata) (?:change|badal)\w*(?: (?:karo|kar ?do))?",
     ),
@@ -111,6 +113,7 @@ NUTRITION = Topic(
 PORTION = Topic(
     _any(
         r"\bis (?:it|this|that|one|one plate) (?:really |very )?(?:filling|a lot of food)\b|\bhow (?:big|large) (?:is|are) (?:it|they|(?:the |a |one )?[a-z]+)\b|\bportion sizes?\b|\bhow many pieces\b[^.!?]*",
+        r"\b(?:is|are|isn't|won't) (?:it|this|that|they|these|those)(?: be)? (?:a bit |a little )?too (?:much|little)(?: food)?\b[^.!?]*|"
         r"\b(?:an? )?half (?:a )?(?:plate|portion)s?\b(?: of\b| possible\b)?|\bhow many people\b[^.!?]*\b(?:serve|feed|for)\b|\bis (?:it|this|that|one|one plate) (?:big |large )?enough(?: for)?\b[^.!?]*",
         r"\b(?:is there |do you have )?(?:an? |the )?(?:bigger|larger|smaller) (?:one|portion|size|plate|serving)s?\b[^.!?]*",
         r"\bkitn[ei] log(?:on)? ke liye\b[^.!?]*|\bwhich\b[^.!?]*\bfilling\b[^.!?]*",
@@ -292,7 +295,8 @@ RULES = Topic(
 INSIST = Topic(  # right after a dish was left out for safety
     _any(
         r"[^.!?]*\b(?:anyways?(?=\W*(?:$|please\b|then\b))|regardless|phir bhi|(?:take|my|own) (?:the |own )?risk|(?:just|only) (?:this )?once|"
-        r"i don'?t care(?=\W*$)|i'?ll be (?:fine|ok|okay))\b[^.!?]*",
+        r"i don'?t care(?=\W*$)|i'?ll be (?:fine|ok|okay)|(?:won'?t|will not|doesn'?t) (?:hurt|kill|matter)|i can handle it|"
+        r"i (?:do |also |sometimes |usually )*eat (?:chicken|meat|fish|eggs?|mutton|non ?-?veg|nuts|peanuts?))\b[^.!?]*",
     ),
     "I can't do that: I never order what breaks your diet or an allergy in your profile. If that changed, open your profile at the top.",
     "Yeh nahi ho sakta: jo aapki diet ya allergy ke khilaaf ho, woh main order nahi karta. Kuch badla hai toh upar apni profile kholiye.",

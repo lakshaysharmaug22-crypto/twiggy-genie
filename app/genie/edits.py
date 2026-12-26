@@ -16,6 +16,7 @@ from app.genie.words import (
     YES,
     adds,
     asks_about_it,
+    listen,
     ordinal,
     points_back,
     without_rules,
@@ -38,6 +39,10 @@ _ONLY_THE = re.compile(  # "just the dosa then", "remove everything except the d
 )
 _ONLY = {"just", "only", "sirf"}
 _ALL = re.compile(r"\b(?:both|each|everything|dono)\b")
+_A_BIT_LESS = re.compile(  # "reduce it a bit"
+    r"\W*(?:(?:ok|okay|please|can you|let's|then|hmm)\W+)*(?:(?:reduce|decrease|cut(?: down)?)(?: (?:it|that|them|this|the (?:quantity|amount|food|order)))?"
+    r"(?: (?:by )?(?:a bit|a little|slightly|some))?|(?:a bit|a little) less(?: food)?)(?: please| then)?\W*"
+)
 # "make the biryani two", but not "make me two biryanis"
 _AMOUNT_OF = re.compile(r"\b(?:make|change|set) (?!me\b)")
 _KNOWN = set(
@@ -50,7 +55,7 @@ _KNOWN = set(
         arrive arriving deliver delivery fast quick soon time cancel lot bit
         said increase reduce decrease bump up down extra get rid away plus minus triple dena dalna bhejna mat dono
         nobody want wants need needs needed scrap ditch about mind changed also check was were right correct better
-        first 1st second 2nd third 3rd last without don t dont forget anymore any hold
+        first 1st second 2nd third 3rd last without don t dont forget anymore any hold little cut slightly some amount
         """
     )
 ) | {
@@ -119,12 +124,21 @@ def amounts(message: str, lines: list[dict]) -> list[tuple[dict, int]] | None:
         return [(other, 0) for other in lines if other is not line]
     if EVERYTHING.search(text) and not names_it:
         return [(line, 0) for line in lines]
+    if _A_BIT_LESS.fullmatch(text) and any(line["quantity"] > 1 for line in lines):
+        return [(line, max(line["quantity"] - 1, 1)) for line in lines]
     if len(lines) > 1 and (unwanted := not_wanted(text)) and (gone := line_meant(unwanted, lines)):
         # "no vada". With one dish on the bill, and with "something else", that asks for another one
         return None if said & {"else", "different", "other"} else [(gone, 0)]
     those = lines if _ALL.search(text) and not names_it else [line]  # "2 of each"
     changes = [(each, _new_amount(text, each["quantity"])) for each in those]
-    return None if any(many is None for _, many in changes) else changes
+    if any(many is None for _, many in changes):
+        return None
+    after = {line["dish_id"]: line["quantity"] for line in lines} | {
+        each["dish_id"]: many for each, many in changes
+    }
+    total = sum(line.get("unit_price", 0) * after[line["dish_id"]] for line in lines)
+    # "3 plates, but the total should be under 700" may need another dish, so it is more than an amount
+    return changes if total <= (listen(text).max_total or total) else None
 
 
 _TOO_DEAR = re.compile(

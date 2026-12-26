@@ -19,7 +19,7 @@ _UNKNOWN = re.compile(  # health, how it is cooked, and money that goes back
     r"fever|immunity|healthy (?:for|choice)|(?:is|are|it's|completely|perfectly) safe|fresh(?:ly)? (?:made|cooked|prepar\w+)|(?:made|cooked|prepar\w+) (?:it )?fresh(?:ly)?|"
     r"request (?:its|that|this|it|them|the (?:kitchen|restaurant|chef))|(?:billing|checkout) (?:stage|step)|special instructions?|customi[sz]\w*|"
     r"(?:let|tell|ask|inform) (?:them|the (?:kitchen|restaurant|chef)) (?:know|to)|"
-    r"hygien\w*|preservatives?|halal|refund\w*|payment method|most people|crowd[- ]pleaser|best ?sell\w*|(?:customer|everyone's) favou?rite)\b",
+    r"hygien\w*|preservatives?|halal|refund\w*|payment method|most people|crowd[- ]pleaser|best ?sell\w*|(?:customer|everyone's|local|crowd|house|people's|fan|all-time) favou?rites?)\b",
     re.IGNORECASE,
 )
 _SAYS_NO = re.compile(
@@ -161,6 +161,12 @@ def says_two(text: str) -> bool:
 def names_a_dish(text: str, dishes: Iterable[str]) -> bool:
     """Whether a reply says which dish it is about. One word of the name is enough: "two hot dosas"."""
     return any(set(split_words(base_name(dish))) & set(split_words(text)) for dish in dishes)
+
+
+def names_another_place(text: str, place: str | None, places: Iterable[str]) -> bool:
+    """ "2 Kadai Paneer from Urban Junction 109", it once wrote, above a bill from Chaat House 49."""
+    named = {name for name in places if name and name in text}
+    return bool(named) and place not in named
 
 
 def amounts_in(texts: list[str]) -> set[int]:

@@ -16,7 +16,7 @@ from app.genie.words import (
     without_rules,
 )
 from app.rules.food import problems
-from app.services.catalog import CUISINE_WORDS, split_words
+from app.services.catalog import CUISINE_WORDS, base_name, split_words
 
 # "The cheaper one", "which has the best rating?": the field, and whether the highest or the lowest is meant.
 _BY = [
@@ -56,7 +56,7 @@ _ASKS_FOR = re.compile(r"^(?:can|could|may) (?:i|we|you) (?:please )?(?:get|have
 ELSE = set(
     "else other others another different more alternative alternatives none neither aur alag next".split()
 )
-THE_OTHER = re.compile(r"\bthe other(?: one| dish)?\W*(?:please|then|instead)?\W*$")
+THE_OTHER = re.compile(r"\bthe other(?: one| dish)?\W*(?:(?:please|then|instead|too|also|as well)\W*)*$")
 
 
 _TURNS_DOWN = re.compile(  # "leave the vada" does not take it
@@ -122,8 +122,13 @@ def choice(message: str, offered: list[dict]) -> int | None:
         return None
     if takes_it(text) or leaves_it_to_you(text) or _MAKE_IT_TWO.fullmatch(text):
         return next((at for at, dish in enumerate(offered) if dish.get("asked_about")), 0)
-    if len(offered) == 1 and (THE_OTHER.search(text) or (quantity(text) and not says_more(text, offered))):
+    only_how_many = quantity(text) and not says_more(text, offered) and not food_words(text)
+    if len(offered) == 1 and (THE_OTHER.search(text) or only_how_many):
         return 0  # "get 3", of the one dish on screen
+    if (
+        only_how_many and which_option(text) is None
+    ):  # "Dabeli is the cheapest. Would you like it?", "ok get 2"
+        return next((at for at, dish in enumerate(offered) if dish.get("asked_about")), None)
     if ASKS.search(text) and not _ASKS_FOR.search(text):
         return None
     option = which_option(text)
@@ -144,7 +149,8 @@ def _by_name(foods: set[str], offered: list[dict]) -> int | None:
         [f"{dish['name']} {dish['restaurant_name']}" for dish in offered],
     ):
         if named := [n for n, name in enumerate(names) if foods <= set(split_words(name))]:
-            return named[0] if len(named) == 1 else None
+            # "the fried rice", with egg fried rice from three places on screen, is the first of them
+            return named[0] if len({base_name(offered[n]["name"]) for n in named}) == 1 else None
     return None
 
 

@@ -6,6 +6,7 @@ calls that small models get wrong.
 
 import json
 import re
+from collections.abc import Callable
 
 from app.genie import phrases
 from app.genie.amounts import more, quantity, without_people
@@ -244,11 +245,11 @@ async def _run(desk: Desk, call: ToolCall, message: str) -> dict:
     return result
 
 
-def _one_of_each(dishes: list[dict]) -> list[dict]:
+def _one_of_each(dishes: list[dict], place: Callable[[dict], str | None]) -> list[dict]:
     """Butter chicken in three sizes from one restaurant is not a choice of three dishes."""
     first: dict[tuple, dict] = {}
     for dish in dishes:
-        first.setdefault((base_name(dish["name"]), dish["restaurant_id"]), dish)
+        first.setdefault((base_name(dish["name"]), place(dish)), dish)
     return list(first.values())
 
 
@@ -257,11 +258,10 @@ def _show(desk: Desk, dish_ids: list[str], instead_of: str | None, message: str)
     known = [
         desk.hands.seen[id] for id in dish_ids if id in desk.hands.seen and desk.hands.seen[id]["can_order"]
     ]
-    if desk.why_not and len({base_name(dish["name"]) for dish in known}) == 1 < len(known):
-        # "chicken momos" got three cards with the same chicken roll
-        known = different_dishes(desk.hands.last_search or []) or known
+    if desk.why_not and len(known) > 1:  # "chicken momos" got three cards with the same chicken roll
+        known = _one_of_each([*known, *different_dishes(desk.hands.last_search or [])], lambda dish: None)
     elif not SIZES & set(split_words(message)):
-        known = _one_of_each(known)
+        known = _one_of_each(known, lambda dish: dish["restaurant_id"])
     old = desk.line(instead_of)
     if old and wants_other_dish(message.lower()):
         fits = [d for d in known if d["dish_id"] != instead_of and not wish_not_met(message, d, old)]
