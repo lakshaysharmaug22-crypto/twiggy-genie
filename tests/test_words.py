@@ -338,6 +338,7 @@ def test_quantities(message, amount):
         ("oh wait, I'm allergic to peanuts", []),
         ("something that isn't dosa or idli", []),
         ("forget the dosa, get me noodles", ["noodle"]),
+        ("leave the vada", []),
         ("not in the mood for biryani, something else", []),
         ("isn't there any dosa?", ["dosa"]),
         ("surprise me but nothing south indian", []),

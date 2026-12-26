@@ -79,7 +79,7 @@ def _one_by_one(text: str) -> Iterator[str]:
 
 _NOT_WANTED = re.compile(
     r"\b(?:not (?:in the mood|hungry|up) for|not (?:feeling|craving|into)|(?:anything|everything) (?:but|except)|"
-    r"nothing(?! (?:but|except|like|else|more|too|better)\b)|other than|instead of|(?<!nothing )except|not (?:a )?(?:big )?fan of|hates?|dislikes?|can't stand|forget|skip|(?:had|ate)(?=.*\b(?:different|else|new|other)\b)|"
+    r"nothing(?! (?:but|except|like|else|more|too|better)\b)|other than|instead of|(?<!nothing )except|not (?:a )?(?:big )?fan of|hates?|dislikes?|can't stand|forget|skip|leave|(?:had|ate)(?=.*\b(?:different|else|new|other)\b)|"
     r"(?:bored|tired|sick) of|(?:don't|do not) (?:want|like)|no more|(?<!why )not|no|isn't|aren't|without)\s+"
     r"(?:(?:the|a|an|any|my|this|that|another|more|from|at|to eat|eating|having) )*(.+?)(?=\s*(?:[,.;!?]|$|\b(?:but|so|get|give|"
     r"show|find|make|i|something|anything|today|tonight|again|this time|please)\b))"

@@ -55,6 +55,11 @@ ELSE = set(
 THE_OTHER = re.compile(r"\bthe other(?: one| dish)?\W*(?:please|then|instead)?\W*$")
 
 
+_TURNS_DOWN = re.compile(  # "leave the vada" does not take it
+    r"\W*(?:(?:ok|okay|no|please|actually)\W+)*(?:leave|forget|remove|delete|drop|reset|change the)\b"
+)
+
+
 def takes_it(message: str) -> bool:
     return bool(_TAKE_IT.search(message.lower()))
 
@@ -94,7 +99,7 @@ def choice(message: str, offered: list[dict]) -> int | None:
     """Which of the dishes on screen is meant: 'the second one' -> 1, 'the vada please' or 'the cheaper one' ->
     wherever that is. None for a question, and for a message that says more than which one and how many."""
     text = message.lower().replace("’", "'").strip()
-    if not offered:
+    if not offered or _TURNS_DOWN.match(text):
         return None
     if takes_it(text) or leaves_it_to_you(text):
         return 0

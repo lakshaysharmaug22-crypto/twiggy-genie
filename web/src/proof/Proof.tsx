@@ -30,7 +30,17 @@ const ROUNDS = Object.keys(FILES)
 const TICKETS = ROUNDS.flatMap((round) => round.cases);
 const START = TICKETS.find((ticket) => ticket.id === "roommate") ?? TICKETS[0];
 const REPO = "https://github.com/lakshaysharmaug22-crypto/twiggy-genie";
+const WRONG_CHECKS: Record<string, string> = {
+  "set-me-back": "This answer was right and the check was not: the total stands in the bill, where it did not look.",
+  grumpy: "This answer was right and the check was not: the warning stands under the bill, where it did not look.",
+};
 const right = (round: Round) => round.cases.filter((ticket) => ticket.passed).length;
+
+/** Whether the AI was there. In some rounds its free servers were too busy, and code had to answer most of it alone. */
+function helper({ summary: { answered_by: by } }: Round): string {
+  const [model, instead] = [by["the model"] ?? 0, by["rules, because no model answered"] ?? 0];
+  return !model ? "code alone" : instead > model ? "AI too busy" : "with AI";
+}
 
 /** `after "get 3" it cart is {'Pani Puri': 2}`, as the check wrote it, in words. */
 function readable(problem: string): string {
@@ -46,7 +56,7 @@ export default function Proof() {
   const [open, setOpen] = useState(START);
   const paper = useRef<HTMLElement>(null);
   const broken = TICKETS.reduce((sum, ticket) => sum + ticket.broken.length, 0);
-  const { seconds_median: half, seconds_p95: most } = ROUNDS[0].summary;
+  const { seconds_median: half, seconds_p95: most } = ROUNDS.find((round) => helper(round) === "with AI")!.summary;
 
   const show = (ticket: Ticket) => {
     setOpen(ticket);
@@ -74,8 +84,7 @@ export default function Proof() {
             {ROUNDS.map((round) => (
               <li key={round.number}>
                 <h2>
-                  Round {round.number}{" "}
-                  <small>{round.summary.answered_by["the model"] ? "with AI" : "code alone"}</small>
+                  Round {round.number} <small>{helper(round)}</small>
                 </h2>
                 <div className="hung">
                   {round.cases.map((ticket) => (
@@ -98,7 +107,7 @@ export default function Proof() {
           </ol>
           <p>
             {broken ? `${broken} times a rule` : "No rule"} on diet, allergies, money or asking first was broken in
-            these {TICKETS.length} conversations. In the newest round half of the answers came within {half.toFixed(1)}{" "}
+            these {TICKETS.length} conversations. With the AI at work, half of the answers came within {half.toFixed(1)}{" "}
             seconds, and 95 of 100 within {most.toFixed(1)}.
           </p>
           <p>
@@ -155,6 +164,7 @@ function Conversation({ ticket }: { ticket: Ticket }) {
           {ticket.missed.map((problem) => (
             <p key={problem}>{readable(problem)}</p>
           ))}
+          {WRONG_CHECKS[ticket.id] && <p>{WRONG_CHECKS[ticket.id]}</p>}
         </div>
       )}
     </div>

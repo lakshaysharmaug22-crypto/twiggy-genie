@@ -67,7 +67,7 @@ WITH_CARDS = {
     "about_the_cards": "does the vada have nuts? | is the second one spicy? | and the third? | does the last one contain gluten? | is it really jain | are these spicy? | how much is the second one?",
     "several_cards": "the first two | all three | second and third | all of them please",
     "work": "whats rasmalai | is the first one from a good place? | vada and rasmalai | these are too expensive | "
-    "the sweet one | something under 100 | tell me about the first one | not hungry for vada | "
+    "leave the vada | forget the first one | the sweet one | something under 100 | tell me about the first one | not hungry for vada | "
     "which biryani has the best rating? | why not",
 }
 WITH_NOTHING = {
