@@ -406,7 +406,7 @@ def says_go(message: str) -> bool:
 
 _THANKS = re.compile(
     r"^(?:(?:ok(?:ay)?|great|perfect|cool|nice|yes|haan|theek hai|acch?a)\W+)?"
-    r"(?:thanks?(?: a lot| you)?|thank you(?: so much| very much)?|thx|ty|shukriya|dhanyavaa?d)\b"
+    r"(?:thanks?(?: a lot| you)?|thank you(?: so much| very much)?|thx|ty|shukriya|dhanyavaa?d|(?:good)?bye|good night|see (?:you|ya))\b"
     r"(?:\W+(?:genie|bhai|yaar|bye|a lot|so much))?\W*$"
 )
 
@@ -450,7 +450,7 @@ def asks_for_help(message: str) -> bool:
 def is_greeting(message: str) -> bool:
     return bool(
         re.match(
-            r"^(?:hi+|hello|hey+|namaste|namaskar|good (?:morning|afternoon|evening))\b",
+            r"^(?:hi+|hello|hey+|heya|yo|sup|hola|namaste|namaskar|good (?:morning|afternoon|evening))\b",
             message.strip().lower(),
         )
     )
@@ -473,7 +473,8 @@ SMALL_TALK = set(
     which here there menu options available popular famous specials feed bored tired usual stuff
     sa si na batao bolo zara thoda venum beku kavali
     one everyone everybody all both them together share each enough team office family group party table people log aa keep total
-    rahe feeding re rupee rupees rs bucks
+    rahe feeding re rupee rupees rs bucks starter appetizer main course brunch evening morning afternoon yo sup hola
+    trending bestseller chef most ordered random birthday anniversary celebration celebrate date night movie match picnic
     """.split()
 )
 # The user hands over the choice. That is an answer, not a vague request, so it is acted on.

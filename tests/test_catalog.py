@@ -169,12 +169,20 @@ def test_no_hijacked_text_reaches_any_result(run, make_user):
         ("masla dosa", "Masala Dosa"),
         ("panner tikka", "Paneer Tikka"),
         ("idly", "Idli"),
+        ("masaladosa", "Masala Dosa"),
     ],
 )
 def test_everyday_spellings_are_understood(run, make_user, typed, dish):
     found = run(catalog.search, make_user(city="Hyderabad"), query=typed)
     assert found.exact_match
     assert all(dish in d.name for d in every_dish(found))
+
+
+@pytest.mark.parametrize("typed", ["pani puri", "panipuri", "golgappa", "2 panipuris"])
+def test_one_dish_has_many_names(run, make_user, typed):
+    found = run(catalog.search, make_user(city="Delhi"), query=typed)
+    assert found.exact_match
+    assert all("Pani Puri" in dish.name for dish in every_dish(found))
 
 
 def test_the_dish_with_exactly_this_name_comes_first(run, make_user):

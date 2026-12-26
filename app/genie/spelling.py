@@ -76,7 +76,19 @@ _SAME_AS = (
     (re.compile(r"\blentils?\b", re.I), "dal"),
     (re.compile(r"\bchick ?peas?\b", re.I), "chole"),
     (re.compile(r"\bl[ea]h?sun\b", re.I), "garlic"),
-    (re.compile(r"\b(?:from (?:the )?south|south (?:style|food))\b", re.I), "south indian"),
+    (
+        re.compile(
+            r"\b(?:from (?:the )?south|south (?:style|food)|(?:udupi|andhra|kerala|tamil) (?:food|style|dish\w*))\b",
+            re.I,
+        ),
+        "south indian",
+    ),
+    (re.compile(r"\b(?:punjabi|mughlai)\b", re.I), "north indian"),
+    (re.compile(r"\b(?:fast|junk) food\b", re.I), "street food"),
+    (re.compile(r"\bcheesy\b", re.I), "cheese"),
+    (re.compile(r"\btea[ -]?time\b", re.I), "evening"),
+    (re.compile(r"\bgol gapp[ae]s?\b", re.I), "pani puri"),
+    (re.compile(r"\bmurgh? makhani\b", re.I), "butter chicken"),
     (re.compile(r"\b(idl[iy]) ([vw]ada)\b", re.I), r"\1 and \2"),  # two dishes that are named in one breath
     (re.compile(r"\b(daa?l|chole) (rice|chawal)\b", re.I), r"\1 and rice"),
     (re.compile(r"\b(?:not|nothing)(?: (?:too|so|very|that))? heavy\b|\bhalka[- ]phulka\b", re.I), "light"),

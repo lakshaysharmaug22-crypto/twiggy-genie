@@ -14,7 +14,7 @@ from app.genie.desk import Desk
 from app.genie.edits import EVERYTHING, REMOVE, line_meant
 from app.genie.foods import dishes_named, food_words, not_wanted
 from app.genie.tools import different_dishes
-from app.genie.words import asks_about_it, asks_for_help, is_cancel, listen, ordinal
+from app.genie.words import Heard, asks_about_it, asks_for_help, is_cancel, listen, ordinal
 from app.rules.food import KNOWN_ALLERGENS, OTHER_FOODS, read_allergens, unrecorded
 from app.services.catalog import CUISINE_WORDS, base_name, split_words
 
@@ -272,7 +272,15 @@ async def not_in_it(desk: Desk, scene: Scene) -> str:
     return phrases.not_in_cart(gone[0], desk.hands.cart, desk.memory.hinglish)
 
 
-@_when(lambda s: len(s.offered) > 1 and ASKS.search(s.text) and best_by(s.text, of_those(s.text, s.offered)))
+@_when(
+    lambda s: (
+        len(s.offered) > 1
+        and ASKS.search(s.text)
+        and best_by(s.text, of_those(s.text, s.offered))
+        and listen(s.text)
+        == Heard()  # "what do you recommend for someone who hates spicy food?" needs a new search
+    )
+)
 async def which_is_best(desk: Desk, scene: Scene) -> str:
     those = of_those(scene.text, scene.offered)
     place, field, best = best_by(scene.text, those)

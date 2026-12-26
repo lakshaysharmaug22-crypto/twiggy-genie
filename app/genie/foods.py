@@ -32,6 +32,7 @@ NOT_HERE = set(
     turkey duck thai italian mexican japanese korean lebanese continental
     palak spinach gobi gobhi bhindi baingan mushroom corn methi mutter matar malai kofta lauki tofu chaap curd yogurt
     buttermilk chaas lemonade falooda faluda tikki cutlet pakoda bonda bajji puttu idiyappam parotta phulka bhakri
+    water gujarati bengali rajasthani maharashtrian kashmiri goan
     sabudana thepla khandvi undhiyu litti pulao pulav lasagna lasagne risotto nachos quesadilla frankie spring plain tadka
     """.split()
 )
@@ -60,8 +61,8 @@ def as_food(word: str) -> str | None:
     known = ON_MENUS | NOT_HERE | CUISINE_WORDS.keys()
     if plain in known or word in _NOT_A_TYPO:
         return plain if plain in known else None
-    [close] = closest_spelling([plain], ON_MENUS)
-    return close if close in ON_MENUS else None
+    close = closest_spelling([plain], ON_MENUS)
+    return " ".join(close) if set(close) <= ON_MENUS else None
 
 
 def _one_by_one(text: str) -> Iterator[str]:

@@ -459,9 +459,7 @@ def test_too_slow_shows_what_arrives_sooner(talk):
     bill, quicker = talk(VEG, "idli", "too slow")
     for dish in quicker.options:
         assert dish["eta_minutes"] < bill.cart["eta_minutes"]
-    assert (
-        "arrive sooner" in quicker.text or "Nothing that fits your rules arrives in less than" in quicker.text
-    )
+    assert "arrive sooner" in quicker.text or "Nothing that fits your rules is quicker" in quicker.text
 
 
 def test_another_after_a_no_is_another_dish(talk):

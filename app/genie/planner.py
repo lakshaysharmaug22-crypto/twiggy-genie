@@ -306,10 +306,8 @@ async def _show_choices(desk: Desk, foods: str) -> str:
 
 async def _order(desk: Desk, text: str, many: int | None) -> str:
     named = dishes_named(text)[:4]
-    if (
-        not named and "veg" in split_words(text) and (adds(text) or many)
-    ):  # "add something veg", "one veg please"
-        named = [("veg", many)]
+    if not named and "veg" in split_words(text) and (adds(text) or many):
+        named = [("veg", many)]  # "add something veg", "one veg please"
     if named:
         if eat_differently(text):  # "he's vegetarian, I want chicken": one of each
             theirs = "jain" if "jain" in split_words(text) else "veg"
@@ -323,7 +321,11 @@ async def _order(desk: Desk, text: str, many: int | None) -> str:
         if desk.hands.cart["lines"] and is_vague(text):  # "great choice", "hmm okay": the bill once more
             desk.hands.cart_changed = True
             return ""
-        return phrases.lost(desk.memory.hinglish)
+        if desk.hands.cart["lines"] or desk.memory.offered:
+            return phrases.lost(desk.memory.hinglish)
+        found = (await desk.hands.use("search_restaurants", {}, desk.heard)).data  # no dead end
+        desk.offer(different_dishes(found["restaurants"]) if found["exact_match"] else [])
+        return f"{phrases.lost(desk.memory.hinglish)} {phrases.or_one_of_these(desk.memory.hinglish)}"
     if desk.hands.cart["lines"] and not adds(text):
         return await _refine(desk, text)
     return await _get(desk, text, [("", None)], many)

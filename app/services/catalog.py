@@ -183,16 +183,28 @@ _SPELLINGS = {
     "pannir": "paneer",
     "poori": "puri",
     "chowmein": "noodle",
+    "golgappa": "pani puri",
+    "golgappe": "pani puri",
+    "puchka": "pani puri",
+    "chawal": "rice",
+    "murgh": "chicken",
+    "gosht": "mutton",
+    "machli": "fish",
+    "anda": "egg",
 }
 
 
 def closest_spelling(words: Iterable[str], known: set[str]) -> list[str]:
-    """'biriyani' -> 'biryani', when that is a known word. 'pizza' is close to nothing, so it stays."""
+    """'biriyani' -> 'biryani' and 'panipuri' -> 'pani', 'puri', when those are known. 'pizza' is close to nothing, so
+    it stays."""
     found = []
     for word in words:
-        word = word if word in known else _SPELLINGS.get(word, word)
+        if word not in known:
+            word = _SPELLINGS.get(word, word)
+        halves = ([word[:n], word[n:]] for n in range(3, len(word) - 2))
+        two = next((pair for pair in halves if set(pair) <= known), None) if word not in known else None
         close = difflib.get_close_matches(word, known, n=1, cutoff=0.83) if len(word) > 3 else []
-        found.append(close[0] if close and word not in known else word)
+        found += [word] if word in known else two or close or word.split()
     return found
 
 

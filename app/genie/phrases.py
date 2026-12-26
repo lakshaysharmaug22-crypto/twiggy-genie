@@ -415,6 +415,10 @@ def lost(hinglish: bool) -> str:
     )
 
 
+def or_one_of_these(hinglish: bool) -> str:
+    return "Ya inmein se kuch chuniye." if hinglish else "Or pick one of these."
+
+
 def nowhere_for_all(hinglish: bool) -> str:
     if hinglish:
         return "Ek restaurant nahi mila jahan sabke liye kuch ho. Kisi ek ke liye bataiye, phir doosra order karenge."

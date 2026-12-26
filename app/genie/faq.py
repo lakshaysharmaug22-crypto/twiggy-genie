@@ -375,7 +375,8 @@ _LIGHTER = re.compile(
 # What may be left around such a phrase without asking for anything else: "yes, but ...", "does it have ...?"
 _GLUE = set(
     split_words(
-        "yes yeah yep ok okay no sure haan does how much many most least if possible then also but it its them they there wait"
+        "yes yeah yep ok okay no sure haan does how much many most least if possible then also but it its them they there wait "
+        "who dad mom mum wife husband son daughter friend"
     )
 )
 
