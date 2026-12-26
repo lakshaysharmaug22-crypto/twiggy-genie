@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
 from typing import Literal
 
+from app.genie.amounts import each_their_own
 from app.genie.llm import GeminiTurn, Usage
 from app.genie.spelling import tidy
 from app.genie.tools import Emit, Hands
@@ -32,6 +33,9 @@ class Memory:
     refused: bool = False  # the last reply left out what they asked for, for safety: "order it anyway!"
     diet_for_now: bool = False  # the diet in `heard` was a wish ("something veg"), and naming meat ends it
     many: int | None = None
+    tired_of: list[str] = field(
+        default_factory=list
+    )  # "I'm bored of paneer": not offered again, unless they name it
     table: dict | None = None  # the people of a group meal and their diets, for "one more is coming"
     before: list[dict] = field(default_factory=list)  # the cart before the last change, for "undo"
     hinglish: bool = False
@@ -119,6 +123,10 @@ class Desk:
         said = {word for text in messages for word in split_words(tidy(text))}  # "पनीर" is paneer
         return bool(said & set(split_words(base_name(dish))))
 
+    def each_has_their_own(self) -> bool:
+        """ "Butter chicken for me and dal for my wife": then the first line is theirs who writes, and the second hers."""
+        return any(who == "user" and each_their_own(said) for who, said in self.history)
+
     def on_bill(self, food: str) -> dict | None:
         """The line of the cart with this food in its name: 'mutton' -> 1 x Mutton Biryani."""
         words = set(split_words(food))
@@ -134,12 +142,16 @@ class Desk:
         diet = stricter(self.user.diet, self.heard.diet)
         return problems(dish, diet, [*self.user.allergens, *self.heard.avoid])
 
+    def is_tired_of(self, dish: str) -> bool:
+        return bool(set(self.memory.tired_of) & set(split_words(dish)))
+
     def offer(self, dishes: list[dict], instead_of: str | None = None) -> None:
         """Put up to three dishes on screen to choose from. An empty list takes them off again.
 
         "No peanuts" is said about the cards that are there as well, so whatever comes back on screen is checked too.
         """
         dishes = [dish for dish in dishes if not self.problems_with(dish)]
+        dishes = [dish for dish in dishes if not self.is_tired_of(dish["name"])] or dishes
         self.memory.offered, self.memory.instead_of = dishes, instead_of
         self.memory.waiting_for = "choice" if dishes else "nothing"
         self.emit("options", {"dishes": dishes})

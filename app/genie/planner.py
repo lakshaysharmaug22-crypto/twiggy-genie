@@ -320,11 +320,7 @@ async def _edit(desk: Desk, text: str) -> str | None:
     if swap and not is_number(swap[2]):
         return await _swap(desk, swap[1], swap[2], text)
     theirs = _THEY_WANT.search(text) if len(lines) == 2 else None  # "she changed her mind, she wants bhel"
-    if (
-        theirs
-        and food_words(theirs[1])
-        and any(who == "user" and each_their_own(said) for who, said in desk.history)
-    ):
+    if theirs and food_words(theirs[1]) and desk.each_has_their_own():
         return await _swap(desk, "hers", theirs[1], text)
     if new and food_words(better := next(filter(None, new.groups()))) and not desk.on_bill(better):
         return await _swap(desk, "", better, text)
@@ -357,7 +353,12 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     if (whose or theirs) and table.get("diets") and len(desk.hands.cart["lines"]) > 1:
         # "one of us is jain", and then "swap mine for chicken": the plate of the Jain is the first one
         line = desk.hands.cart["lines"][0 if theirs or not whose[1] else 1]
-    if "milder" in _wishes(text) and not food_words(old) and not WHOSE.search(text) and ordinal(old) is None:
+    lines, hers = desk.hands.cart["lines"], re.search(r"\b(?:s?he|him|her)\b", text)
+    if hers and not food_words(old) and len(lines) == 2 and desk.each_has_their_own():
+        line = lines[1]  # "butter chicken for me and dal for my wife", and then "she'd like it less spicy"
+    elif (
+        "milder" in _wishes(text) and not food_words(old) and not WHOSE.search(text) and ordinal(old) is None
+    ):
         line = max(desk.hands.cart["lines"], key=lambda line: line["spice_level"])
     if line is None:
         return phrases.not_in_cart(food_words(old)[0], desk.hands.cart, hinglish)
@@ -557,6 +558,8 @@ async def _one_by_one(desk: Desk, text: str, named: list[tuple[str, int | None]]
             continue
         if same:  # "mutton under 300", with a dearer one on the bill
             instead_of = same["dish_id"]
+        if not food:  # "I'm bored of paneer", and then "something else"
+            unwanted = [*unwanted, *({word} for word in desk.memory.tired_of)]
         # what joins the cart has to come from its restaurant, so that has to be among those found
         wide = bool(sort_by(text) or lines or unwanted)
         want = {"query": food or None, "sort_by": sort_by(text), "limit": 20 if wide else 5}

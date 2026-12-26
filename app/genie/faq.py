@@ -134,7 +134,8 @@ HEALTH = Topic(
 )
 NOTES = Topic(
     _any(
-        rf"\b(?:with |add |put )?extra (?:[a-z]+ )?(?:cheese|chutney|sambar|gravy|raita|sauce|ketchup|salt|coriander|cutlery|ghee|butter){_END}",
+        rf"\b(?:with |add |put )?extra (?:[a-z]+ )?(?:cheese|chutney|sambar|gravy|raita|sauce|ketchup|salt|coriander|cutlery|ghee|butter|pav){_END}",
+        rf"\b(?:chutney|sambar|gravy|raita|sauce|butter|papad|onions?) (?:extra|zyada|alag se|on the side){_END}",
         r"\bmake (?:it|them) (?:a (?:bit|little) )?(?:less |not (?:too )?|extra |more )?(?:oily|salty|crispy|crunchy|hot)\b|\bless (?:oil|salt)y?\b",
         r"\b(?:no|without|(?:don't|do not) (?:need|want|send|include)(?: any| the)?) (?:oil|salt|coriander|cutlery|ice|spoons?|napkins?|tissues?)\b|\bone (?:[a-z]+ ){1,3}extra (?:spicy|crispy)\b",
         r"\b(?:extra |zyada |kam |thoda )?(?:spicy|teekha|tikha|masala|crispy|namak) (?:kar|bana|daal|dal)(?: ?ke| ?kar| ?na| ?do)?(?: (?:bhej\w*|dena|do))?\b",

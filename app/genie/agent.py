@@ -76,7 +76,7 @@ from app.genie.words import (
 )
 from app.rules.food import unrecorded
 from app.rules.limits import MAX_QUANTITY, SECOND_YES_ABOVE
-from app.services.catalog import base_name, split_words
+from app.services.catalog import FILLER, base_name, split_words
 from app.services.memory import Past
 
 
@@ -143,7 +143,9 @@ async def hear(state: Turn, runtime: Node) -> dict:
     if desk.hands.cart["lines"] and one_joins(message):
         message = "one more person" if memory.table else "one more plate"
     plates = sum(line["quantity"] for line in desk.hands.cart["lines"])
-    if plates > (some := eat_mild(message)) > 0:  # one of the four plates, and not all of them
+    # "the mutton one is for my dad, he likes it less spicy" says which plate it is
+    says_which = food_words(message) or (len(desk.hands.cart["lines"]) == 2 and desk.each_has_their_own())
+    if plates > (some := eat_mild(message)) > 0 and not says_which:  # one of the plates, and not all of them
         message = f"swap {some} of them for something less spicy"
     new = _remember(desk, message, state["message"])
     turn = await _at_once(desk, message, new, bool(state.get("pick")))
@@ -205,6 +207,9 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     memory.add(new)
     if (many := quantity(message) or 0) and many <= MAX_QUANTITY:
         memory.many = many
+    named = {word for food in food_words(message) for word in split_words(food)}
+    tired_of = set(split_words(not_wanted(message))) if _TIRED_OF.search(message.lower()) else set()
+    memory.tired_of = sorted(({*memory.tired_of} - named) | (tired_of - FILLER))
     memory.hinglish = in_hinglish(as_typed) or (memory.hinglish and len(as_typed.split()) <= 3)
     hands.names |= {dish["dish_id"]: dish["name"] for dish in memory.offered}
     hands.seen |= {dish["dish_id"]: dish for dish in memory.offered}
@@ -213,6 +218,10 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     return new
 
 
+_TIRED_OF = re.compile(
+    r"\b(?:(?:bored|tired|sick) of|hates?|(?:don't|do not|doesn't) (?:like|want)|not (?:a )?(?:big )?fan of|can't stand|no more|"
+    r"anything (?:but|except)|had .*\b(?:yesterday|last night|today|for (?:lunch|dinner|breakfast)))\b"
+)
 _ANOTHER = re.compile(r"\W*(?:(?:ok|okay|then|no)\W+)*another(?: one)?\W*")
 
 

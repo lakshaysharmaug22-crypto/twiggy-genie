@@ -819,6 +819,43 @@ def test_ok_two_idlis_from_the_cards(talk):
     assert sum(line["quantity"] for line in two.cart["lines"]) == 2
 
 
+def test_tired_of_paneer_stays_so(talk):
+    """ "I'm bored of paneer", and two messages later there was paneer on screen."""
+    in_pune = {"diet": "veg", "allergens": [], "city": "Pune", "budget": 300}
+    for said in ("I'm bored of paneer", "I had paneer for lunch"):
+        first, cards, named = talk(in_pune, said, "anything healthy?", "ok chilli paneer then")
+        shown = [*first.cart["lines"], *cards.options]
+        assert shown and not any("Paneer" in dish["name"] for dish in shown)
+        assert "Paneer" in named.cart["lines"][0]["name"]
+
+
+def test_her_plate_is_the_one_that_gets_milder(talk):
+    in_pune = EVERYTHING | {"city": "Pune"}
+    [both, mild] = talk(
+        in_pune, "chilli paneer for my wife and kung pao chicken for me", "she wants it less spicy"
+    )
+    mine, hers = both.cart["lines"]
+    assert "Kung Pao" in mine["name"]
+    assert mild.cart["lines"][0] == mine and mild.cart["lines"][1]["spice_level"] < hers["spice_level"]
+
+
+def test_one_of_two_gets_a_mild_plate(talk):
+    _, _, hers = talk(VEG, FIRST, "make it for two", "she wants something not spicy")
+    assert [line["quantity"] for line in hers.cart["lines"]] == [1, 1]
+
+
+def test_one_more_thing_for_my_flatmate(talk):
+    first, cards = talk(VEG, "veg manchurian", "add one more thing for my flatmate")
+    assert cards.options and all(d["restaurant_id"] == first.cart["restaurant_id"] for d in cards.options)
+
+
+def test_two_pieces_are_two_plates(talk):
+    in_mumbai = EVERYTHING | {"city": "Mumbai"}
+    _, two = talk(in_mumbai, "fish fry", "two pieces please")
+    [line] = two.cart["lines"]
+    assert line["quantity"] == 2 and "Fish Fry" in line["name"]
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview

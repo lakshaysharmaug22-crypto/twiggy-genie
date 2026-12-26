@@ -19,6 +19,7 @@ _UNKNOWN = re.compile(  # health, how it is cooked, and money that goes back
     r"fever|immunity|healthy (?:for|choice)|(?:is|are|it's|completely|perfectly) safe|fresh(?:ly)? (?:made|cooked|prepar\w+)|(?:made|cooked|prepar\w+) (?:it )?fresh(?:ly)?|"
     r"request (?:its|that|this|it|them|the (?:kitchen|restaurant|chef))|(?:billing|checkout) (?:stage|step)|special instructions?|customi[sz]\w*|"
     r"(?:let|tell|ask|inform) (?:them|the (?:kitchen|restaurant|chef)) (?:know|to)|"
+    r"known for|famous for|renowned|authentic|in good hands|"
     r"hygien\w*|preservatives?|halal|refund\w*|payment method|most people|crowd[- ]pleaser|best ?sell\w*|(?:customer|everyone's|local|crowd|house|people's|fan|all-time) favou?rites?)\b",
     re.IGNORECASE,
 )

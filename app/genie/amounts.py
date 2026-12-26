@@ -213,7 +213,9 @@ _EAT_MILD = re.compile(
 
 _ONE_EATS_MILD = re.compile(  # "the toddler can't have spicy", "she doesn't like it too spicy"
     rf"\b(?:(?:the|my|our|his|her) {SOMEONE}|s?he) (?:\w+n't|does not|cannot|can not) (?:eat|like|have|handle|take|do|want)"
-    r"(?: (?:it|that|this|too|very|any|so|much|anything|food))* spic[ey]\b"
+    r"(?: (?:it|that|this|too|very|any|so|much|anything|food))* spic[ey]\b|"
+    rf"\b(?:(?:the|my|our|his|her) {SOMEONE}|s?he)(?:'d| would)? (?:wants?|needs?|prefers?|likes?)(?: (?:something|it|hers|his|one|food|only|to eat))*"
+    r" (?:not (?:too |so |that )?spicy|less spicy|milder|mild|non[- ]?spicy)\b"
 )
 
 

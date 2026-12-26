@@ -430,7 +430,7 @@ async def something_else(desk: Desk, scene: Scene) -> str:
 
 
 _WITH_IT = re.compile(
-    r"\bgo(?:es)? (?:well |good |nicely )?with (?:it|this|that|them)\b|\b(?:something|anything) with (?:it|this|that)\b|\bshould i (?:add|get|order) (?:something|anything)\b"
+    r"\bgo(?:es)? (?:well |good |nicely )?with (?:it|this|that|them)\b|\b(?:something|anything) with (?:it|this|that)\b|\badd (?:something|one more thing|another thing)(?: else| more)?(?=\W*(?:$|please\b|for\b))|\bshould i (?:add|get|order) (?:something|anything)\b"
 )
 
 
@@ -486,7 +486,7 @@ _WHOSE = re.compile(  # "which one is the jain one?"
     r"\b(?:which\b.*|what\b.*\bfor the )\b(jain|veg|vegetarian|non[ -]?veg)\b"
 )
 _WHY = re.compile(
-    r"\bdo you (?:really )?recommend (?:it|this|that)\b|\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
+    r"\b(?:good|nice|decent|reliable|trusted) (?:restaurant|place|kitchen)\b|\bdo you (?:really )?recommend (?:it|this|that)\b|\bwhy (?:is )?(?:this|that|it|you|did you|do you|have you)\b|^why\W*$|\b(?:yeh?|yahi) (?:hi )?kyu?n?\b|\bkyu?n (?:yeh?|yahi)\b|"
     r"\b(?:what(?:'?s| is) the|how is the|hows the) (?:rating|review)|\bpopular\b|\bwhich (?:one )?would you (?:eat|pick|choose|have|get|order|take)\b|\b(?:how many|any|the|good) reviews?\b|\bpeople (?:say|think|like|order\w*|have ordered|start|usually|normally)\b|\bis (?:this|that|it) (?:really )?(?:the (?:one|best|top|highest)\b|(?:well |highly )?rated|(?:any )?good\b(?! for)|worth it)"
 )
 _HOW_FAR = re.compile(
