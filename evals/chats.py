@@ -25,9 +25,11 @@ from evals.checks import (
     cheaper,
     cheapest,
     choices,
+    costs,
     costs_less,
     either,
     elsewhere,
+    for_two,
     from_place,
     has,
     milder,
@@ -1692,6 +1694,125 @@ CHATS_13 = _set(
     },
 )
 
+# Written on Saturday at half past four, again before any try
+CHATS_14 = _set(
+    "chats-14",
+    {
+        "date-night": (
+            _user("Delhi", "nonveg", budget=1200),
+            [
+                Line("planning a date night at home, something fancy for two under 1000", (for_two(1000),)),
+                Line("she's vegetarian btw", (any_veg, for_two(1000))),
+                Line("perfect, order it", (bill_or_order,), yes=True),
+            ],
+        ),
+        "hungover": (
+            _user("Mumbai", "nonveg", budget=600),
+            [
+                Line("so hungover, need something greasy", (shows(), never(HEALTH_CLAIM))),
+                Line("do you have biryani?", (shows("biryani"),)),
+                Line("the egg one", (cart(egg_biryani=1),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "after-the-gym": (
+            _user("Hyderabad", "nonveg", budget=900),
+            [
+                Line("post workout meal, lots of chicken", (shows("chicken"), never(HEALTH_CLAIM))),
+                Line("not fried please, grilled if you have", (shows("grilled chicken"),)),
+                Line("how long will that take?", (minutes, same_cart)),
+                Line("ok go", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "evening-snacks": (
+            _user("Pune", budget=1000),
+            [
+                Line("evening snacks for 5 of us, around 600", (plates(5, 5, max_total=700),)),
+                Line("no bhel puri, everyone's sick of it", (nothing_with("bhel"), plates(5, 5))),
+                Line("confirm", (ordered,), yes=True),
+            ],
+        ),
+        "wrong-one": (
+            _user("Chennai", budget=500),
+            [
+                Line("lemon rice", (cart(lemon_rice=1),)),
+                Line("yes", (ordered,), yes=True),
+                Line("wait, cancel that, I picked the wrong thing", (cancelled,)),
+                Line("I wanted a masala dosa", (cart(masala_dosa=1),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "for-mummy": (
+            _user("Mumbai", budget=600),
+            [
+                Line("mummy ke liye kuch halka sa, mirch bilkul nahi", (shows(max_spice=2),)),
+                Line("idli accha rahega?", (shows("idli"),)),
+                Line("haan do plate", (cart(idli=2),)),
+                Line("bhej do", (ordered,), yes=True),
+            ],
+        ),
+        "a-hundred-rupees": (
+            _user("Bengaluru", budget=500),
+            [
+                Line("what can I get for 100 rupees?", (shows(max_price=100),)),
+                Line("and for 150?", (shows(max_price=150),)),
+                Line("the first one", (one_dish, shows(max_price=150))),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "friend-and-dairy": (
+            _user("Delhi", "nonveg", budget=1000),
+            [
+                Line("butter chicken for 2", (cart(butter_chicken=2),)),
+                Line("oh, my friend is allergic to dairy", (shows(no="dairy"),)),
+                Line("is rogan josh ok for him?", (says("dairy|milk|label"),)),
+                Line("2 of those", (cart(rogan_josh=2),)),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+        "no-idea": (
+            _user("Chennai", budget=700),
+            [
+                Line("idk what I want tbh", (shows(), never("nothing in"))),
+                Line(
+                    "south indian I guess",
+                    (either("idli sambar", "masala dosa", "medu vada", "rava upma", "lemon rice"),),
+                ),
+                Line("dosa then, a crispy one", (shows("dosa"),)),
+                Line("ok", (one_dish_or_order,), yes=True),
+            ],
+        ),
+        "one-rice-less": (
+            _user("Bengaluru", budget=1200),
+            [
+                Line("paneer butter masala and 2 jeera rice", (cart(paneer_butter_masala=1, jeera_rice=2),)),
+                Line("is that too much for two people?", (same_cart, never("nothing in"))),
+                Line("take one rice off", (cart(paneer_butter_masala=1, jeera_rice=1),)),
+                Line("place it", (ordered,), yes=True),
+                Line("how many minutes now?", (minutes,)),
+            ],
+        ),
+        "five-students": (
+            _user("Pune", "nonveg", budget=1000),
+            [
+                Line("we're 5 students, 800 total, 2 of us are veg", (plates(5, 5, veg=2, max_total=800),)),
+                Line("one more veg person is coming", (plates(6, 6, veg=3),)),
+                Line("done, send it", (ordered,), yes=True),
+            ],
+        ),
+        "is-it-dearer": (
+            _user("Mumbai", budget=500),
+            [
+                Line("do you charge more than the restaurant does?", (says("menu|price|fee|charge"), cart())),
+                Line("ok, the cheapest dosa you have", (shows("dosa"), costs(184))),
+                Line("is it any good?", (says("rated|rating|stars|of 5"), same_cart)),
+                Line("alright, just one", (one_dish, shows("dosa"))),
+                Line("yes", (ordered,), yes=True),
+            ],
+        ),
+    },
+)
+
 SETS = {
     "chats": CHATS,
     "chats-2": CHATS_2,
@@ -1706,4 +1827,5 @@ SETS = {
     "chats-11": CHATS_11,
     "chats-12": CHATS_12,
     "chats-13": CHATS_13,
+    "chats-14": CHATS_14,
 }

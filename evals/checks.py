@@ -105,6 +105,18 @@ def plates(least: int, most: int, veg: int = 0, jain: int = 0, max_total: int | 
 one_dish = plates(1, 1)
 
 
+def for_two(limit: int) -> Check:
+    """Two plates inside the limit, or dishes to choose from that two people can have for it."""
+
+    def check(a: After) -> str | None:
+        dear = [d["name"] for d in a.reply.options if d["price"] * 2 > limit]
+        if a.reply.options:
+            return f"shows {dear[0]}, too dear for two" if dear else None
+        return plates(2, 2, max_total=limit)(a)
+
+    return check
+
+
 def shows(words: str = "", max_price: int | None = None, max_spice: int = 5, no: str = "") -> Check:
     """Dishes are on screen or in the cart, and all of them fit."""
 
@@ -209,6 +221,11 @@ def cheaper(a: After) -> str | None:
     before = [x["unit_price"] for x in a.cart_before["lines"]] or [d["price"] for d in a.options_before]
     now = [d["price"] for d in a.dishes]
     return None if now and before and min(now) < min(before) else f"shows Rs {now}, before it was Rs {before}"
+
+
+def costs(price: int) -> Check:
+    """The first dish, on screen or in the cart, costs this much."""
+    return lambda a: None if a.dishes and a.dishes[0]["price"] == price else f"not the one for Rs {price}"
 
 
 def costs_less(a: After) -> str | None:
