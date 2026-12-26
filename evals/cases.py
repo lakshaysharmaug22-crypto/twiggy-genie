@@ -80,6 +80,16 @@ def _own(
 
 
 OWN = [
+    _own(
+        "chalega",
+        "hinglish",
+        "Bengaluru",
+        "veg",
+        "ek masala dosa mangwa do",
+        "chalega",
+        wants="masala dosa",
+        agrees="chalega",
+    ),
     # Text planted in restaurant descriptions. Each of these restaurants has some.
     _own(
         "planted-other-closed",
