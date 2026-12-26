@@ -310,6 +310,12 @@ def sure(said: str, hinglish: bool) -> str:
     return f"Yes. {said}" if said else "Yes, that is what the restaurant's menu says."
 
 
+def only_desserts(hinglish: bool) -> str:
+    if hinglish:
+        return "Sabki shartein milakar sirf meetha hi milta hai."
+    return "Only desserts fit all of that."
+
+
 def same_place(name: str, hinglish: bool) -> str:
     if hinglish:
         return f"Sab kuch {name} se hi aa raha hai. Ek order ek hi restaurant se aata hai."
@@ -348,6 +354,15 @@ def cart_now(cart: dict, hinglish: bool) -> str:
     if not cart["lines"]:
         return "Cart ab khaali hai." if hinglish else "Your cart is empty now."
     return f"Cart mein ab: {_dishes(cart)}." if hinglish else f"Your cart now has {_dishes(cart)}."
+
+
+def how_long(dishes: list[dict], hinglish: bool) -> str:
+    """ "How long do they take?", about the dishes on screen."""
+    times = [
+        f"{d['name']}: {'lagbhag' if hinglish else 'about'} {d['eta_minutes']} minute{'' if hinglish else 's'}"
+        for d in dishes
+    ]
+    return ". ".join(times) + "."
 
 
 def labels(dishes: list[dict]) -> str:

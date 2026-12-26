@@ -193,6 +193,10 @@ def _remember(desk: Desk, message: str, as_typed: str) -> Heard:
     one_plate = one_for_them(message) or (memory.table and edits.THEIR_PLATE.search(message.lower()))
     if meal_for(desk, message) or (hands.cart["lines"] and one_plate):
         new = replace(new, diet=None)  # "one of them is jain" is about one plate
+        if (
+            "vegan" in message.lower() and "dairy" not in new.avoid
+        ):  # and dairy is left out for the whole table
+            new = replace(new, avoid=[*new.avoid, "dairy"])
     limit = desk.heard.max_total or desk.heard.max_price or desk.user.default_budget
     more_to_spend = bool(limit) and (new.max_total or new.max_price or 0) > limit
     desk.may_cost_more = more_to_spend and hands.cart["total"] <= limit  # else the bill needed that already
@@ -348,7 +352,8 @@ async def accept(state: Turn, runtime: Node) -> dict:
     desk, memory = runtime.context, runtime.context.memory
     if state.get("pick"):
         return {"say": await _put_in_cart(desk, state["pick"])}
-    dish = memory.offered[choices.choice(state["message"], memory.offered) or 0]
+    place = choices.choice(state["message"], memory.offered)
+    dish = memory.offered[choices.first_choice(memory.offered) if place is None else place]
     comes_on_top = adds(state["message"]) or (is_yes(state["message"]) and not memory.instead_of)
     if comes_on_top and desk.hands.cart["lines"]:  # "ok add that too"
         asked = not desk.history or phrases.asks_for_new_cart(desk.history[-1][1])

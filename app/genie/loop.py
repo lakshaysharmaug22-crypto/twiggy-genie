@@ -258,8 +258,12 @@ def _show(desk: Desk, dish_ids: list[str], instead_of: str | None, message: str)
     known = [
         desk.hands.seen[id] for id in dish_ids if id in desk.hands.seen and desk.hands.seen[id]["can_order"]
     ]
-    if desk.why_not and len(known) > 1:  # "chicken momos" got three cards with the same chicken roll
-        known = _one_of_each([*known, *different_dishes(desk.hands.last_search or [])], lambda dish: None)
+    several = len(food_words(message)) > 1  # "egg biryani and chicken roll"
+    if len(known) > 1 and (
+        desk.why_not or several
+    ):  # "chicken momos" got three cards with the same chicken roll
+        others = different_dishes(desk.hands.last_search or [])
+        known = _one_of_each([*known, *others], lambda dish: None)
     elif not SIZES & set(split_words(message)):
         known = _one_of_each(known, lambda dish: dish["restaurant_id"])
     old = desk.line(instead_of)

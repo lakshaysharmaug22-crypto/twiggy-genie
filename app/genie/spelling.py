@@ -74,6 +74,8 @@ _SAME_AS = (
     (re.compile(r"\b\d+ (?:pcs|pieces?)\b.*?\bnot \d* ?plates?\b", re.I), "make it 1 plate"),
     (re.compile(r"\bx ?(\d{1,2})\b|\b(\d{1,2}) ?(?:x|pcs|pieces?|nos)\b", re.I), r"\1\2 plates"),
     (re.compile(r"\bqty\b", re.I), "quantity"),
+    (re.compile(rf"^(?:how|what) about (?=(?:\d|{'|'.join(_NUMBERS)}) (?:of|plates?)\b)", re.I), "make it "),
+    (re.compile(r"\bred meat\b", re.I), "mutton"),
     (re.compile(r"\bill (?=(?:take|have|go|get|try|eat|order|be|just|pay)\b)", re.I), "I'll "),
     (
         re.compile(r"^\W*(?:no|nahi)[, ]+(?=i (?:said|meant?|asked)\b)", re.I),

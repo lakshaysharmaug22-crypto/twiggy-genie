@@ -71,10 +71,13 @@ _MAKE_IT = re.compile(  # "make it mutton", "mutton is better", "I'd prefer mutt
 _KIND_ONE = re.compile(  # "egg one?", "the veg wala", "veg then"
     r"^\W*(?:(?:ok|okay|and|then|the|an?|no|maybe)\W+)*(veg|egg|chicken|mutton|paneer|prawn|fish|jain)(?: (?:one|wal[aei]))?\W*(?:then|please|instead)?\W*$"
 )
-_NO_RATHER = re.compile(  # "actually no, chicken"
+_NO_RATHER = re.compile(  # "actually no, chicken", "too pricey, what about fish"
+    r"^\W*(?:(?:it's|that's|this is|way|a bit|bit|hmm+|ok|no)\W+)*too (?:pricey|expensive|costly|spicy|slow|heavy|much|oily)\W+(.+)$|"
+    r"^\W*(?:(?:hmm+|ok|no|or|and|so|then)\W+)*(?:what|how) about (.+)$|"
     r"^(?:(?:lol|ha(?:ha)+|hmm+|oh|arre|yaar|ugh|eww?|no|sorry)\W+)*(?:actually|no|nahi|wait|i (?:said|meant?|asked for))\b\W*(?:no\b\W*)?(.+)$"
 )
 _SHOW = re.compile(
+    r"\b(?:top|best) (?:\d|two|three|five)\b|\b(?:rate|rank) (?:your|the|these|some)\b|"
     r"\b(?:show|dikhao|list|options|choices|ideas|menu|compare|closest|similar|difference|popular|famous|special dishes|what(?:'s| is) good|what else|restaurants|what does [a-z0-9 ]+ have|which (?:[a-z]+ ){0,2}(?:restaurants?|places?|dish(?:es)?)|"
     r"what (?:else )?(?:do (?:they|you)|can i)|do (?:you|they) (?:have|sell|serve)|available|milega|milta hai|(?:toh|aur|kya) kya hai)\b"
 )
@@ -369,6 +372,10 @@ async def _swap(desk: Desk, old: str, new: str, text: str) -> str:
     if not wanted and desk.asked_for(line["name"]):
         # "paneer", and then "less spicy": still paneer, if they have a milder one
         choices = [dish for dish in choices if desk.asked_for(dish["name"])] or choices
+    if not wanted and (meat := MEAT & set(split_words(line["name"]))) and desk.asked_for(" ".join(meat)):
+        # "the mutton one, less spicy" is no paneer
+        choices = [dish for dish in choices if meat <= set(split_words(dish["name"]))]
+        wanted = "" if choices else f"{' '.join(_wishes(text))} {' '.join(meat)}"
     wait = desk.heard.max_eta or math.inf
     choices = [dish for dish in choices if dish["eta_minutes"] <= wait] or choices
     same = desk.on_bill(wanted) if wanted else None
@@ -430,9 +437,9 @@ def _for_this_plate(desk: Desk, line: dict, wanted: str) -> Heard:
 
 
 def _instead_of(line: dict, menu: list[dict], wanted: str, text: str) -> list[dict]:
-    """The dishes that may take its place. Something cheaper may also be a smaller portion of the same."""
+    """The dishes that may take its place. Something cheaper or milder may also be another portion of the same."""
     size, name = _only_a_size(text), base_name(line["name"])
-    same_is_fine = cheaper(text) or SIZES & set(split_words(wanted))
+    same_is_fine = _wishes(text) or SIZES & set(split_words(wanted))
     choices = [
         dish
         for dish in menu
@@ -793,8 +800,9 @@ async def _serve(desk: Desk, everybody: Party, message: str) -> str:
     if no := await _fill_cart(desk, [(dish, many) for dish, many, _ in plates]):
         return no
     desk.memory.table = asdict(everybody)
-    place = desk.hands.cart["restaurant_name"]
-    return phrases.for_everybody(plates, everybody.people, place, desk.memory.hinglish)
+    place, hinglish = desk.hands.cart["restaurant_name"], desk.memory.hinglish
+    said = phrases.for_everybody(plates, everybody.people, place, hinglish)
+    return said if foods or _is_a_meal(plates) else f"{phrases.only_desserts(hinglish)} {said}"
 
 
 def _limits(desk: Desk, plates: int) -> list[int | None]:

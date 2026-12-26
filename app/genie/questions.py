@@ -631,6 +631,7 @@ async def nobody_labels_that(desk: Desk, scene: Scene) -> str:
     return phrases.not_labelled(scene.not_labelled, desk.memory.hinglish)
 
 
+_HOW_LONG = re.compile(r"\bhow (?:long|soon|fast|many min\w*)\b|\bkitn[aei] (?:time|der|minute)\b")
 _ON_THE_CARD = re.compile(
     r"^\W*(?:and|aur|what about|how about)\b.*\?|\b(?:how much|price|cost|rat(?:ed|ings?))\b"
 )
@@ -640,12 +641,14 @@ _ON_THE_CARD = re.compile(
     lambda s: (
         s.cards
         and ASKS.search(s.text)
-        and (s.allergens or _FACT.search(s.text) or _ON_THE_CARD.search(s.text))
+        and (s.allergens or _FACT.search(s.text) or _ON_THE_CARD.search(s.text) or _HOW_LONG.search(s.text))
     )
 )
 async def about_the_cards(desk: Desk, scene: Scene) -> str:
     """Said by code, because whether a dish has nuts in it is no question for a model."""
     cards = asked_about(scene)
+    if _HOW_LONG.search(scene.text):
+        return phrases.how_long(cards, desk.memory.hinglish)
     if scene.allergens:
         return phrases.contains(cards, scene.allergens, desk.memory.hinglish)
     return phrases.labels(cards)

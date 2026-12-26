@@ -114,6 +114,11 @@ def best_by(text: str, offered: list[dict]) -> tuple[int, str, object] | None:
     return None
 
 
+def first_choice(offered: list[dict]) -> int:
+    """What a "yes" takes: the dish that the last question was about, or else the first one."""
+    return next((at for at, dish in enumerate(offered) if dish.get("asked_about")), 0)
+
+
 def choice(message: str, offered: list[dict]) -> int | None:
     """Which of the dishes on screen is meant: 'the second one' -> 1, 'the vada please' or 'the cheaper one' ->
     wherever that is. None for a question, and for a message that says more than which one and how many."""
@@ -121,7 +126,7 @@ def choice(message: str, offered: list[dict]) -> int | None:
     if not offered or _TURNS_DOWN.match(text):
         return None
     if takes_it(text) or leaves_it_to_you(text) or _MAKE_IT_TWO.fullmatch(text):
-        return next((at for at, dish in enumerate(offered) if dish.get("asked_about")), 0)
+        return first_choice(offered)
     only_how_many = quantity(text) and not says_more(text, offered) and not food_words(text)
     if len(offered) == 1 and (THE_OTHER.search(text) or only_how_many):
         return 0  # "get 3", of the one dish on screen

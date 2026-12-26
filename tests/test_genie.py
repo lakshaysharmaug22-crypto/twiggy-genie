@@ -761,6 +761,64 @@ def test_i_said_paneer_and_not_pani_puri(talk):
     assert paneer.options and all("Paneer" in dish["name"] for dish in paneer.options)
 
 
+def test_yes_takes_the_card_they_asked_about(talk):
+    """ "What about the second?", its facts, and "yes" put the first one in the cart."""
+    cards, about, yes = talk(
+        EVERYTHING | {"city": "Mumbai"}, "show me 3 options for dinner", "what about the second", "yes"
+    )
+    second = cards.options[1]
+    assert second["name"] in about.text
+    assert [line["dish_id"] for line in yes.cart["lines"]] == [second["dish_id"]]
+
+
+def test_what_about_fish_is_instead(talk):
+    """ "Too pricey, what about fish" left the prawns on the bill."""
+    in_chennai = EVERYTHING | {"city": "Chennai"}
+    for second in ("too pricey, what about fish", "what about fish?"):
+        _, fish = talk(in_chennai, "prawns", second)
+        [line] = fish.cart["lines"]
+        assert line["name"].startswith("Fish Fry")
+
+
+def test_the_top_three_are_not_three_plates(talk):
+    [cards] = talk(EVERYTHING | {"city": "Delhi"}, "rate your top 3 chicken dishes")
+    assert len(cards.options) > 1 and not cards.preview
+
+
+def test_a_milder_mutton_is_no_paneer(talk):
+    _, milder = talk(
+        EVERYTHING | {"budget": 900},
+        "2 chicken biryani 1 mutton biryani",
+        "the mutton one is for my dad, he likes it less spicy",
+    )
+    assert ["Mutton Biryani" in line["name"] for line in milder.cart["lines"]] == [False, True]
+    assert milder.cart["lines"][1]["name"] == "Mutton Biryani (Combo)"  # another size of it is milder
+
+
+def test_egg_is_ok_after_a_vegetarian_wish(talk):
+    egg_eater = {"diet": "eggetarian", "allergens": [], "city": "Hyderabad", "budget": 400}
+    _, egg = talk(egg_eater, "suggest a vegetarian dinner", "with egg is ok")
+    assert "left out" not in egg.text
+    dishes = [*egg.options, *(egg.cart["lines"] if egg.cart else [])]
+    assert any("Egg" in dish["name"] for dish in dishes)
+
+
+def test_a_vegan_and_a_jain_at_one_table(talk):
+    """Everybody got a peanut chikki. No dish has dairy, and the Jain's plate is Jain."""
+    table = EVERYTHING | {"budget": 2000}
+    [four] = talk(table, "we are 4, one vegan, one jain, budget 1500")
+    lines = four.cart["lines"]
+    assert sum(line["quantity"] for line in lines) == 4 and len(lines) > 1
+    assert not any("dairy" in line["allergens"] for line in lines)
+    assert "(Jain)" in four.text and "(vegetarian)" in four.text
+
+
+def test_ok_two_idlis_from_the_cards(talk):
+    cards, two = talk(VEG, "show me south indian dishes", "ok 2 dosas")
+    assert cards.options
+    assert sum(line["quantity"] for line in two.cart["lines"]) == 2
+
+
 def test_from_the_same_place(talk):
     _, same = talk(VEG | {"city": "Mumbai"}, "pani puri and vada pav", "from the same place if possible")
     assert "comes from Spice Point 50" in same.text and same.preview

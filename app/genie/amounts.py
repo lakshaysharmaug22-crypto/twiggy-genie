@@ -102,6 +102,13 @@ _SAME_AS = [
     (re.compile(r"\bhalf (?:a )?dozen\b"), "6"),
     (re.compile(r"\ba (?:dozen|darjan)\b"), "12"),
     (re.compile(r"\ba couple of\b"), "2"),
+    # "your top 3 chicken dishes" are three to choose from
+    (
+        re.compile(
+            rf"\b(?:top|best) {COUNT}\b|\b{COUNT} (?:[a-z]+ ){{0,2}}(?:dishes|options|choices|ideas|suggestions|places|restaurants)\b"
+        ),
+        " ",
+    ),
     (re.compile(rf"\b{COUNT} (?:is|are) too (?:much|many)\b\W*"), "make it "),  # "3 is too much, 2"
     (re.compile(r"\b(?:for )?(?:both|the two) of (?:us|them)\b|\b(?:hum|un) dono\b"), "for 2"),
 ]
@@ -120,7 +127,7 @@ _HOW_MANY = [
         # but "one of them can't eat gluten" is no amount
         rf"\b{COUNT}\s+(?:plates?|portions?|servings?|of (?:it|this|these|those|that|each|both|the (?:first|second|third|last))|of them(?=\W*$|\W*(?:please|then|and)\b))\b",
         # right after a word that asks for food: "just place 12 masala dosas", "and two naans", "order 100 biryanis"
-        r"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please)\s+)"
+        r"(?:^|\b(?:order|get|add|want|need|send|bring|place|mangwao|mangwa|me|just|and|aur|bhai|please|ok|okay|then|yes|haan)\s+)"
         rf"({COUNT[1:-1]}|\d{{3}}(?! (?:k[aei]|wal[aei]|mein|me|tak|se|worth|gm|grams?|ml|k?cal\w*|or|under)\b))"
         r"\s+(?!min|rupee|rs\b|hour|km\b|star|(?:to|more|for|of|is|are|with|without|options?|choices|ideas|dishes)\b)[a-z]",
     )
@@ -255,8 +262,23 @@ _A_MIX = re.compile(  # "of veg and non veg", "half of us are veg"
 )
 
 
+_ONE_KIND = re.compile(  # "we are 4, one vegan, one jain"
+    rf"\b({'|'.join(NUMBER_WORDS)}) (?=(?:vegetarian|veg|jain|eggetarian|vegan)s?\W*(?:$|[,.;&]|(?:and|aur|the|rest|budget|under|max)\b))"
+)
+
+
+def _with_digits(message: str) -> str:
+    """In a message that says how many they are, "one jain" is a person: 'we are 4, one vegan' -> 'we are 4, 1 veg'. The
+    rule against dairy that comes with a vegan is heard for everybody."""
+    text = message.lower().replace("’", "'")
+    if not _ALL_OF_US.search(text):
+        return text
+    return re.sub(r"(?<=\d )vegan(?=s?\b)", "veg", _ONE_KIND.sub(lambda found: f"{_number(found[1])} ", text))
+
+
 def _some_eat(message: str) -> dict[Diet, int]:
     diets: dict[Diet, int] = {}
+    message = _with_digits(message)
     if groups := _TWO_GROUPS.search(message.lower()):
         many, kind = (groups[1], groups[2]) if groups[1] else (groups[5], groups[6])
         return {kind.replace("vegetarian", "veg"): _number(many)}
@@ -270,7 +292,8 @@ def party(message: str, plates: int = 0) -> Party | None:
     """'dinner for 4, one of us is jain' -> 4 people, 1 of them Jain. None when everybody can eat the same.
 
     With five plates on the bill, "one of them is jain" is about five people."""
-    diets, people = _some_eat(message), quantity(_SOME_EAT.sub(" ", message.lower())) or plates
+    message = _with_digits(message)
+    diets, people = _some_eat(message), quantity(_SOME_EAT.sub(" ", message)) or plates
     if diets and (others := _EAT_MEAT.search(message.lower())):  # "3 veg and 2 non veg"
         people = sum(diets.values()) + _number(others[1])
     if not diets and people > 1 and _A_MIX.search(message.lower()):

@@ -860,7 +860,7 @@ def past_order(message: str) -> tuple[Literal["usual", "last"], str] | None:
 # Lifts a diet that was only said in this chat. The profile still applies.
 _NO_DIET = re.compile(
     r"\bi (?:do |also )?eat (?:chicken|mutton|meat|fish|eggs?|non ?-?veg|everything)\b|\bnot (?:a )?vegetarian\b|"
-    r"\bnon ?-?veg (?:is )?(?:ok|okay|fine|chalega)\b|\bforget (?:the )?(?:veg|diet|jain)\b"
+    r"\b(?:non ?-?veg|eggs?|chicken|meat) (?:(?:is|are) )?(?:also )?(?:ok|okay|fine|alright|allowed|chalega)\b|\bforget (?:the )?(?:veg|diet|jain)\b"
 )
 
 

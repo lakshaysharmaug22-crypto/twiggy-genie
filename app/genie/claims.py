@@ -94,7 +94,7 @@ def without_budget_claims(text: str) -> str:
 def without_unknowns(text: str) -> str:
     """No tool knows this, so it would be made up: "good for your diabetes", "every order is freshly prepared"."""
     text = re.sub(r"\bpopular (?=choice|pick|one\b)", "good ", text)
-    text = re.sub(r"\b(?:very |most |highly |really )?popular (?=[a-z])", "", text)
+    text = re.sub(r"\b(?:very |most |highly |really )?popular,? (?=[a-z])", "", text)
     return " ".join(s for s in _SENTENCE.split(text) if not _UNKNOWN.search(s) or _SAYS_NO.search(s))
 
 
