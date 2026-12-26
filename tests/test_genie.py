@@ -218,6 +218,14 @@ def test_a_meal_for_a_group_is_a_plate_for_each_within_the_total(talk, message, 
         assert "usual" not in reply.text, "a limit for today replaces the usual budget"
 
 
+def test_a_meal_for_a_group_keeps_to_the_usual_budget_if_it_can(talk):
+    """They had named no limit, so it took the best rated dishes and came out ₹729 above it."""
+    six = {"diet": "nonveg", "allergens": [], "city": "Hyderabad", "budget": 1500}
+    [meal] = talk(six, "lunch for 6 people")
+    assert sum(line["quantity"] for line in meal.cart["lines"]) == 6
+    assert meal.preview["total"] <= 1500
+
+
 def test_a_dish_that_contains_what_was_asked_about_can_be_exchanged_or_kept(talk):
     """ "Are there nuts in it?" There were, the model said it would take the dish out, and an "ok" kept it."""
     sweet, nuts, ok = talk(VEG, "mujhe rasmalai chahiye", "isme nuts to nahi hai?", "theek hai mangwa do")

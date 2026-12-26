@@ -722,6 +722,9 @@ def test_some_questions_have_a_fixed_answer(message, topic, rest):
         ("we are 6, 2 veg and 4 non veg", 6, {"veg": 2}),
         ("party of 8, a mix of veg and non-veg", 8, {"veg": 4}),
         ("party of 6, half of us are veg, 1500 max", 6, {"veg": 3}),
+        ("4 people, 1 jain", 4, {"jain": 1}),
+        ("dinner for four with one vegetarian", 4, {"veg": 1}),
+        ("3 veg meals and 1 chicken", 4, {"veg": 3}),
         ("one veg biryani and one chicken biryani", None, None),
         ("two biryanis, both veg and non veg", 2, {"veg": 1}),
         ("my wife is vegetarian, dinner for two", None, None),  # then both get something vegetarian

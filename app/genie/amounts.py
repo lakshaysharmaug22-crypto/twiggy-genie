@@ -31,7 +31,7 @@ _COMPANY = (
     r"(?:friends|guests|cousins|colleagues|roommates|others|buddies)"  # the one who writes eats with them
 )
 _SOMEBODY = re.compile(
-    rf"(?:\b(?:my|and|a|for)|,) {_ONE_MORE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
+    rf"(?:\b(?:my|and|a|for) |, ?|^){_ONE_MORE}\b|\bmy (?P<two>(?:grand)?parents)\b|"
     rf"(?P<for_them>\bfor (?:my )?)?\b{COUNT} (?:[a-z]+ ){{0,2}}(?P<many>{_COMPANY}|kids|children|brothers|sisters|sons|daughters)\b"
 )
 _AND_ME = re.compile(
@@ -40,9 +40,9 @@ _AND_ME = re.compile(
     r"\b(?:coming|visiting|joining|over|dropping|staying)\b"
 )
 _ALL_OF_US = re.compile(
-    rf"\b{COUNT} (?:of us|people|persons?|log(?:on)?|members|adults|pax)\b|"
+    rf"\b{COUNT} (?:of us|people|persons?|log(?:on)?|band[ae]|members|adults|pax|ladies|guys)\b|"
     rf"\b(?:we are|we're|hum|(?:party|group|family|team|gang|bunch|table) (?:of|for)) {COUNT}\b|"
-    rf"\bfor {COUNT}\b(?!\s*(?:min|rupee|rs\b|hour|am\b|pm\b|baje|[:.]\d|(?:[a-z]+ ){{0,2}}{_COMPANY}))"
+    rf"\b(?:for|feeds?|serves?) {COUNT}\b(?!\s*(?:min|rupee|rs\b|hour|am\b|pm\b|baje|[:.]\d|(?:[a-z]+ ){{0,2}}{_COMPANY}))"
 )
 
 
@@ -179,11 +179,11 @@ class Party:
 _KIND = r"(vegetarian|veg|jain|eggetarian)s?\b"  # a vegan needs more than a diet, so that counts for all
 _SOME_EAT = re.compile(
     rf"\b{COUNT}(?: (?:of|us|them|my|the|friends?|guests?|people|log|colleagues?|guys?|kids?|cousins?|roommates?))*"
-    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}| (?:\w+n't|do(?:es)? not) eat (?:meat|non ?-?veg)\b|(?<=\d) {_KIND}(?=(?: (?:meals?|plates?|people|food|wal[ei]|log))?(?: ?(?:$|[,.;!?&]|and\b|aur\b|\d))))"
+    rf"(?: (?:is|are|be|eats?)(?: (?:a|pure|only|strictly))* {_KIND}| (?:\w+n't|do(?:es)? not) eat (?:meat|non ?-?veg)\b| (?=vegetarian){_KIND}|(?<=\d) {_KIND}(?=(?: (?:meals?|plates?|people|food|wal[ei]|log))?(?: ?(?:$|[,.;!?&]|and\b|aur\b|\d))))"
 )
 
 
-_EAT_MEAT = re.compile(rf"\b{COUNT} non ?-?veg\b")
+_EAT_MEAT = re.compile(rf"\b{COUNT} (?:non ?-?veg|chicken|mutton|fish)\b")  # "3 veg meals and 1 chicken"
 _A_MIX = re.compile(  # "of veg and non veg", "half of us are veg"
     r"\b(?:mix|both|some|half)\b.*\bveg\b.*\bnon ?-?veg\b|\bhalf (?:of )?(?:us|them|the \w+) (?:are |is |eat )?(?:only )?veg"
 )
@@ -192,7 +192,7 @@ _A_MIX = re.compile(  # "of veg and non veg", "half of us are veg"
 def _some_eat(message: str) -> dict[Diet, int]:
     diets: dict[Diet, int] = {}
     for match in _SOME_EAT.finditer(message.lower().replace("’", "'")):
-        kind = (match[2] or match[3] or "veg").replace("vegetarian", "veg")
+        kind = next(filter(None, match.groups()[1:]), "veg").replace("vegetarian", "veg")
         diets[kind] = diets.get(kind, 0) + _number(match[1])
     return diets
 

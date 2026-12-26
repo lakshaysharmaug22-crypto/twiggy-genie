@@ -475,6 +475,7 @@ SMALL_TALK = set(
     sa si na batao bolo zara thoda venum beku kavali
     one everyone everybody all both them together share each enough team office family group party table people log aa keep total
     rahe feeding re rupee rupees rs bucks starter appetizer main course brunch evening morning afternoon yo sup hola
+    hosting host kitty coming visiting logon liye ke ka ki myself
     another again trending bestseller chef most ordered random birthday anniversary celebration celebrate date night movie match picnic
     """.split()
 )

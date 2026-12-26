@@ -34,7 +34,7 @@ from app.genie.words import (
     without_rules,
 )
 from app.rules.food import Diet, problems
-from app.services.catalog import base_name, closest_spelling, split_words
+from app.services.catalog import MEAT, base_name, closest_spelling, split_words
 
 _SWAP = re.compile(
     r"\b(?:swap|replace|change|badal do|badlo)\b(?:\s+(?:the|my))?\s*(.*?)\s*\b(?:for|with|to|se)\b\s*(.*)"
@@ -456,8 +456,13 @@ async def _anything_but(desk: Desk, unwanted: str, many: int) -> str:
 
 
 async def _find_and_add(desk: Desk, want: dict, many: int, keep_cart: bool, instead_of: str | None) -> str:
-    joins = bool(desk.hands.cart["lines"]) and keep_cart
-    found = (await desk.hands.use("search_restaurants", want, desk.heard, many)).data
+    joins, found = bool(desk.hands.cart["lines"]) and keep_cart, {}
+    for each in _limits(desk, many):
+        found = (
+            await desk.hands.use("search_restaurants", want | {"max_price": each}, desk.heard, many)
+        ).data
+        if found.get("exact_match") and found["restaurants"]:
+            break
     if not found.get("exact_match") or not found["restaurants"]:
         # when it joins others, the rest of the order is in the cart already, so no new choice to make
         return (
@@ -518,19 +523,13 @@ async def _serve(desk: Desk, everybody: Party, foods: list[str]) -> str:
     groups: list[tuple[Diet | None, int]] = list(everybody.diets.items())
     if rest := everybody.people - sum(everybody.diets.values()):
         groups.append((None, rest))
-    menus: dict[str, dict] = {}  # restaurant id -> for each diet, the dishes that fit
-    for diet, _ in groups:
-        want = {"query": " and ".join(foods) or None, "diet": diet, "limit": 20}
-        found = (await desk.hands.use("search_restaurants", want, desk.heard, everybody.people)).data
-        if not found.get("exact_match") or not found["restaurants"]:
-            return await _offer(desk, found, phrases.reason(found["message"]), 1)
-        for r in found["restaurants"]:
-            dishes = [dish | {"cuisine": r["cuisine"]} for dish in r["dishes"]]
-            menus.setdefault(r["restaurant_id"], {})[diet] = dishes
-    if desk.hands.cart["lines"] and len(menu := menus.get(desk.hands.cart_restaurant, {})) == len(groups):
-        for diet, _ in groups:  # "can one of them be veg?": the other plates stay as they are
-            menu[diet] = _on_the_bill(desk, diet, everybody.people) + menu[diet]
-    tables = [_plates(menu, groups) for menu in menus.values() if len(menu) == len(groups)]
+    tables, nothing = [], None
+    for each in _limits(desk, everybody.people):
+        tables, nothing = await _tables(desk, groups, foods, everybody.people, each)
+        if tables:
+            break
+    if nothing:
+        return await _offer(desk, nothing, phrases.reason(nothing["message"]), 1)
     if not tables:
         return phrases.nowhere_for_all(desk.memory.hinglish)
     plates = max(tables, key=_how_good)
@@ -539,6 +538,32 @@ async def _serve(desk: Desk, everybody: Party, foods: list[str]) -> str:
     desk.memory.table = asdict(everybody)
     place = desk.hands.cart["restaurant_name"]
     return phrases.for_everybody(plates, everybody.people, place, desk.memory.hinglish)
+
+
+def _limits(desk: Desk, plates: int) -> list[int | None]:
+    """What one plate may cost. When they named no limit, first what fits their usual budget, and then anything."""
+    usual, said = desk.user.default_budget, desk.heard.max_total or desk.heard.max_price
+    return [usual // plates, None] if usual and usual >= plates > 1 and not said else [None]
+
+
+async def _tables(
+    desk: Desk, groups: list[tuple[Diet | None, int]], foods: list[str], people: int, each: int | None
+) -> tuple[list[list[Plate]], dict | None]:
+    """The meals that single restaurants can serve to all of these people, or the search that found nothing for some."""
+    menus: dict[str, dict] = {}  # restaurant id -> for each diet, the dishes that fit
+    for diet, _ in groups:
+        theirs = [food for food in foods if not diet or not MEAT & set(split_words(food))]
+        want = {"query": " and ".join(theirs) or None, "diet": diet, "limit": 20, "max_price": each}
+        found = (await desk.hands.use("search_restaurants", want, desk.heard, people)).data
+        if not found.get("exact_match") or not found["restaurants"]:
+            return [], found
+        for r in found["restaurants"]:
+            dishes = [dish | {"cuisine": r["cuisine"]} for dish in r["dishes"]]
+            menus.setdefault(r["restaurant_id"], {})[diet] = dishes
+    if desk.hands.cart["lines"] and len(menu := menus.get(desk.hands.cart_restaurant, {})) == len(groups):
+        for diet, _ in groups:  # "can one of them be veg?": the other plates stay as they are
+            menu[diet] = _on_the_bill(desk, diet, people) + menu[diet]
+    return [_plates(menu, groups) for menu in menus.values() if len(menu) == len(groups)], None
 
 
 def _on_the_bill(desk: Desk, diet: Diet | None, people: int) -> list[dict]:
